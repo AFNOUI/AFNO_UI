@@ -291,7 +291,7 @@ export const toolGuides = {
     ],
   },
   "/tree-builder": {
-    howToName: "How to build a React flow diagram with the AfnoUI Flow Builder",
+    howToName: "How to build a React flow diagram with the AfnoUI Tree Builder",
     steps: [
       "Choose one of 30+ workflow templates from the searchable header dropdown.",
       "Select any node to edit its label, badge, icon, colour, edge label, and per-node dataset.",
@@ -301,11 +301,11 @@ export const toolGuides = {
     ],
     faq: [
       {
-        q: "What can a node do when clicked in the AfnoUI Flow Builder?",
+        q: "What can a node do when clicked in the AfnoUI Tree Builder (flow diagrams)?",
         a: "Each node declares a click action: none, a dialog, a drawer, a side panel, a route navigation, or a data table rendered in a dialog or panel. Dialog, drawer, and panel actions carry their own title and body. The Build health panel flags route actions with no href and dialogs with neither a title nor a body.",
       },
       {
-        q: "Can the AfnoUI Flow Builder attach data to individual nodes?",
+        q: "Can the AfnoUI Tree Builder attach data to individual nodes?",
         a: "Yes. Every node can carry its own dataset, surfaced through the node data table, alongside tags used by the graph toolbar's chip filters and a sort key for custom ordering.",
       },
     ],
