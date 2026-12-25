@@ -9,14 +9,14 @@
 
 import { useMemo, useState, useCallback } from "react";
 
-import { MAX_HISTORY } from "./constants";
-import { snapshot, toTemplateOptions } from "./utils";
 import type {
   BuilderHistoryApi,
   BuilderTemplateLike,
   BuilderHistorySlice,
   BuilderTemplateOption,
 } from "./types";
+import { MAX_HISTORY } from "./constants";
+import { snapshot, toTemplateOptions } from "./utils";
 
 /** Shared empty stack — avoids allocating a new `[]` on every push. */
 const EMPTY: readonly never[] = [];
@@ -40,12 +40,22 @@ function pushPast<T>(past: T[], entry: T): T[] {
  *   a snappy and a laggy 1,000-row table config.
  * - Identity no-ops (`set(sameObject)`) do not create an undo step.
  * - `past` is capped at `MAX_HISTORY`; oldest entries are dropped first.
+ * - `options.clone` replaces the default JSON clone, which drops functions.
+ *   The tree builder needs that: template nodes carry `meta.render`
+ *   functions, and the JSON clone would strip them on the first edit.
  */
-export function useBuilderHistory<T>(initial: T): BuilderHistoryApi<T> {
+export function useBuilderHistory<T>(
+  initial: T,
+  options?: { clone?: (value: T) => T },
+): BuilderHistoryApi<T> {
+  // Captured once: a clone strategy is fixed for the builder's lifetime, and
+  // pinning it means an inline `clone` arrow never destabilizes `set` / `reset`.
+  const [clone] = useState(() => options?.clone ?? (snapshot as (value: T) => T));
+
   const [slice, setSlice] = useState<BuilderHistorySlice<T>>(() => ({
     past: [],
     future: [],
-    present: snapshot(initial),
+    present: clone(initial),
   }));
 
   const set = useCallback((next: T | ((prev: T) => T)) => {
@@ -53,9 +63,9 @@ export function useBuilderHistory<T>(initial: T): BuilderHistoryApi<T> {
       const value =
         typeof next === "function"
           ? // The updater gets a throwaway clone it is free to mutate.
-            (next as (prev: T) => T)(snapshot(h.present))
+            (next as (prev: T) => T)(clone(h.present))
           : // A raw value may still be referenced by the caller — isolate it.
-            snapshot(next);
+            clone(next);
 
       if (Object.is(value, h.present)) return h;
 
@@ -65,7 +75,7 @@ export function useBuilderHistory<T>(initial: T): BuilderHistoryApi<T> {
         future: EMPTY as unknown as T[],
       };
     });
-  }, []);
+  }, [clone]);
 
   const undo = useCallback(() => {
     setSlice((h) => {
@@ -90,8 +100,8 @@ export function useBuilderHistory<T>(initial: T): BuilderHistoryApi<T> {
   }, []);
 
   const reset = useCallback((next: T) => {
-    setSlice({ past: [], present: snapshot(next), future: EMPTY as unknown as T[] });
-  }, []);
+    setSlice({ past: [], present: clone(next), future: EMPTY as unknown as T[] });
+  }, [clone]);
 
   const canUndo = slice.past.length > 0;
   const canRedo = slice.future.length > 0;
