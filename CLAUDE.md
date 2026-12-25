@@ -39,14 +39,18 @@ shipped to consumer projects via `afnoui add`.
    build on flag drift, but cannot check descriptions (§ R-58).
 9. Production gate before "done":
    `pnpm lint && pnpm test && pnpm run build:cli && pnpm run verify:quick &&
-    pnpm run validate:variants && cd test && pnpm build`.
+    VALIDATE_STRICT_TSC=1 pnpm run validate:variants && cd test && pnpm build`
+   (plus `cd afnoui-cli && npm test` for CLI changes — `build:cli` is tsc only).
+10. **Every CLI prompt goes through `shouldPrompt(options)`** and has a stated
+   unattended answer: `--yes` goes ahead on confirmations but keeps edited
+   files; only `--force` replaces them (§ R-59).
 
 ## Deep references
 
 - `.ai-brain/ARCHITECTURE_OVERVIEW.md` — source-verified walkthrough of the
   source→registry→CLI→consumer pipeline (the three layers, injection passes,
   topology mirror, file:symbol anchors). Read this to get oriented fast.
-- `.ai-brain/AI_AGENT_RULES.md` — every rule, numbered (R-00 — R-58, F-01 — F-16).
+- `.ai-brain/AI_AGENT_RULES.md` — every rule, numbered (R-00 — R-59, F-01 — F-16).
 - `.ai-brain/CLI_REFERENCE.md` — exhaustive CLI docs.
 - `.ai-brain/STRUCTURAL_MAP.md` — the directory map.
 - `.ai-brain/THE_DECISION_LOG.md` — decisions + past mistakes (don't repeat).

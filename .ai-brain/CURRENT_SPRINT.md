@@ -3,7 +3,8 @@
 > Living document of feature status + the immediate next-step roadmap.
 > Update this file *before* committing new work, not after. Stale sprints are silent technical debt.
 >
-> Last updated: 2026-05-15 — Wave-8 CLI documentation + cross-tool AI rules pass (`.ai-brain/CLI_REFERENCE.md`, `AGENTS.md`, `.cursor/rules/`, `CLAUDE.md`, `.github/copilot-instructions.md` — all richer command/flag help text in `afnoui-cli/src/cli/commands/*`).
+> Last updated: 2026-12-25 — Wave-10: CLI hardening (lock, 4xx retry, forms transport per stack, globals.css prompt, `--static` codegen, global `-y/--yes`) on `fix/cli-bugs`; tree-builder refactor on `refactor/tree-builder`; `.ai-brain/` re-verified against source on `docs/refresh-ai-brain`. All three branches unmerged — merging is the user's step. See §2 Step 0-W10.
+> Earlier: 2026-05-15 — Wave-8 CLI documentation + cross-tool AI rules pass (`.ai-brain/CLI_REFERENCE.md`, `AGENTS.md`, `.cursor/rules/`, `CLAUDE.md`, `.github/copilot-instructions.md` — all richer command/flag help text in `afnoui-cli/src/cli/commands/*`).
 > Wave 7 — 2026-05-15 — production readiness pass (DnD primitives → `components/dnd/*`, DnD variants → top-level `dnd/`, progress-shared → `components/ui/`, snippet type-safety contract, end-to-end `next build` in `test/`).
 > Previous: 2026-05-10 — Wave-6 wrap-up (kanban-variant pipeline, sandbox-helper folder relocation, custom-DnD-only tables, schema-engine fit-view fix, form-export field-tab content fix, pinned-column UI hardening) **plus the Wave-6 follow-up** (pinned body-cell bleed-through fix via `zBase`/`--card`/`overflow: hidden`/`stackBias` and `/forms` variant-gallery field-file emission via `generateAllFiles`).
 > Anchor commit reference: working tree against `8f5fba3 Fix: Fixed Table Cli Code Generation Issue` plus the post-summary refactor sweep and the Wave-7 production-readiness sweep.
@@ -20,29 +21,32 @@
 | **Form Builder** (3 stacks: RHF / TanStack Form / Action) | `app/form-builder/`, `app/(pages)/form-builder/` | 25+ field types. Conditional logic. Async + infinite. Wizard / multi-tab / single layouts. JSON import/export. |
 | **Form Variants** | `app/(pages)/forms/page.tsx` | Curated examples installable via `npx afnoui add forms/<slug>`. |
 | **Table Builder** | `app/table-builder/`, `app/(pages)/table-builder/` | Pinned columns (z-index biased per side), virtualization, server / client per-feature data modes, DnD reordering on the project's **custom Pointer DnD** (no `@dnd-kit/*`), grouped headers, row-detail dialog with sandboxed JS. |
-| **Table Variants** | `app/(pages)/tables/page.tsx` | **21** variants live in `public/registry/variants/tables/*.json` (default-pin, expert-pinned-grouped, pinned-virtualized, sandbox-js-demo, server-crm, …). |
+| **Table Variants** | `app/(pages)/tables/page.tsx` | **26** variants (2026-12; 21 at Wave-6) live in `public/registry/variants/tables/*.json` (default-pin, expert-pinned-grouped, pinned-virtualized, sandbox-js-demo, server-crm, …). |
 | **Kanban Builder** | `app/kanban-builder/`, `app/(pages)/kanban-builder/` | Three layouts (board / compact / swimlane), WIP limits, custom card fields, user-templated dialog with sandboxed JS. Uses the same custom Pointer DnD library as tables and the ui-builder. |
-| **Kanban Variants** | `app/(pages)/kanban/page.tsx` | **12** variants live in `public/registry/variants/kanban/*.json` (personal-tasks, sprint-board, hiring-pipeline, content-calendar, infinite-scroll-demo, rtl-sprint-timeline, …). All installable via `npx afnoui add kanban/<slug>`; engine + custom DnD + sandbox helpers are pulled in transitively. |
-| **UI Builder** (drag-and-drop page composer) | `app/ui-builder/`, `app/(pages)/ui-builder/` | 50+ components. Responsive breakpoints. Code export. |
+| **Kanban Variants** | `app/(pages)/kanban/page.tsx` | **16** variants (2026-12; 12 at Wave-6) live in `public/registry/variants/kanban/*.json` (personal-tasks, sprint-board, hiring-pipeline, content-calendar, infinite-scroll-demo, rtl-sprint-timeline, …). All installable via `npx afnoui add kanban/<slug>`; engine + custom DnD + sandbox helpers are pulled in transitively. |
+| **Tree Builder** | `app/tree-builder/`, `app/(pages)/tree-builder/` | Node graph / tree / flow builder: 5 layouts, per-node actions (dialog, drawer, panel, route, table), edge labels, permissions, drop modes, custom node renderers. On the shared builder systems since Wave-10 (header, history, workspace, insights, diff, preview frame, export panels). |
+| **Tree Variants** | `app/(pages)/trees/page.tsx` | **30** variants in `public/registry/variants/tree/*.json`, installable via `npx afnoui add tree/<slug>`; TreeCanvas engine + GraphToolbar pulled in transitively. |
+| **UI Builder** (drag-and-drop page composer) | `app/ui-builder/`, `app/(pages)/ui-builder/` | 50+ components. Responsive breakpoints. Code export. **Unfinished — noindex, out of the sitemap, none of the shared builder systems. Deliberately parked (user, 2026-12).** |
 | **Charts & Data Viz** | `app/components/ui/charts/*`, `app/(pages)/charts/<type>/page.tsx` | Bar / Line / Pie / Area / Radar / Scatter / Sankey / Bump / Funnel / Gauge / Heatmap / PolarArea / RadialBar / Treemap / Donut-Progress / Candlestick / Waterfall. RTL/LTR aware. |
 | **Schema Engine** | `app/(pages)/schema-engine/` | JSON-schema visualizer with reactflow + dagre. |
 | **Dashboard** (reference) | `app/(pages)/dashboard/page.tsx` | Stats cards + table + activity feed + quick actions. Demonstrates layouts. |
 | **i18n** | `app/lib/i18n.ts` | 7 locales: en, es, fr, de, zh, ja, ar. RTL handling for ar via `RtlLayoutProvide`. |
 | **Theme system** | `app/contexts/ThemeContext.tsx`, `app/data/*` | Light / dark + uploadable presets. Live CSS-variable mutation. |
-| **`afnoui` CLI** | `afnoui-cli/` | 10 commands: `add`, `init`, `form init`, `update`, `transport`, `list`, `diagnose`, `doctor`, `clean`, `help`. **130/130** unit tests. Sandbox-helper paths (`utils/cellJsRunner.ts`, `utils/rowDialogTemplate.ts`) routed via a dedicated `resolveUtilsHelperPath` to a sibling `<libBase>/utils/` folder so they don't collide with the `utils` alias (which points at `lib/utils.ts`) and don't pollute `components/tables/` for kanban-only installs. |
-| **Registry pipeline** | `scripts/build-*-registry.ts`, `scripts/verify-*-registry-sync.mjs` | Forms / tables / kanban / components / variants. `build-variants-registry.ts` now emits charts + tables + kanban variants from in-app template tables (single source of truth). Verifier scripts gate CI. |
+| **`afnoui` CLI** | `afnoui-cli/` | 15 commands: `add`, `init`, `form init`, `table · kanban · tree · dnd · chart init`, `update`, `transport`, `list`, `diagnose`, `doctor`, `clean`, `help`; global `--dry-run` `--debug` `--force` `-y/--yes`. **151/151** unit tests (2026-12-25, `fix/cli-bugs`). Sandbox-helper paths (`utils/cellJsRunner.ts`, `utils/rowDialogTemplate.ts`) routed via a dedicated `resolveUtilsHelperPath` to a sibling `<libBase>/utils/` folder so they don't collide with the `utils` alias (which points at `lib/utils.ts`) and don't pollute `components/tables/` for kanban-only installs. |
+| **Registry pipeline** | `scripts/build-*-registry.ts`, `scripts/verify-*-registry-sync.mjs` | Forms / tables / kanban / tree / dnd / primitives / variants (358). `build-variants-registry.ts` emits every variant from in-app template tables (single source of truth). Seven sync verifiers + the CLI playground check gate CI. |
 
 ### 1.2 Partially baked (works but has known sharp edges)
 
 | Feature | Sharp edge | Path |
 |---|---|---|
 | **`afnoui form init` for TanStack and Action stacks** | Has been less stress-tested than the RHF default. JSON-object input fields and date-helpers may have subtle differences. | `afnoui-cli/src/cli/commands/form.ts`, `app/forms/{tanstack-forms,action-forms}/*` |
-| **`validate-installed-variants.ts`** | Requires `pnpm dev` running on port 3000 in another terminal. CI cannot run it without solving dev-server orchestration. | `scripts/validate-installed-variants.ts` |
-| **Chart Builder UI** | Builder UI does not exist yet — chart variants are hand-coded in `app/components/ui/charts/*` and registered manually via the variant registry pipeline. | (not present) |
+| **`validate-installed-variants.ts`** | No longer needs a dev server (it serves its own registry via `next start` on :3105). Still not wired into CI, and it only typechecks installs with `VALIDATE_STRICT_TSC=1`. | `scripts/validate-installed-variants.ts` |
+| **Chart Builder UI** | Builder UI does not exist yet — chart variants are hand-coded in `app/components/ui/charts/*` and registered via the variant registry pipeline (93 installable). Parked by the user (2026-12). | (not present) |
 | **UI Builder code export for nested containers > 3 levels deep** | Generates correct code but the inspector’s drop targets get visually crowded. Existing TODO in `RenderNode.tsx`. | `app/ui-builder/RenderNode.tsx` |
 | **`@tanstack/react-store` dependency** | Listed in `package.json` but currently unused. Reserved for the planned ui-builder selection store. | `package.json` |
 | **CLI `--debug` output verbosity** | Inconsistent across commands. Some print full stack traces, others print one line. | `afnoui-cli/src/cli/commands/*` |
-| **CLI fully-non-interactive flag** | `--force` exists but doesn’t suppress all interactive prompts (e.g. init wizard still asks). Plan: a `--yes` / `--non-interactive` master flag. | `afnoui-cli/src/cli/commands/init.ts` |
+| **`init` bypasses file provenance** | `init` writes base primitives with a plain `fs.writeFile`: no `fileHashes` check or record, no `"use client"` policy — re-running it on a partly set-up project can overwrite an edited primitive. (The global `-y/--yes` flag that this row used to track shipped in Wave-10.) | `afnoui-cli/src/cli/commands/init.ts` |
+| **`aliases.forms` cannot be customised** | `inferMissingAliasFields` always re-derives it as `<components>/forms` (a legacy custom value migrates to `formVariants`), so the form engine folder can't be relocated via `afnoui.json`. | `afnoui-cli/src/lib/config.ts` |
 | **Registry caching on the CLI** | Currently disabled (`ENABLE_CACHE = false`). Re-installs to the same project re-download every JSON. | `afnoui-cli/src/lib/constants.ts` |
 
 ### 1.3 Ghost (planned, file scaffolds may exist, behaviour does not)
@@ -62,6 +66,40 @@
 ## 2. The Next 10 Steps (hyper-detailed roadmap)
 
 > These are immediate-priority moves in the order they should be tackled. Each step has explicit start/finish criteria.
+
+### Step 0-W10 — DONE in Wave 10 (2026-12-25), on three unmerged branches
+
+Started from a whole-codebase audit (`docs/refresh-ai-brain` records the drift it
+found). Merge order: `fix/cli-bugs` → `refactor/tree-builder` → `docs/refresh-ai-brain`
+(the docs branch is stacked on `fix/cli-bugs`). A local `test/merge-preview`
+(`dev` + both code branches) merged with zero conflicts and passed every gate below.
+
+**`fix/cli-bugs`** (main repo + `afnoui-cli`, same branch name in both):
+- CLI: exclusive re-entrant install lock (past mistake 3.17); 4xx no longer retried
+  or counted by the breaker (3.18); `afnoui transport` works on form variants and
+  every stack × `--static` × transport combo installs the right engine (3.19,
+  DECISION 1.21); no `globals.css` overwrite prompt on every add, no CI crash
+  (3.20); `transport` refuses a variant that is not installed; global `-y/--yes`
+  (DECISION 1.20, R-59); help/docs slugs fixed.
+- Site: form `--static` pages compile and honour the transport (3.21); the form
+  transport provider wiring is one helper; CLI playground knows `--yes` (R-58).
+- Gates: CLI 151/151, repo 391/391, `verify:quick` exit 0, `VALIDATE_STRICT_TSC=1
+  validate:variants` 358/358, `cd test && pnpm build` clean, plus a 968-check e2e
+  matrix (3 form stacks × config/static × 4 transports with `tsc` per install;
+  transport switch chains byte-identical to fresh installs; edge cases; `--yes`).
+
+**`refactor/tree-builder`** (main repo only): the 1580-line page now has the
+kanban/table shape (~290-line shell + components in `app/tree-builder/`), uses the
+shared `useBuilderHistory` (new optional `clone`, so node render functions
+survive), `BuilderPreviewFrame`, one `loadTemplate` path. Fixes the Export tab
+generating from the template config instead of the edited one (3.22).
+Browser-verified on the merged build.
+
+**Open, found during the wave (not started):** `init` bypasses file provenance;
+`aliases.forms` cannot be customised (both in §1.2); header undo/redo buttons
+shift when "Unsaved changes" toggles; the root node of "Renderer demo — per-node
+overrides" can't be selected by click; SEO copy in `app/lib/seo/content.ts` still
+says "Flow Builder".
 
 ### Step 0 — IN PROGRESS in Wave 9 — engine/variant transport seam (2026-08-08)
 
@@ -107,14 +145,16 @@ DECISION 1.17 are the canonical write-up; this is the status board.
 - One source of truth confirmed: the variant galleries, the builder Export tabs
   and the registry JSONs all call the same generator functions.
 
-**Remaining in Wave 9:**
-1. CLI-gated axios / TanStack generation (R-56) + per-variant `npmDependencies`,
-   with all tunables in a generated `constants.ts` (R-57).
+**Remaining in Wave 9** (status 2026-12-25):
+1. ~~CLI-gated axios / TanStack generation (R-56) + per-variant `npmDependencies`,
+   with all tunables in a generated `constants.ts` (R-57).~~ Done (Aug 2026;
+   per-stack form overrides in Wave-10).
 2. Optional global error-handling layer — a third *orthogonal* axis wrapping at
-   the hook boundary, default OFF (see task list; ask before starting).
-3. Full R-52 gate incl. `validate:variants` and `cd test && pnpm build`
-   (needs a dev server on :3000; `verify:quick` is green at exit 0).
-4. CLI command playground in each builder + variant page (deferred, own step).
+   the hook boundary, default OFF. **On hold — the user has no UX answer yet; do
+   not restart unasked** (`TASK_QUEUE.md`).
+3. ~~Full R-52 gate incl. `validate:variants` and `cd test && pnpm build`.~~ Done
+   in Wave-10 (no dev server needed any more).
+4. ~~CLI command playground in each builder + variant page.~~ Done (Aug 2026).
 
 ### Step 0a — DONE in Wave 8 (recorded for traceability — 2026-05-15)
 
@@ -163,7 +203,7 @@ Past mistake `THE_DECISION_LOG.md::3.14` captures the three TS errors that surfa
 **Files to scan first**: `app/ui-builder/RenderNode.tsx`, `app/ui-builder/InspectorPanel.tsx`, `app/table-builder/TablePreview.tsx`.
 **Expected diff size**: small (≤10 files, ≤100 LOC).
 
-### Step 2 — Land `--non-interactive` master flag on the CLI
+### Step 2 — DONE in Wave 10 as the global `-y/--yes` flag (DECISION 1.20) — original plan below
 **Why**: needed for CI runs of `validate-installed-variants.ts`.
 **Acceptance**:
 - `afnoui-cli/src/cli/program.ts` exposes a top-level `--non-interactive` flag.
@@ -250,20 +290,24 @@ pnpm run verify:quick
   └─ verify:forms-registry      ← scripts/verify-forms-registry-sync.mjs
   └─ verify:tables-registry     ← scripts/verify-tables-registry-sync.mjs   (13 shared files)
   └─ verify:kanban-registry     ← scripts/verify-kanban-registry-sync.mjs   (14 shared files)
+  └─ verify:tree-registry       ← scripts/verify-tree-registry-sync.mjs     (7 embedded files)
   └─ verify:dnd-registry        ← scripts/verify-dnd-registry-sync.mjs      (7 shared files)
+  └─ verify:charts-registry     ← scripts/verify-charts-registry-sync.mjs   (18 embedded files)
   └─ verify:theme-export-sync   ← scripts/verify-theme-export-sync.mjs
-  └─ pnpm exec tsc --noEmit     (workspace, excludes afnoui-cli)
-  └─ pnpm lint                   (workspace ESLint v9 flat config — floor: 0 errors)
-  └─ pnpm test                   (workspace Vitest — 314 tests, incl. tests/components/* via happy-dom + @testing-library/react)
-  └─ pnpm run build:cli          (afnoui-cli tsc; `cd afnoui-cli && npm test` runs its 130 tests)
+  └─ verify:cli-playground      ← scripts/verify-cli-playground-flags.ts    (R-58; afnoui-cli branch must match)
+  └─ build:chart-ui-lab-sources (rewrites chartUiFullSourceGenerated.ts)
+  └─ npx tsc --noEmit           (workspace, excludes afnoui-cli)
+  └─ pnpm lint                   (workspace ESLint v9 flat config — floor: 0 errors; 38 warnings on 2026-12-25)
+  └─ pnpm test                   (workspace Vitest — 391 tests on 2026-12-25)
+  └─ pnpm run build:cli          (afnoui-cli tsc ONLY; run `cd afnoui-cli && npm test` for its 151 tests)
 
-# Variant pipeline (must rerun after touching template files or shared engine sources)
-pnpm run build:tables-registry && pnpm run build:kanban-registry && pnpm run build:dnd-registry && pnpm run build:variants-registry
-# Currently emits 319 variants total (forms + tables(21) + kanban(12) + charts + components + dnd(9)).
+# Variant pipeline (must rerun after touching template files, codegen, or shared engine sources)
+pnpm run build:tables-registry && pnpm run build:kanban-registry && pnpm run build:tree-registry && pnpm run build:dnd-registry && pnpm run build:variants-registry
+# Emits 358 variants (2026-12-25): forms 10, tables 26, kanban 16, tree 30, dnd 9, charts 93, primitives 174.
 
-# Production-equivalent gate (run before any release-shaped PR — Wave-8 baseline)
-pnpm run validate:variants    # scaffolds test/, installs all 319 variants, next start. ~285s.
-cd test && pnpm build         # ← MUST succeed cleanly. 0 TS errors, 3 static pages prerendered. ~40s.
+# Production-equivalent gate (run before any release-shaped PR — Wave-10 baseline)
+VALIDATE_STRICT_TSC=1 pnpm run validate:variants   # builds everything, serves on :3105, installs all 358 with the LOCAL CLI, tsc
+cd test && pnpm build         # ← MUST succeed cleanly.
 
 # Documentation cross-check (Wave-8 baseline — keep in sync with CLI changes)
 # After any change to afnoui-cli/src/cli/commands/* OR afnoui-cli/src/lib/config.ts::DEFAULT_CONFIG

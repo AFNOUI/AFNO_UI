@@ -585,6 +585,54 @@ pages via its `scope` prop (`{ commandId, args, lockCommand }`), which is what
 finally kills per-page command assembly. Until those pages are migrated they
 keep their own bars, and can still disagree with each other.
 
+### 1.20 [Accepted] `-y` / `--yes` confirms actions but never replaces edited work
+
+**Context**: in CI and scripts every prompt was a failure: inquirer crashed
+("User force closed the prompt") or the command refused. The only escape was
+`--force`, which is exactly the flag that destroys edited files — so "make it
+run unattended" and "overwrite my work" were the same switch.
+
+**Decision**: one global `-y, --yes` with a two-sided rule, enforced through
+`helpers/fileProvenance.ts::shouldPrompt` at every prompt site:
+- questions that ask whether to **go ahead** answer yes (transport's rewrite,
+  `clean`'s main confirmation, adding the theme to a `globals.css` that lacks it —
+  merged into the file, never replacing it);
+- questions that would **replace the user's work** keep their version (edited
+  engine / variant files, the `--debug` diff overwrite, `clean`'s optional folders).
+
+So `--yes` is never more destructive than pressing Enter on every prompt, and
+`--force` stays the only way to replace edited files. `--yes --force` is the
+explicit "unattended *and* overwrite". `transport`'s old command-level `--yes`
+became this flag (same spelling, now also before the subcommand and as `-y`).
+
+**Rejected**: `--non-interactive` (CURRENT_SPRINT Step 2's name) — longer, and
+the established convention (`npm init -y`, `apt -y`) is `-y`. "Answer every
+prompt with yes" — that would make `--yes` a second `--force`.
+
+### 1.21 [Accepted] Form transport overrides are diffed per stack and per mode
+
+**Context**: R-56 overrides were diffed once, against the rhf/config bundle, on
+the assumption that only `services.ts` / `hooks.ts` / `constants.ts` change per
+transport. But the page component also changes (it mounts
+`FormTransportProvider`), and the page differs per stack and per `--static`.
+The single override therefore put an RHF component into TanStack / action /
+static installs, and `--axios --tanstack-query` layered two page overrides so the
+second dropped the first's wiring.
+
+**Decision**: forms ship `stackTransport{rhf,tanstack,action}` and
+`staticStackTransport{…}`, each diffed against that exact bundle, and any
+transport block may carry `combined` — the both-flags override set, emitted only
+when the two axes touch the same path (so tables/kanban/tree registries did not
+change). The CLI picks bundle + overrides in one place
+(`helpers/variantBundle.ts`) for both `add` and `transport`, and records the
+installed `stack` / `static` in `afnoui.json::transports` so `transport` can
+match it later (falling back to sniffing the installed page component).
+
+**Rejected**: a full duplicate bundle per stack × mode × transport (12 per form
+variant) — the diff-only blocks carry the same information at a fraction of the
+size. Keeping the top-level `transport` was required anyway: CLIs older than
+`stackTransport` read only it, and it is still correct for rhf/config.
+
 ---
 
 ## Section 2 — The "Hacks" Library
@@ -1018,3 +1066,45 @@ Verified clean in the same audit: all 174 tables/kanban/tree/dnd/charts variant 
 - The consent invariant: **nothing the user wrote is overwritten without `--force` or an interactive yes.** Only two silent writes are allowed — brand-new files, and engine files still byte-identical to what the CLI last wrote. Any new write path must go through `fileProvenance`.
 - "Always overwrite" branches are how consent bugs enter. The requirement behind this one (rewrite untouched generated bundles) is satisfiable with provenance instead of a blanket exemption.
 - Verified per zone with deliberate local edits: engine file, variant config, lab demo, and base component were each edited then re-installed — only the engine file's behavior changed with `--force`, all four survived a plain re-install, and `tsc --noEmit` stayed clean.
+
+### 3.17 The install lock never locked
+**Symptom**: `lib/locks.ts::acquireLock` created `.afnoui-install.lock` with a plain `fs.writeFile`, which always succeeds — a second concurrent `afnoui` process silently took the lock over. Nested acquisitions (`install*SystemShared` → `installComponent`, which recurses) also deleted the outer holder's lock on release. A unit test even locked the takeover in as "current behaviour".
+
+**Fix landed**: `wx` flag (exclusive create), a per-path hold count so re-entrant acquires within one process succeed and only the outermost release unlinks, immediate takeover of a lock whose pid is dead, and `cleanupStaleLocks` no longer touches a lock this process holds or one another process created a moment ago and has not finished writing. Tests: live-foreign-lock waits and times out without overwriting; re-entrancy; double release.
+
+**Lesson encoded**: a lock that is never contended in tests is never tested. Assert the *failure* path (someone else holds it), not just acquire/release.
+
+### 3.18 A 404 was retried and counted as a registry outage
+**Symptom**: `fetchWithCircuitBreaker` threw its "don't retry 4xx" error *inside* its own `try`, so the `catch` retried it with backoff (~3s per bad slug) and counted it toward the circuit breaker: three mistyped slugs in one process blocked every fetch for 60s.
+
+**Fix landed**: network errors and 5xx are the only failures that retry and count; a 4xx is thrown once and resets the failure count. Also stops leaking the timeout timer when `fetch` throws and the pointless backoff after the final attempt. A bad slug now fails in ~130ms instead of ~3.1s.
+
+**Lesson encoded**: an exception thrown to skip retries must be thrown *outside* the block that implements retries.
+
+### 3.19 `afnoui transport forms/<x>` rewrote nothing; form transport overrides installed the wrong engine
+**Symptom**: (a) `transport` computed files from `item.files`, which is `[]` for every form variant (their files live in `stacks`) — it always ended in "recording the choice only". (b) Form overrides were built once from the rhf/config bundle but replace the page component, so `add forms/x --tanstack --axios` (or `--action`, or `--static`) installed a component importing `ReactHookForm` and `./formConfig`; with `--axios --tanstack-query` the second override dropped the first's wiring. An e2e matrix found the pre-fix CLI broken on 18 of 24 stack × mode × transport combos of `forms-contact`.
+
+**Fix landed**: DECISION 1.21 (per-stack overrides + `combined`) and `helpers/variantBundle.ts`, shared by `installVariant` and `transport`. `transport` also refuses a variant that is not installed (it used to write a half-bundle). Verified: 456/456 fresh-install checks (`tsc` per project) and 456/456 switch-chain checks where every `transport` result is byte-identical to a fresh `add` with the same flags.
+
+**Lesson encoded**: two code paths that decide "which files does this variant have" will disagree. Route both through one helper, and test `transport` by comparing against a fresh install, not against expectations.
+
+### 3.20 Every `add` after the first prompted to overwrite `globals.css` — and crashed without a TTY
+**Symptom**: `ensureGlobalCssSetupOrPrompt` prompted whenever `globals.css` existed, even fully configured, defaulting to "yes, overwrite" — a stray Enter replaced the user's stylesheet, and in CI / scripts / parallel installs the prompt crashed ("User force closed the prompt"), failing every add after the first. The two `--debug` diff prompts crashed the same way.
+
+**Fix landed**: a configured file is kept with no prompt; a file missing the setup is repaired on a TTY yes, merged additively under `--yes`, left alone with a hint otherwise; whole-file replacement only with `--force`. Prompts with nobody to answer now take the keep-your-file default.
+
+**Lesson encoded**: every `inquirer.prompt` must be guarded by `shouldPrompt(options)` and have a stated non-interactive answer.
+
+### 3.21 `--static` form pages shipped without ever being typechecked
+**Symptom**: the `--static` mode (commit `ee933c6`) generated pages that failed `tsc` for every TanStack and action form and for any form with async/infinite fields: `serializeConfig` dropped the required (empty) `options` array, static TanStack passed narrow form/schema types where `TanstackFormProvider` expects the `Record<string, unknown>` shapes, and static action passed `isPending` while omitting `setValues` / `watch`. Static pages also ignored `--axios` / `--tanstack-query` for option loading (no `FormTransportProvider`).
+
+**Fix landed**: all four in `app/form-builder/utils/codegen/`; provider wiring now lives in one helper (`transportProvider.ts`) shared by config and static pages (config output byte-identical).
+
+**Lesson encoded**: a new generation mode is not done until the e2e matrix installs it under `VALIDATE_STRICT_TSC=1`. The dry-run check that shipped `--static` (formConfig.ts present or not) said nothing about whether the code compiles.
+
+### 3.22 The tree builder's Export tab ignored every builder edit
+**Symptom**: `FilesPanel` called `generateTreeFiles(template.config, …)` — the template's own config — so layout, direction, drag, permissions, drop modes, read-only and the toolbar switch were shown on the canvas but absent from the exported `config.ts` (and the toolbar files followed the template, not the switch).
+
+**Fix landed**: `app/tree-builder/utils/treeExportFiles.ts::buildTreeExportFiles` takes the merged config; a unit test asserts edited values reach `config.ts`; browser-verified on the merged build. Landed with the tree-builder refactor onto the shared builder systems.
+
+**Lesson encoded**: when a builder keeps "template + patch", every consumer must read the merged value — grep for `template.config` outside the merge itself.

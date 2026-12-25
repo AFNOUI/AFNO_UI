@@ -15,7 +15,36 @@
 >   history / `THE_DECISION_LOG.md` are for). Re-create it fresh next time
 >   something needs queuing.
 >
-> Last updated: 2026-08-19 (post charts/dnd/lab consistency pass)
+> Last updated: 2026-12-25 (Wave-10: CLI hardening + tree-builder refactor + doc refresh)
+
+---
+
+## Next — found in Wave-10, not started (ASK FIRST on the first two: they change CLI behaviour)
+
+### W10-1. `init` bypasses file provenance
+`afnoui-cli/src/cli/commands/init.ts` writes base primitives with a plain
+`fs.writeFile`: no `fileHashes` check or record, no `"use client"` policy, no
+prompt — re-running `init` on a partly set-up project can overwrite an edited
+primitive. Fix shape: route those writes through `writeRegistryOutputFile`
+(kind `component`) so they get the same consent rules as `add`.
+
+### W10-2. `aliases.forms` cannot be customised
+`config.ts::inferMissingAliasFields` always re-derives `aliases.forms` as
+`<components>/forms` (a legacy custom value migrates to `formVariants`). Decide
+whether relocating the form engine folder should be supported before changing it.
+
+### W10-3. Small UI polish (no behaviour risk)
+- Builder header: the undo/redo buttons shift ~17px when "Unsaved changes"
+  appears/disappears (shared `BuilderHeader`, all builders).
+- Tree "Renderer demo — per-node overrides": clicking the root node's custom
+  pill doesn't select it (other nodes do) — engine `TreeCanvas`, likely the
+  rendered pill swallowing the pointer event.
+- `app/lib/seo/content.ts` FAQ / HowTo still say "Flow Builder" — the page is
+  "Tree Builder". SEO copy: confirm wording before changing.
+
+### Parked by the user (do not start unasked)
+Chart builder; UI builder (stays noindex). Forms RTL/LTR is the *next* planned
+task after Wave-10 merges.
 
 ---
 
@@ -110,7 +139,11 @@ Verified: lint 0 errors, 381/381 (incl. `commandSurfaces.test.ts`), `tsc
 --noEmit` clean, `verify:quick` green, `validate:variants` (358 variants,
 9 batches) green, `cd test && pnpm build` clean.
 
-### Bad slugs in CLI docs/examples — diagnosed, not yet fixed
+### Bad slugs in CLI docs/examples — FIXED 2026-12-25 (`fix/cli-bugs`: main `b12d045`, CLI `2dfdab7`, help.ts in `b6d0dcf`)
+All occurrences now use `charts/bar/grouped` / `button/button-variants`; every
+example slug in `.ai-brain/CLI_REFERENCE.md` and `help.ts` was checked against
+`public/registry/variants/`. Original diagnosis kept below.
+
 Confirmed this is **example-string drift, not a resolver bug** —
 `charts/bar/grouped.json` and `button/button-variants.json` both resolve
 correctly. The wrong strings (`charts/bar/charts-bar-grouped`,
@@ -212,8 +245,9 @@ fetch+local → axios+local → axios+tanstack → fetch+tanstack → fetch+loca
 a live local registry; stickiness, no-op detection, non-TTY guard and `--dry-run`
 all confirmed; `verify:quick` exit 0, 287/287.
 
-Still open from the original #14: a **global** `--non-interactive` flag
-(`CURRENT_SPRINT.md` Step 2) should subsume this command's local `--yes`.
+~~Still open from the original #14: a **global** `--non-interactive` flag
+(`CURRENT_SPRINT.md` Step 2) should subsume this command's local `--yes`.~~
+Done 2026-12-25: the local `--yes` became the global `-y/--yes` (DECISION 1.20).
 
 ### `async-field` / `infinite-field` ship as R-55 bundles — DECISION 1.18
 The last place a default install still pulled a transport dependency. All 12

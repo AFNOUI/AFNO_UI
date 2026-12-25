@@ -39,15 +39,19 @@
     `app/components/shared/cli-playground/commandSpecs.ts` too — it is the site's
     interactive CLI reference and it can lie. `pnpm run verify:cli-playground`
     catches flag drift only (§ R-58).
+11. **Every CLI prompt goes through `shouldPrompt(options)`.** `-y/--yes` goes
+    ahead on confirmations but keeps files the user edited; only `--force`
+    replaces them (§ R-59).
 
 ## Quality gate before "done"
 
 ```
 pnpm lint
 pnpm test
-pnpm run build:cli
+pnpm run build:cli                       # tsc only
+cd afnoui-cli && npm test && cd ..       # CLI unit tests
 pnpm run verify:quick
-pnpm run validate:variants
+VALIDATE_STRICT_TSC=1 pnpm run validate:variants
 cd test && pnpm build
 ```
 
