@@ -1,5 +1,7 @@
 import type { FormConfig } from "@/forms/types/types";
+import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
+import { formTransportProviderWiring } from "../transportProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -11,10 +13,11 @@ import {
  * Generate the complete static page code for React Hook Form.
  * Static mode always uses compile-time schema (no JSON config exists to build from at runtime).
  */
-export function generateStaticRHF(config: FormConfig): string {
+export function generateStaticRHF(config: FormConfig, transport: TransportChoice = DEFAULT_TRANSPORT): string {
   const fieldImports = getFieldImports(config);
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
+  const provider = formTransportProviderWiring(transport, "    ");
 
   const imports = [
     `import { useForm } from "react-hook-form";`,
@@ -24,6 +27,7 @@ export function generateStaticRHF(config: FormConfig): string {
     `import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";`,
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/react-hook-form/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
+    ...provider.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -74,7 +78,7 @@ export default function MyFormPage() {
   });
 
   return (
-    <div className="container mx-auto py-8 max-w-3xl">
+    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
       <Form {...form}>
         <form onSubmit={onSubmit} className="space-y-6">
 ${sectionsJSX}
@@ -84,7 +88,7 @@ ${sectionsJSX}
             </Button>
         </form>
       </Form>
-    </div>
+    </div>${provider.close}
   );
 }
 `;

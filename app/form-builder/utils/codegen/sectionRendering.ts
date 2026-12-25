@@ -11,7 +11,9 @@ export function serializeConfig(field: FormFieldConfig, indent: number): string 
   for (const [key, value] of Object.entries(field)) {
     if (skip.has(key)) continue;
     if (value === undefined || value === null || value === '' || value === false) continue;
-    if (Array.isArray(value) && value.length === 0) continue;
+    // `options` is a required key on choice / async / infinite field configs; async
+    // and infinite ones start empty (they fetch), so dropping it fails to compile.
+    if (Array.isArray(value) && value.length === 0 && key !== 'options') continue;
     clean[key] = value;
   }
 

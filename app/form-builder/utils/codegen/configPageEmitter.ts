@@ -3,6 +3,7 @@ import { FormConfig } from "@/forms/types/types";
 
 import { applyImportStyle, ImportStyle } from "./importAliases";
 import { generateStaticPageCode } from "./staticPages";
+import { formTransportProviderWiring } from "./transportProvider";
 import type { FormLibrary, ImplementationMode, SchemaMode } from "./types";
 
 export function generatePageComponentCode(
@@ -31,18 +32,18 @@ export function generatePageComponentCode(
 
   const { component: FormComponent, importPath } = formComponentMap[library];
 
+  // Mount the engine's transport port when a non-default client was chosen, so
+  // async / infinite option loading uses the same client as the rest of the
+  // bundle. Without this the engine keeps its fetch + React-state default (R-56).
+  const { imports: providerImports, open: openProvider, close: closeProvider } =
+    formTransportProviderWiring(transport);
+
   const imports: string[] = [
     `import { useMemo } from "react";`,
     `import { ${FormComponent} } from "${importPath}";`,
     `import { BackendErrorResponse } from "@/hooks/useBackendErrors";`,
     `import { useFormSubmit } from "./hooks";`,
-    ...(transport.http === "axios" || transport.query === "tanstack"
-      ? [
-          `import { FormTransportProvider } from "@/components/forms/transport/context";`,
-          ...(transport.http === "axios" ? [`import { optionsTransport } from "./services";`] : []),
-          ...(transport.query === "tanstack" ? [`import { optionsQueryAdapter } from "./hooks";`] : []),
-        ]
-      : []),
+    ...providerImports,
     `import { formConfig } from "./formConfig";`,
   ];
 
@@ -57,16 +58,6 @@ export function generatePageComponentCode(
     imports.push(`import { useFormHydration } from "./useFormHydration";`);
     imports.push(`import { applyHydration } from "@/components/forms/hydration";`);
   }
-
-  // Mount the engine's transport port when a non-default client was chosen, so
-  // async / infinite option loading uses the same client as the rest of the
-  // bundle. Without this the engine keeps its fetch + React-state default (R-56).
-  const providerProps = [
-    transport.http === "axios" ? "transport={optionsTransport}" : "",
-    transport.query === "tanstack" ? "adapter={optionsQueryAdapter}" : "",
-  ].filter(Boolean).join(" ");
-  const openProvider = providerProps ? `<FormTransportProvider ${providerProps}>\n      ` : "";
-  const closeProvider = providerProps ? `\n      </FormTransportProvider>` : "";
 
   const submitHandler = `
   const { submit } = useFormSubmit();

@@ -1,4 +1,5 @@
 import type { FormConfig } from "@/forms/types/types";
+import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
 import type { FormLibrary } from "../types";
 
@@ -10,14 +11,14 @@ import { generateStaticTanStack } from "./tanstack";
 export function generateStaticPageCode(
   config: FormConfig,
   library: FormLibrary,
-  // Static pages inline their fields and do not use the async/infinite option
-  // hooks, so they need no transport provider — accepted for signature parity.
-  _transport?: unknown,
+  // Static pages still render the async / infinite field components, which load
+  // their options through the transport port — so they mount the provider too.
+  transport: TransportChoice = DEFAULT_TRANSPORT,
 ): string {
   switch (library) {
-    case 'rhf': return generateStaticRHF(config);
-    case 'tanstack': return generateStaticTanStack(config);
-    case 'action': return generateStaticAction(config);
+    case 'rhf': return generateStaticRHF(config, transport);
+    case 'tanstack': return generateStaticTanStack(config, transport);
+    case 'action': return generateStaticAction(config, transport);
   }
 }
 
