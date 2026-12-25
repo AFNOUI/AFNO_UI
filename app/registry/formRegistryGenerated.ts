@@ -13,7 +13,7 @@ export interface RegistryFile {
   category: 'core' | 'hook' | 'util' | 'field';
 }
 
-export const formRegistryGeneratedAt = '2026-09-07T08:16:19.145Z';
+export const formRegistryGeneratedAt = '2026-12-25T10:26:21.414Z';
 
 /**
  * Single source of truth for per-stack install metadata.
