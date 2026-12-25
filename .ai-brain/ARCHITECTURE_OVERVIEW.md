@@ -201,10 +201,15 @@ Prefix-first, then longest-alias match:
 
 Old `afnoui.json` files get missing aliases backfilled from siblings by string
 surgery (e.g. `…/tables` → `…/kanban` → `…/dnd`, `…/components` → `…/lib`). It
-never overwrites a user-set value **except `aliases.forms`**, which is always
-re-derived from `aliases.components` (`<components>/forms`); a legacy custom
-`forms` value is migrated into `formVariants` first. So the form-engine folder
-cannot be relocated through `afnoui.json` today. `afnoAliasesForBaseDir` derives the whole alias set
+never overwrites a user-set value. The one migration: in a config written before
+`formVariants` existed, `forms` meant the variants folder — it moves into
+`formVariants` and `forms` is reset to the default engine folder
+(`<components>/forms`). A modern config keeps a custom `forms` (engine folder);
+form variant files, which are built with their engine imports baked in as
+`../../components/forms/…`, get those imports re-pointed at the configured
+folder by `helpers/imports.ts::rewriteFormEngineImports` (run in
+`prepareRegistryOutputContent`; a no-op with default aliases).
+`afnoAliasesForBaseDir` derives the whole alias set
 from app-dir-vs-src detection at init time. The repo's own root `afnoui.json`
 points aliases back at `app/**` so the website can self-host the registry.
 
@@ -354,9 +359,10 @@ Caught during the source scan and **fixed** (see commit alongside this doc):
    `file::symbol`); the tree subsystem was missing from §2; the write-decision tree
    predated `fileHashes` provenance; `components.json` (never existed) was listed
    as a registry file; §4.2 claimed the two import passes were exclusive; §3.2
-   claimed no alias is ever overwritten (`forms` is). The same pass fixed the
+   claimed no alias is ever overwritten (`forms` was — now user-configurable,
+   DECISION 1.22). The same pass fixed the
    CLI bugs this doc now describes (lock, 4xx retry, forms transport, globals.css
-   prompt) — see `THE_DECISION_LOG.md` 1.20–1.21 and 3.17–3.22.
+   prompt) — see `THE_DECISION_LOG.md` 1.20–1.22 and 3.17–3.24.
 
 **By design — not drift:**
 - **Historical `lib/dnd` references remain on purpose** in `THE_DECISION_LOG.md`

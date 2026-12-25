@@ -633,6 +633,27 @@ variant) — the diff-only blocks carry the same information at a fraction of th
 size. Keeping the top-level `transport` was required anyway: CLIs older than
 `stackTransport` read only it, and it is still correct for rhf/config.
 
+### 1.22 [Accepted] `aliases.forms` (the form engine folder) is user-configurable
+
+**Context**: `inferMissingAliasFields` reset `aliases.forms` to `<components>/forms`
+on every read, silently ignoring a user who moved the form engine — the only
+alias that couldn't be set. The reason was real, though undocumented: form
+variant bundles are built with their engine imports baked in as
+`../../components/forms/…` (DECISION 1.12), so a moved engine would have left
+every form variant uncompilable.
+
+**Decision** (user, 2026-12-25: "allow it"): keep a custom `forms` on any config
+that already has `formVariants` (the legacy migration — `forms` meaning the
+variants folder — still happens for older configs), and re-point the baked-in
+engine prefix at install time with `helpers/imports.ts::rewriteFormEngineImports`,
+computed relative to each written file. It runs inside
+`prepareRegistryOutputContent`, so `add`, `transport` and its diff preview stay
+consistent; with default aliases it is a byte-for-byte no-op.
+
+**Rejected**: keeping the folder fixed and only warning — the user wanted the
+setting honoured; generating per-layout bundles in the registry — the relative
+path depends on the consumer's aliases, which only the CLI knows.
+
 ---
 
 ## Section 2 — The "Hacks" Library
@@ -1108,3 +1129,17 @@ Verified clean in the same audit: all 174 tables/kanban/tree/dnd/charts variant 
 **Fix landed**: `app/tree-builder/utils/treeExportFiles.ts::buildTreeExportFiles` takes the merged config; a unit test asserts edited values reach `config.ts`; browser-verified on the merged build. Landed with the tree-builder refactor onto the shared builder systems.
 
 **Lesson encoded**: when a builder keeps "template + patch", every consumer must read the merged value — grep for `template.config` outside the merge itself.
+
+### 3.23 `init` replaced edited primitives and erased `afnoui.json`'s provenance
+**Symptom**: `init` wrote every base primitive with a plain `fs.writeFile` and rebuilt `afnoui.json` from scratch. Re-running it on a partly set-up project (or with `--force`) replaced edited primitives without asking, erased `fileHashes` (so later installs saw every file as `unknown` and could refresh edited engine files silently in CI), erased `transports` (the next `add` reverted axios / TanStack), reset user aliases, overwrote `lib/utils.ts` (where projects keep their own helpers), and skipped the `"use client"` policy (`toggle-group`, `form`, `carousel` use hooks but shipped without it). The pre-change CLI was shown doing all of this in an e2e run.
+
+**Fix landed**: primitives go through `writeRegistryOutputFile` + `resolveRegistryOutputPath` like `add`; `afnoui.json` is merged; `lib/utils.ts` is kept when it exports `cn` (warned when it doesn't), replaced only by `--force`. E2E 27/27: fresh `init` in flat / `app/` / `src/app/` layouts is file-for-file identical to before apart from the added `"use client"`, and typechecks.
+
+**Lesson encoded**: every command that writes files must go through the provenance write path — R-40's consent rule had a whole command outside it. Grep for `fs.writeFile` in `afnoui-cli/src/cli/**` when reviewing.
+
+### 3.24 The tree root (and locked nodes) could not be clicked
+**Symptom**: `TreeCanvas` made a node interactive only if it was not the root and not locked, and `beginPointerDown` returned early for the root — both meant to stop *dragging*, but they also dropped clicks. The root's click action never fired (Preview, and every installed app), the builder couldn't select the root, and a node locked in the builder could never be selected again to unlock it.
+
+**Fix landed**: click and drag are separate — root/locked nodes record the pointer (a click fires `onNodeClick`) but are never drag-eligible. Tree registry rebuilt. Browser-verified (root and locked node both open their properties).
+
+**Lesson encoded**: a permission flag should gate the one capability it names; "not draggable" must not be implemented as "not interactive".

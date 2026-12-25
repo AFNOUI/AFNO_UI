@@ -163,9 +163,10 @@ every write without touching disk. Nothing the user wrote is replaced without an
 byte-identical to what the CLI last wrote, and pre-tracking (`unknown`) engine files in an
 unattended run.
 
-**Known exception:** `init` writes base primitives with a plain `fs.writeFile` — no hash
-check, no hash record, no `"use client"` policy. Re-running `init` on a partly set-up
-project can overwrite an edited primitive. (Open — see `TASK_QUEUE.md`.)
+`init` follows the same rules (since 2026-12-25): primitives go through the same write
+path as `add`, a re-run merges `afnoui.json` (keeping `fileHashes`, `transports` and your
+aliases) instead of replacing it, and `lib/utils.ts` is kept when it already exports
+`cn` — only `--force` replaces it.
 
 Variant registry entries may carry `npmDependencies` (auto-detected from the variant's own imports, e.g. `axios`, `zod`, `@tanstack/react-query`, embla plugins). `add` installs them before the base-component pass, so a variant works even in a project that never ran the matching engine `init`.
 
@@ -448,7 +449,7 @@ The CLI auto-detects sensible defaults at `init`. Override by editing
 | `utils` | `app/lib/utils` | `src/lib/utils` | `lib/utils` | `cn` helper |
 | `hooks` | `app/hooks` | `src/hooks` | `hooks` | shared React hooks |
 | `lib` | `app/lib` | `src/lib` | `lib` | misc shared modules |
-| `forms` | `app/components/forms` | `src/components/forms` | `components/forms` | form engine (RHF/TanStack/Action) |
+| `forms` | `app/components/forms` | `src/components/forms` | `components/forms` | form engine (RHF/TanStack/Action). Customisable since 2026-12: form variants re-point their engine imports to it at install. |
 | `formVariants` | `app/forms` | `src/forms` | `forms` | installed `forms-*` bundles |
 | `chartVariants` | `app/charts` | `src/charts` | `charts` | chart variant bundles |
 | `tableVariants` | `app/tables` | `src/tables` | `tables` | table variant bundles |

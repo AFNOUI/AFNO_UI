@@ -19,28 +19,15 @@
 
 ---
 
-## Next — found in Wave-10, not started (ASK FIRST on the first two: they change CLI behaviour)
+## Next — found in Wave-10 — ALL DONE 2026-12-25 (user approved each)
 
-### W10-1. `init` bypasses file provenance
-`afnoui-cli/src/cli/commands/init.ts` writes base primitives with a plain
-`fs.writeFile`: no `fileHashes` check or record, no `"use client"` policy, no
-prompt — re-running `init` on a partly set-up project can overwrite an edited
-primitive. Fix shape: route those writes through `writeRegistryOutputFile`
-(kind `component`) so they get the same consent rules as `add`.
-
-### W10-2. `aliases.forms` cannot be customised
-`config.ts::inferMissingAliasFields` always re-derives `aliases.forms` as
-`<components>/forms` (a legacy custom value migrates to `formVariants`). Decide
-whether relocating the form engine folder should be supported before changing it.
-
-### W10-3. Small UI polish (no behaviour risk)
-- Builder header: the undo/redo buttons shift ~17px when "Unsaved changes"
-  appears/disappears (shared `BuilderHeader`, all builders).
-- Tree "Renderer demo — per-node overrides": clicking the root node's custom
-  pill doesn't select it (other nodes do) — engine `TreeCanvas`, likely the
-  rendered pill swallowing the pointer event.
-- `app/lib/seo/content.ts` FAQ / HowTo still say "Flow Builder" — the page is
-  "Tree Builder". SEO copy: confirm wording before changing.
+- ~~W10-1 `init` bypasses file provenance~~ → fixed (CLI `560caf9`, past mistake 3.23).
+- ~~W10-2 `aliases.forms` cannot be customised~~ → user chose "allow it"; done with
+  install-time import re-pointing (CLI `fa0254d`, DECISION 1.22).
+- ~~W10-3 polish~~ → root/locked tree nodes clickable (`3fe35f2`, 3.24); SEO says
+  "Tree Builder (flow diagrams)" (`0baa2fe`); theme-toggle hydration mismatch fixed
+  (`2a53b75`); the "shifting undo/redo" was the page scrollbar appearing — fixed
+  site-wide with `scrollbar-gutter: stable` (`3b36746`, on `refactor/tree-builder`).
 
 ### Parked by the user (do not start unasked)
 Chart builder; UI builder (stays noindex). Forms RTL/LTR is the *next* planned

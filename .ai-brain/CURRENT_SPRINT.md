@@ -45,8 +45,6 @@
 | **UI Builder code export for nested containers > 3 levels deep** | Generates correct code but the inspector’s drop targets get visually crowded. Existing TODO in `RenderNode.tsx`. | `app/ui-builder/RenderNode.tsx` |
 | **`@tanstack/react-store` dependency** | Listed in `package.json` but currently unused. Reserved for the planned ui-builder selection store. | `package.json` |
 | **CLI `--debug` output verbosity** | Inconsistent across commands. Some print full stack traces, others print one line. | `afnoui-cli/src/cli/commands/*` |
-| **`init` bypasses file provenance** | `init` writes base primitives with a plain `fs.writeFile`: no `fileHashes` check or record, no `"use client"` policy — re-running it on a partly set-up project can overwrite an edited primitive. (The global `-y/--yes` flag that this row used to track shipped in Wave-10.) | `afnoui-cli/src/cli/commands/init.ts` |
-| **`aliases.forms` cannot be customised** | `inferMissingAliasFields` always re-derives it as `<components>/forms` (a legacy custom value migrates to `formVariants`), so the form engine folder can't be relocated via `afnoui.json`. | `afnoui-cli/src/lib/config.ts` |
 | **Registry caching on the CLI** | Currently disabled (`ENABLE_CACHE = false`). Re-installs to the same project re-download every JSON. | `afnoui-cli/src/lib/constants.ts` |
 
 ### 1.3 Ghost (planned, file scaffolds may exist, behaviour does not)
@@ -95,11 +93,15 @@ survive), `BuilderPreviewFrame`, one `loadTemplate` path. Fixes the Export tab
 generating from the template config instead of the edited one (3.22).
 Browser-verified on the merged build.
 
-**Open, found during the wave (not started):** `init` bypasses file provenance;
-`aliases.forms` cannot be customised (both in §1.2); header undo/redo buttons
-shift when "Unsaved changes" toggles; the root node of "Renderer demo — per-node
-overrides" can't be selected by click; SEO copy in `app/lib/seo/content.ts` still
-says "Flow Builder".
+**Found during the wave and fixed in the same wave** (user-approved follow-ups):
+`init` now uses `add`'s write path and merges `afnoui.json` (past mistake 3.23);
+a custom `aliases.forms` is respected, with form variant imports re-pointed at
+install (DECISION 1.22); root and locked tree nodes are clickable again (3.24);
+the SEO structured data says "Tree Builder (flow diagrams)"; the theme toggles no
+longer cause a hydration mismatch; right-aligned controls no longer jump when a
+scrollbar appears (`scrollbar-gutter: stable`, site only). Extra gates: init e2e
+27/27 (3 layouts), custom-forms-folder e2e 66/66, regression matrix 968/968,
+CLI 156/156.
 
 ### Step 0 — IN PROGRESS in Wave 9 — engine/variant transport seam (2026-08-08)
 
