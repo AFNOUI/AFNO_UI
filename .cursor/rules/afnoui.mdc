@@ -19,7 +19,7 @@ the `afnoui` CLI (under `afnoui-cli/`) drops into consumer projects.
 - High-level orientation: `AGENTS.md` at repo root.
 - Architectural map: `.ai-brain/STRUCTURAL_MAP.md`.
 - Decision log + forbidden changes: `.ai-brain/THE_DECISION_LOG.md`.
-- Hard rules (R-00 — R-58) + forbidden table (F-01 — F-16):
+- Hard rules (R-00 — R-59) + forbidden table (F-01 — F-16):
   `.ai-brain/AI_AGENT_RULES.md`.
 - Exhaustive CLI reference: `.ai-brain/CLI_REFERENCE.md`.
 - Sprint status: `.ai-brain/CURRENT_SPRINT.md`.
@@ -68,10 +68,12 @@ when you apply or explain a rule. Don't paraphrase rules silently.
 
 | You touched | You must also run / touch |
 |---|---|
-| `app/registry/<name>.tsx` (primitive) | `pnpm run build:registry` |
-| `app/forms/variants/<slug>/**` | `pnpm run generate:registry` |
-| `app/components/tables/**` | `pnpm run build:tables-registry` + verifier |
+| `app/components/ui/<name>.tsx` (primitive) | `pnpm run build:registry` |
+| `app/registry/<primitive>/<slug>.tsx`, `app/registry/forms/<slug>.tsx`, any `app/*-builder/data/*Templates.ts(x)`, builder codegen | `pnpm run build:variants-registry` |
+| `app/forms/**` (form engine) | `pnpm run build:forms-registry` + verifier (there is no `generate:registry`) |
+| `app/tables/**`, `app/table-builder/TablePreview.tsx` | `pnpm run build:tables-registry` + verifier |
 | `app/kanban/**` | `pnpm run build:kanban-registry` + verifier |
+| `app/trees/**`, `app/components/ui/graph/**` | `pnpm run build:tree-registry` + verifier |
 | `app/components/ui/dnd/**` | `build:tables-registry` AND `build:kanban-registry` AND `build:dnd-registry` |
 | `app/components/lab/dnd/variants/**` | `pnpm run build:variants-registry` + DnD verifier |
 | `afnoui-cli/src/**` | `cd afnoui-cli && npm test && npm run build` |

@@ -15,7 +15,23 @@
 >   history / `THE_DECISION_LOG.md` are for). Re-create it fresh next time
 >   something needs queuing.
 >
-> Last updated: 2026-08-19 (post charts/dnd/lab consistency pass)
+> Last updated: 2026-12-25 (Wave-10: CLI hardening + tree-builder refactor + doc refresh)
+
+---
+
+## Next — found in Wave-10 — ALL DONE 2026-12-25 (user approved each)
+
+- ~~W10-1 `init` bypasses file provenance~~ → fixed (CLI `560caf9`, past mistake 3.23).
+- ~~W10-2 `aliases.forms` cannot be customised~~ → user chose "allow it"; done with
+  install-time import re-pointing (CLI `fa0254d`, DECISION 1.22).
+- ~~W10-3 polish~~ → root/locked tree nodes clickable (`3fe35f2`, 3.24); SEO says
+  "Tree Builder (flow diagrams)" (`0baa2fe`); theme-toggle hydration mismatch fixed
+  (`2a53b75`); the "shifting undo/redo" was the page scrollbar appearing — fixed
+  site-wide with `scrollbar-gutter: stable` (`3b36746`, on `refactor/tree-builder`).
+
+### Parked by the user (do not start unasked)
+Chart builder; UI builder (stays noindex). Forms RTL/LTR is the *next* planned
+task after Wave-10 merges.
 
 ---
 
@@ -110,7 +126,11 @@ Verified: lint 0 errors, 381/381 (incl. `commandSurfaces.test.ts`), `tsc
 --noEmit` clean, `verify:quick` green, `validate:variants` (358 variants,
 9 batches) green, `cd test && pnpm build` clean.
 
-### Bad slugs in CLI docs/examples — diagnosed, not yet fixed
+### Bad slugs in CLI docs/examples — FIXED 2026-12-25 (`fix/cli-bugs`: main `b12d045`, CLI `2dfdab7`, help.ts in `b6d0dcf`)
+All occurrences now use `charts/bar/grouped` / `button/button-variants`; every
+example slug in `.ai-brain/CLI_REFERENCE.md` and `help.ts` was checked against
+`public/registry/variants/`. Original diagnosis kept below.
+
 Confirmed this is **example-string drift, not a resolver bug** —
 `charts/bar/grouped.json` and `button/button-variants.json` both resolve
 correctly. The wrong strings (`charts/bar/charts-bar-grouped`,
@@ -212,8 +232,9 @@ fetch+local → axios+local → axios+tanstack → fetch+tanstack → fetch+loca
 a live local registry; stickiness, no-op detection, non-TTY guard and `--dry-run`
 all confirmed; `verify:quick` exit 0, 287/287.
 
-Still open from the original #14: a **global** `--non-interactive` flag
-(`CURRENT_SPRINT.md` Step 2) should subsume this command's local `--yes`.
+~~Still open from the original #14: a **global** `--non-interactive` flag
+(`CURRENT_SPRINT.md` Step 2) should subsume this command's local `--yes`.~~
+Done 2026-12-25: the local `--yes` became the global `-y/--yes` (DECISION 1.20).
 
 ### `async-field` / `infinite-field` ship as R-55 bundles — DECISION 1.18
 The last place a default install still pulled a transport dependency. All 12

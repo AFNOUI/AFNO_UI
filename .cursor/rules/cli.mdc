@@ -16,11 +16,19 @@ The AfnoUI CLI is a thin shell over `public/registry/*.json`. Its contract:
   `tree init`, `dnd init`, `chart init`, `transport`, `update`, `list`,
   `doctor`, `diagnose`, `clean`, `help`. (See `.ai-brain/CLI_REFERENCE.md` for
   the full flag matrix.)
-- **Global flags:** `--dry-run`, `--debug`, `--force` — propagated by
+- **Global flags:** `--dry-run`, `--debug`, `--force`, `-y`/`--yes` — propagated by
   `cli/program.ts` to every sub-command.
 - **Form stacks:** `rhf` (default), `tanstack`, `action`. Set via
   `--stack <kind>` or the boolean shortcuts `--react-hook-form` / `--tanstack`
   / `--action`. Applies to `add forms/...` and `form init`.
+
+## R-59 — prompts and `--yes`
+
+Never call `inquirer.prompt` unguarded. Gate it with
+`helpers/fileProvenance.ts::shouldPrompt(options)` (TTY **and** no `-y/--yes`)
+and state the unattended answer: confirmations go ahead under `--yes` (and
+refuse with a hint without it), questions that would replace user edits keep
+the user's file. Only `--force` replaces edited files.
 
 ## R-58 — the site's CLI playground must move with you
 

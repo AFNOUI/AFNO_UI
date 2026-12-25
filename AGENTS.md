@@ -22,7 +22,7 @@ and installed into consumer projects via the `afnoui` CLI under
    to consumer project. Read this if you touch a build script or a registry JSON.
 4. **`.ai-brain/THE_DECISION_LOG.md`** — irrevocable architectural decisions
    and a list of past mistakes you must not re-introduce.
-5. **`.ai-brain/AI_AGENT_RULES.md`** — numbered hard rules (R-00 to R-52) and
+5. **`.ai-brain/AI_AGENT_RULES.md`** — numbered hard rules (R-00 to R-59) and
    a Forbidden-changes table (F-01 to F-16). Cite the rule number when you
    apply or explain it.
 6. **`.ai-brain/CLI_REFERENCE.md`** — exhaustive `afnoui` CLI documentation:
@@ -66,9 +66,12 @@ and installed into consumer projects via the `afnoui` CLI under
 
 | Task | Run |
 |---|---|
-| Add an AfnoUI primitive | edit `app/registry/<name>.tsx` + lab demo → `pnpm run build:registry` |
-| Add a form variant | edit under `app/forms/variants/<slug>/` → `pnpm run generate:registry` |
-| Add a table / kanban variant | edit `app/components/tables/...` or `app/kanban/...` → `pnpm run build:tables-registry` / `build:kanban-registry` |
+| Add an AfnoUI primitive | add `app/components/ui/<name>.tsx` + its entry in `scripts/build-registry.ts` + lab demo → `pnpm run build:registry` |
+| Add a primitive variant | add `app/registry/<primitive>/<slug>.tsx` → `pnpm run build:variants-registry` |
+| Add a form variant | add `app/registry/forms/<slug>.tsx` (exports `formConfig`) → `pnpm run build:variants-registry` |
+| Edit the form engine | edit `app/forms/**` → `pnpm run build:forms-registry` (there is no `generate:registry`) |
+| Add a table / kanban / tree variant | add a template to `app/{table,kanban,tree}-builder/data/*Templates.ts(x)` → `pnpm run build:variants-registry` |
+| Edit the table / kanban / tree engine | `app/tables/**` + `app/table-builder/TablePreview.tsx` / `app/kanban/**` / `app/trees/**` → `pnpm run build:{tables,kanban,tree}-registry` |
 | Add a DnD variant | edit `app/components/lab/dnd/variants/<slug>.tsx` → `pnpm run build:variants-registry` |
 | Edit DnD primitives | edit `app/components/ui/dnd/*` → run BOTH `build:tables-registry` AND `build:kanban-registry` AND `build:dnd-registry` |
 | Touch the CLI | edit `afnoui-cli/src/**` → `cd afnoui-cli && npm test && npm run build` |
