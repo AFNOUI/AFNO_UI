@@ -375,7 +375,6 @@ export function TreeCanvas({
 
   const beginPointerDown = (id: string, mode: DragMode) =>
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (id === tree.id) return; // root not draggable / clickable as a target
       if ((e.target as HTMLElement).closest("button, input")) return;
       if (typeof window !== "undefined") {
         const sel = window.getSelection();
@@ -388,9 +387,11 @@ export function TreeCanvas({
       // only computes drop targets — so it stays enabled even when a node
       // has "drag" turned off, matching the whole-flow drag/drop split.
       const lockedNode = !!node?.meta?.locked;
-      const canDrag = mode === "free"
+      // The root is never dragged, but it still records a pending pointer
+      // below so a plain click fires onNodeClick like any other node.
+      const canDrag = id !== tree.id && (mode === "free"
         ? (!!node && nodeCan(node, "drag"))
-        : (!!node && !lockedNode);
+        : (!!node && !lockedNode));
       // Global capability by mode.
       const globallyCapable = mode === "free" ? draggable : structuredDndEnabled;
       const dragEligible = canDrag && globallyCapable;
@@ -924,7 +925,11 @@ function NodeView({
   const transform = shape === "diamond" ? "rotate(45deg)" : undefined;
   const innerTransform = shape === "diamond" ? "rotate(-45deg)" : undefined;
 
-  const interactive = (draggable || clickable) && !isRoot && !locked && !editing;
+  // Clicking and dragging are separate permissions. The root and locked nodes
+  // can't be dragged, but they must stay clickable — otherwise the root's click
+  // action never fires, and a locked node can't even be selected to unlock it.
+  const canDragThis = draggable && !isRoot && !locked;
+  const interactive = (clickable || canDragThis) && !editing;
 
   // Render-function output (per-node override → flow default → built-in body).
   const customBody = renderer
@@ -943,7 +948,7 @@ function NodeView({
         isRoot && "border-2",
         isDragging && !freeMoveDelta && "opacity-40 scale-95",
         dimmed && "opacity-25",
-        interactive && (draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
+        interactive && (canDragThis ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
         dropMode === "child" && "ring-2 ring-primary ring-offset-2 ring-offset-background",
       )}
     >

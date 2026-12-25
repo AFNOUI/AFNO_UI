@@ -48,7 +48,7 @@ export interface TreeNodeMeta {
   sortKey?: number | string;
   /** Per-node row dataset — exposed via the NodeDataTable dialog. */
   dataset?: import("@/components/ui/graph/types").NodeDataset;
-  /** Whitelist of feature toggles enabled on this node (used by Flow Builder). */
+  /** Whitelist of feature toggles enabled on this node (used by the Tree Builder). */
   features?: string[];
   /** Max number of children this node may have. `null`/undefined = unlimited. */
   maxChildren?: number | null;
