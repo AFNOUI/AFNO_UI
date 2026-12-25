@@ -108,7 +108,7 @@ export const siteCommands = [
       "Add UI components. Each component is written into your project with its source, types, and variants.",
   },
   {
-    run: "npx afnoui add button/variants",
+    run: "npx afnoui add button/button-variants",
     summary: "Add specific component variants (styles, sizes, states).",
   },
   {
