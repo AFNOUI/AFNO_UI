@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { X as XIcon, HelpCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -22,7 +23,42 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
 
-import type { TreeNode, TreeNodeAction } from "@/trees/types";
+import type { TreeCanvasConfig, TreeNode, TreeNodeAction } from "@/trees/types";
+
+/**
+ * A text input that keeps the raw text while the user types and commits it on
+ * blur / Enter. Fields whose stored value is parsed (comma-separated tags, a
+ * numeric sort key) can't be controlled by the parsed value: re-formatting it
+ * on every keystroke eats a trailing "," or "1." before the next key lands.
+ */
+function DraftInput({
+  value,
+  onCommit,
+  ...props
+}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "onBlur"> & {
+  value: string;
+  onCommit: (raw: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null) onCommit(draft);
+    setDraft(null);
+  };
+  return (
+    <Input
+      {...props}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+      }}
+    />
+  );
+}
+
+/** Element ids for label ↔ control association (one panel on the page). */
+const fieldId = (name: string) => `tree-node-prop-${name}`;
 
 /* ============================================================ */
 /*  Properties panel (right rail) — edits the selected node      */
@@ -30,10 +66,13 @@ import type { TreeNode, TreeNodeAction } from "@/trees/types";
 
 export function TreeNodePropertiesPanel({
   node,
+  globalDragModes,
   onChange,
   onClose,
 }: {
   node: TreeNode | null;
+  /** The flow-wide drop modes a node without its own override inherits. */
+  globalDragModes?: TreeCanvasConfig["dragModes"];
   onChange: (id: string, updater: (n: TreeNode) => TreeNode) => void;
   onClose: () => void;
 }) {
@@ -62,6 +101,8 @@ export function TreeNodePropertiesPanel({
             Selected node
           </p>
           <button
+            type="button"
+            aria-label="Close node properties"
             onClick={onClose}
             className="h-5 w-5 grid place-items-center rounded hover:bg-muted"
           >
@@ -70,8 +111,9 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs">Label</Label>
+          <Label htmlFor={fieldId("label")} className="text-xs">Label</Label>
           <Input
+            id={fieldId("label")}
             value={node.label}
             onChange={(e) =>
               onChange(node.id, (n) => ({ ...n, label: e.target.value }))
@@ -81,7 +123,7 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs flex items-center gap-1">
+          <Label htmlFor={fieldId("badge")} className="text-xs flex items-center gap-1">
             Badge text
             <TooltipProvider>
               <Tooltip>
@@ -96,6 +138,7 @@ export function TreeNodePropertiesPanel({
             </TooltipProvider>
           </Label>
           <Input
+            id={fieldId("badge")}
             value={meta.badge ?? ""}
             placeholder="e.g. COURSE"
             onChange={(e) =>
@@ -109,10 +152,11 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs">
+          <Label htmlFor={fieldId("edge-label")} className="text-xs">
             Edge label (text shown on the line from parent → this node)
           </Label>
           <Input
+            id={fieldId("edge-label")}
             value={meta.edgeLabel ?? ""}
             placeholder="e.g. More than $50K"
             onChange={(e) =>
@@ -130,7 +174,7 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs flex items-center gap-1">
+          <Label htmlFor={fieldId("tags")} className="text-xs flex items-center gap-1">
             Tags
             <TooltipProvider>
               <Tooltip>
@@ -144,11 +188,13 @@ export function TreeNodePropertiesPanel({
               </Tooltip>
             </TooltipProvider>
           </Label>
-          <Input
+          <DraftInput
+            key={node.id}
+            id={fieldId("tags")}
             value={(meta.tags ?? []).join(", ")}
             placeholder="auth, critical, billing"
-            onChange={(e) => {
-              const tags = e.target.value
+            onCommit={(raw) => {
+              const tags = raw
                 .split(",")
                 .map((t) => t.trim())
                 .filter(Boolean);
@@ -162,7 +208,7 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs flex items-center gap-1">
+          <Label htmlFor={fieldId("sort-key")} className="text-xs flex items-center gap-1">
             Custom sort key
             <TooltipProvider>
               <Tooltip>
@@ -176,11 +222,13 @@ export function TreeNodePropertiesPanel({
               </Tooltip>
             </TooltipProvider>
           </Label>
-          <Input
+          <DraftInput
+            key={node.id}
+            id={fieldId("sort-key")}
             value={meta.sortKey === undefined ? "" : String(meta.sortKey)}
             placeholder="e.g. 1 or A"
-            onChange={(e) => {
-              const v = e.target.value;
+            onCommit={(raw) => {
+              const v = raw.trim();
               const parsed: number | string | undefined =
                 v === ""
                   ? undefined
@@ -197,8 +245,11 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs">Max children (blank = unlimited)</Label>
+          <Label htmlFor={fieldId("max-children")} className="text-xs">
+            Max children (blank = unlimited)
+          </Label>
           <Input
+            id={fieldId("max-children")}
             type="number"
             min={0}
             value={meta.maxChildren ?? ""}
@@ -221,12 +272,13 @@ export function TreeNodePropertiesPanel({
         {/* Lock — disables every interaction on this node. */}
         <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-2 py-1.5">
           <div>
-            <Label className="text-xs">Lock node</Label>
+            <Label htmlFor={fieldId("locked")} className="text-xs">Lock node</Label>
             <p className="text-[10px] text-muted-foreground">
               Disables add / edit / delete / drag for this node.
             </p>
           </div>
           <Switch
+            id={fieldId("locked")}
             checked={meta.locked === true}
             onCheckedChange={(c) =>
               onChange(node.id, (n) => ({
@@ -287,7 +339,8 @@ export function TreeNodePropertiesPanel({
           <div className="grid grid-cols-3 gap-1.5">
             {(["child", "before", "after"] as const).map((k) => {
               const dm = meta.dragModes ?? {};
-              const checked = dm[k] !== false;
+              // No override on the node → it inherits the flow-wide value.
+              const checked = (dm[k] ?? globalDragModes?.[k] ?? true) !== false;
               return (
                 <label
                   key={k}
@@ -317,7 +370,7 @@ export function TreeNodePropertiesPanel({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs">On click (Preview)</Label>
+          <Label htmlFor={fieldId("action")} className="text-xs">On click (Preview)</Label>
           <p className="text-[10px] text-muted-foreground">
             Pick <em>None</em> for an informational node, or open a dialog /
             drawer / panel / table when clicked in Preview. Drives the &quot;Has an
@@ -360,7 +413,7 @@ export function TreeNodePropertiesPanel({
                 });
             }}
           >
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger id={fieldId("action")} className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

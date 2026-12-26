@@ -133,7 +133,7 @@ export function TreeBuilderToolbar({
 
           <Tip
             label="Drag"
-            hint="Free-position drag. When on, drop on another node to reparent / reorder, or drop on empty space to keep an absolute offset (whole subtree moves with the dragged node)."
+            hint="Enables dragging. Drag a node's six-dot handle onto another node to reparent / reorder it; drag the node body to free-position it (the offset is kept, and the whole subtree moves with it)."
           >
             <Switch
               checked={config.draggable === true}
@@ -203,8 +203,8 @@ export function TreeBuilderToolbar({
                 k === "child"
                   ? "Allow dropping a dragged node INTO another node (becomes its child)."
                   : k === "before"
-                    ? "Allow dropping a dragged node BEFORE another node (sibling, higher index)."
-                    : "Allow dropping a dragged node AFTER another node (sibling, lower index)."
+                    ? "Allow dropping a dragged node BEFORE another node (sibling, lower index)."
+                    : "Allow dropping a dragged node AFTER another node (sibling, higher index)."
               }
             >
               <Switch

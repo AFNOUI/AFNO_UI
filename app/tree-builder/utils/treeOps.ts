@@ -53,3 +53,52 @@ export function cloneTreeBuilderState<T>(value: T): T {
   }
   return out as T;
 }
+
+/**
+ * Re-attaches nodes a "hide" filter pruned out of the view.
+ *
+ * The Preview canvas edits the FILTERED tree and reports the whole edited tree
+ * back; storing that as-is would delete every hidden node. `full` is the tree
+ * before the edit, `visible` the filtered view the canvas was given, and `next`
+ * the canvas's edited view. A pruned node's subtree is entirely hidden (the
+ * filter keeps ancestors of every match), so each one is restored whole, under
+ * its original parent, right after its nearest earlier sibling still present.
+ * A hidden subtree whose parent was deleted in the edit goes with it.
+ */
+export function restoreHiddenNodes(full: TreeNode, visible: TreeNode, next: TreeNode): TreeNode {
+  const visibleIds = new Set<string>();
+  const collect = (n: TreeNode) => {
+    visibleIds.add(n.id);
+    n.children?.forEach(collect);
+  };
+  collect(visible);
+
+  const fullById = new Map<string, TreeNode>();
+  const index = (n: TreeNode) => {
+    fullById.set(n.id, n);
+    n.children?.forEach(index);
+  };
+  index(full);
+
+  const rebuild = (n: TreeNode): TreeNode => {
+    const children = (n.children ?? []).map(rebuild);
+    const original = fullById.get(n.id)?.children ?? [];
+    if (!original.some((c) => !visibleIds.has(c.id))) {
+      return n.children ? { ...n, children } : n;
+    }
+    original.forEach((c, i) => {
+      if (visibleIds.has(c.id)) return;
+      let at = 0;
+      for (let j = i - 1; j >= 0; j--) {
+        const pos = children.findIndex((x) => x.id === original[j].id);
+        if (pos !== -1) {
+          at = pos + 1;
+          break;
+        }
+      }
+      children.splice(at, 0, c);
+    });
+    return { ...n, children };
+  };
+  return rebuild(next);
+}

@@ -4,7 +4,7 @@ import { DEFAULT_TRANSPORT } from "@/lib/codegen/transport";
 import type { TreeNode } from "@/trees/types";
 import { treeTemplates, defaultTreeKey } from "@/tree-builder/data/treeBuilderTemplates";
 import { buildTreeExportFiles } from "@/tree-builder/utils/treeExportFiles";
-import { cloneTreeBuilderState, findNode, updateNode } from "@/tree-builder/utils/treeOps";
+import { cloneTreeBuilderState, findNode, restoreHiddenNodes, updateNode } from "@/tree-builder/utils/treeOps";
 
 const tree: TreeNode = {
     id: "root",
@@ -74,4 +74,42 @@ describe("buildTreeExportFiles", () => {
         expect(files.some((f) => !f.isFixed)).toBe(true);
         expect(files.find((f) => f.name === "config.ts")?.isFixed).toBe(false);
     });
+});
+
+describe("restoreHiddenNodes (Preview edits under a hide filter)", () => {
+  const n = (id: string, children?: TreeNode[]): TreeNode => ({ id, label: id, ...(children ? { children } : {}) });
+  const ids = (t: TreeNode): string => (t.children?.length ? `${t.id}(${t.children.map(ids).join(",")})` : t.id);
+
+  // root → A, B(B1), C ; the filter keeps only A and C.
+  const full = n("root", [n("A"), n("B", [n("B1")]), n("C")]);
+  const visible = n("root", [n("A"), n("C")]);
+
+  it("keeps a hidden subtree when a child is added to a visible node", () => {
+    const next = n("root", [n("A", [n("new")]), n("C")]);
+    expect(ids(restoreHiddenNodes(full, visible, next))).toBe("root(A(new),B(B1),C)");
+  });
+
+  it("puts the hidden node back after its nearest surviving earlier sibling", () => {
+    const next = n("root", [n("C"), n("A")]); // visible siblings reordered
+    expect(ids(restoreHiddenNodes(full, visible, next))).toBe("root(C,A,B(B1))");
+  });
+
+  it("puts a hidden first child at the front", () => {
+    const f = n("root", [n("H"), n("A")]);
+    const v = n("root", [n("A")]);
+    expect(ids(restoreHiddenNodes(f, v, n("root", [n("A"), n("A2")])))).toBe("root(H,A,A2)");
+  });
+
+  it("drops hidden descendants of a node the edit deleted", () => {
+    const f = n("root", [n("A", [n("hidden")]), n("C")]);
+    const v = n("root", [n("A"), n("C")]);
+    expect(ids(restoreHiddenNodes(f, v, n("root", [n("C")])))).toBe("root(C)");
+  });
+
+  it("restores hidden nodes at any depth", () => {
+    const f = n("root", [n("A", [n("A1"), n("Ax", [n("deep")])])]);
+    const v = n("root", [n("A", [n("A1")])]);
+    const next = n("root", [n("A", [n("A1", [n("added")])])]);
+    expect(ids(restoreHiddenNodes(f, v, next))).toBe("root(A(A1(added),Ax(deep)))");
+  });
 });

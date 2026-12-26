@@ -53,7 +53,7 @@ These attach to the root program and propagate to every sub-command.
 | `--dry-run` | Preview every write and every `npm/yarn/pnpm install` without touching disk or the package manager. Combine with any command. |
 | `--debug`   | Print stack traces, the registry fetch URLs, the detected package manager, and verbose write-skipped reasons. |
 | `--force`   | Overwrite managed files even when the user edited them locally. Required to re-bootstrap an already-initialized project with `init`. |
-| `-y`, `--yes` | Never stop to ask — for CI and scripts. Questions that ask whether to go ahead are answered yes (`transport`'s rewrite, `clean`'s confirmation, adding the theme to a `globals.css` that lacks it — merged, not replaced). Questions that would replace your work keep your version (edited engine/variant files, `clean`'s optional folders). Only `--force` replaces edited files. Works before or after the subcommand. |
+| `-y`, `--yes` | Never stop to ask — for CI and scripts. Questions that ask whether to go ahead are answered yes (`transport`'s rewrite, `clean`'s confirmation, adding the theme to a `globals.css` that lacks it — merged, not replaced). Questions that would replace your work keep your version (edited engine/variant files, `clean`'s optional folders). On `add` / `update` only `--force` replaces edited files. Two exceptions are the confirmed action itself: `transport --yes` rewrites that variant's transport-owned files even if edited, and `clean --yes` deletes the UI folder. An engine file with **no** recorded hash (installed before tracking) is treated as CLI-owned and refreshed — the log says so. Works before or after the subcommand. |
 
 Without `--yes`, a command that must confirm (`transport`, `clean`) **refuses**
 in a non-interactive shell rather than guessing; every other prompt takes its
@@ -318,8 +318,9 @@ shown as a diff first.
 **Form variants:** the overrides differ per stack and per `--static`, so
 `transport` uses the bundle recorded at install (`afnoui.json → transports`),
 or detects it from the installed page component for installs made before the
-CLI recorded it. The result is byte-identical to a fresh `add` with the same
-stack and transport flags.
+CLI recorded it. The rewritten files are byte-identical to a fresh `add` with the
+same stack and transport flags — including a transport-owned page you edited:
+confirming the switch (or `--yes`) replaces it, after showing the diff.
 
 **Not installed:** if none of the variant's files exist, `transport` exits 1 and
 prints the `afnoui add <variant> --axios …` command to use instead.

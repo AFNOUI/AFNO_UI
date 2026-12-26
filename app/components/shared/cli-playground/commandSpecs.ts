@@ -563,6 +563,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         whenToUse: "When you want AfnoUI out — or want a genuinely clean slate before re-initialising.",
         whatItDoes: [
             "Walks the managed directories and asks before removing each one.",
+            "With `--yes` it removes the UI components folder and `afnoui.json` without asking, and **keeps** the form engine and form variant folders (even when they sit inside the UI folder).",
             "**Never** uninstalls npm packages, because other code in your project may still import them.",
         ],
         baseWrites: [
@@ -571,7 +572,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         args: { kind: "none", label: "", help: "" },
         flags: [],
         globalFlags: ["yes", "debug"],
-        caution: "**Deletes directories.** Each step asks first, but there is no undo once you answer yes.",
+        caution: "**Deletes directories.** Interactively each step asks first; with `--yes` the UI folder is deleted without asking. There is no undo either way.",
     },
     {
         id: "help",

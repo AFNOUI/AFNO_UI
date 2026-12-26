@@ -48,10 +48,20 @@ ${cliGatedNote("query", transport)}
  */`;
 }
 
+/**
+ * With axios the page mounts `optionsTransport` (from `services.ts`) on the
+ * engine's FormTransportProvider. It is re-exported here so the page reaches it
+ * through the hook layer like everything else (R-55).
+ */
+function transportReexport(transport: TransportChoice): string {
+  return transport.http === "axios" ? `\nexport { optionsTransport } from "./services";\n` : "";
+}
+
 export function generateFormHooksCode(
   transport: TransportChoice = DEFAULT_TRANSPORT,
 ): string {
   const doc = hookDoc(transport);
+  const reexport = transportReexport(transport);
 
   if (transport.query === "tanstack") {
     // The ENGINE's async / infinite field components load options through the
@@ -64,7 +74,7 @@ import type { OptionsQueryAdapter } from "@/components/forms/transport/types";
 
 import { formService } from "./services";
 import { STALE_TIME_MS, GC_TIME_MS } from "./constants";
-
+${reexport}
 ${doc}
 export function useFormSubmit() {
   const mutation = useMutation({
@@ -126,7 +136,7 @@ export const optionsQueryAdapter: OptionsQueryAdapter = {
   return `import { useCallback, useState } from "react";
 
 import { formService } from "./services";
-
+${reexport}
 ${doc}
 export function useFormSubmit() {
   const [submitting, setSubmitting] = useState(false);

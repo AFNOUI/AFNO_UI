@@ -323,8 +323,9 @@ There is **no `components.json`** — base primitives are one file each.
 
 ### Production gate (R-03/R-52 — run before "done")
 ```
-pnpm lint && pnpm test && pnpm run build:cli && pnpm run verify:quick \
-  && VALIDATE_STRICT_TSC=1 pnpm run validate:variants && cd test && pnpm build
+pnpm lint && pnpm test && pnpm run build:cli && (cd afnoui-cli && npm test) \
+  && pnpm run verify:quick && VALIDATE_STRICT_TSC=1 pnpm run validate:variants \
+  && cd test && pnpm build
 ```
 `validate:variants` builds the site, serves it with `next start` on
 `VALIDATE_REGISTRY_PORT` (default 3105), and installs every variant into the

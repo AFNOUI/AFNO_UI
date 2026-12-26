@@ -71,7 +71,7 @@ and installed into consumer projects via the `afnoui` CLI under
 | Add a form variant | add `app/registry/forms/<slug>.tsx` (exports `formConfig`) → `pnpm run build:variants-registry` |
 | Edit the form engine | edit `app/forms/**` → `pnpm run build:forms-registry` (there is no `generate:registry`) |
 | Add a table / kanban / tree variant | add a template to `app/{table,kanban,tree}-builder/data/*Templates.ts(x)` → `pnpm run build:variants-registry` |
-| Edit the table / kanban / tree engine | `app/tables/**` + `app/table-builder/TablePreview.tsx` / `app/kanban/**` / `app/trees/**` → `pnpm run build:{tables,kanban,tree}-registry` |
+| Edit the table / kanban / tree engine | `app/tables/**` + `app/table-builder/TablePreview.tsx` / `app/kanban/**` / `app/trees/**` → `pnpm run build:tables-registry` / `pnpm run build:kanban-registry` / `pnpm run build:tree-registry` (the one for the engine you edited) |
 | Add a DnD variant | edit `app/components/lab/dnd/variants/<slug>.tsx` → `pnpm run build:variants-registry` |
 | Edit DnD primitives | edit `app/components/ui/dnd/*` → run BOTH `build:tables-registry` AND `build:kanban-registry` AND `build:dnd-registry` |
 | Touch the CLI | edit `afnoui-cli/src/**` → `cd afnoui-cli && npm test && npm run build` |

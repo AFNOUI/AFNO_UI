@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-12-25T16:52:43.309Z";
+export const treeRegistryGeneratedAt = "2026-12-26T12:30:02.066Z";
 
 export const treeInstall = {
   "npmDependencies": [
@@ -806,6 +806,7 @@ export function TreeCanvas({
                 canDelete={canDeleteNode}
                 draggable={canStartDragNode}
                 clickable={!!onNodeClick}
+                onActivate={() => onNodeClick?.(ln.node)}
                 shape={ln.node.meta?.shape ?? config.nodeShape ?? "rounded"}
                 renderer={renderer}
                 showLevelLabel={config.showLevelLabels !== false}
@@ -892,6 +893,7 @@ function NodeView({
   showPositionControls, canMovePrev, canMoveNext, canAddChild, maxChildren, childCount, overLimit, depth,
   blueprintOptions,
   onReorder, onPointerDown, onHandlePointerDown, structuredDndEnabled, onAdd, onUpdate, onRemove,
+  onActivate,
 }: {
   ln: LayoutNode;
   editable: boolean;
@@ -925,7 +927,8 @@ function NodeView({
   onAdd: (blueprintId?: string) => void;
   onUpdate: (label: string) => void;
   onRemove: () => void;
-
+  /** Keyboard counterpart of a click (Enter / Space) — fires \`onNodeClick\`. */
+  onActivate: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(ln.node.label);
@@ -977,6 +980,21 @@ function NodeView({
       data-tree-node={ln.id}
       style={baseStyle}
       onPointerDown={interactive ? onPointerDown : undefined}
+      // A clickable node is a button for keyboard and screen-reader users too.
+      // Only keys pressed on the node itself count — not the rename input or
+      // the add / edit / remove buttons inside it.
+      role={clickable && !editing ? "button" : undefined}
+      tabIndex={clickable && !editing ? 0 : undefined}
+      aria-label={clickable ? ln.node.label : undefined}
+      onKeyDown={
+        clickable && !editing
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              onActivate();
+            }
+          : undefined
+      }
       className={cn(
         "absolute group flex items-center justify-center shadow-sm border bg-card",
         "select-none",
@@ -986,6 +1004,7 @@ function NodeView({
         dimmed && "opacity-25",
         interactive && (canDragThis ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
         dropMode === "child" && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+        clickable && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       )}
     >
 

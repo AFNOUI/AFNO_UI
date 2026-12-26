@@ -20,11 +20,15 @@ export function formTransportProviderWiring(transport: TransportChoice, indent =
 
   if (!providerProps) return { imports: [] as string[], open: "", close: "" };
 
+  // Both come through `./hooks`: a page never imports `./services` (R-55).
+  const fromHooks = [
+    ...(transport.http === "axios" ? ["optionsTransport"] : []),
+    ...(transport.query === "tanstack" ? ["optionsQueryAdapter"] : []),
+  ];
   return {
     imports: [
       `import { FormTransportProvider } from "@/components/forms/transport/context";`,
-      ...(transport.http === "axios" ? [`import { optionsTransport } from "./services";`] : []),
-      ...(transport.query === "tanstack" ? [`import { optionsQueryAdapter } from "./hooks";`] : []),
+      `import { ${fromHooks.join(", ")} } from "./hooks";`,
     ],
     open: `<FormTransportProvider ${providerProps}>\n${indent}`,
     close: `\n${indent}</FormTransportProvider>`,

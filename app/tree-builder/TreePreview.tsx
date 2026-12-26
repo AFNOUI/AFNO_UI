@@ -22,6 +22,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  Table,
+  TableRow,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+} from "@/components/ui/table";
+import {
   GraphToolbar,
   useGraphFilter,
   defaultGraphFilter,
@@ -31,6 +39,7 @@ import {
 import type { TreeNode, TreeNodeAction, TreeCanvasConfig } from "@/trees/types";
 import { TreeCanvas } from "@/trees/TreeCanvas";
 import { NodeDataTable } from "@/tree-builder/NodeDataTable";
+import { restoreHiddenNodes } from "@/tree-builder/utils/treeOps";
 
 type PanelState =
   | { node: TreeNode; action: Extract<TreeNodeAction, { kind: "panel" }> }
@@ -134,7 +143,11 @@ export function TreePreview({
           tree={filteredTree}
           highlightIds={filter.mode === "dim" ? matches : undefined}
           onNodeClick={handleNodeClick}
-          onTreeChange={setTree}
+          onTreeChange={(next) =>
+            // A "hide" filter hands the canvas a pruned tree — put the hidden
+            // nodes back rather than saving the pruned view as the whole tree.
+            setTree(filteredTree === tree ? next : restoreHiddenNodes(tree, filteredTree, next))
+          }
         />
       </div>
 
@@ -148,12 +161,12 @@ export function TreePreview({
                   Panel
                 </p>
                 <h3 className="text-sm font-semibold">
-                  {(panelState.action.kind === "panel"
-                    ? panelState.action.title
-                    : panelState.action.title) ?? panelState.node.label}
+                  {panelState.action.title ?? panelState.node.label}
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close panel"
                 onClick={() => setPanelState(null)}
                 className="h-7 w-7 grid place-items-center rounded hover:bg-muted"
               >
@@ -164,6 +177,8 @@ export function TreePreview({
               <p className="text-sm text-muted-foreground">
                 {panelState.action.body}
               </p>
+            ) : panelState.node.meta?.dataset ? (
+              <InlineDataset dataset={panelState.node.meta.dataset} />
             ) : (
               <Card className="border-dashed">
                 <CardContent className="p-6 text-center text-sm text-muted-foreground">
@@ -251,6 +266,32 @@ export function TreePreview({
 
       {/* Route actions render as small floating link cards under the canvas */}
       <RouteHints tree={tree} />
+    </div>
+  );
+}
+
+/** The `table-panel` action: the node's dataset rendered inline below the flow. */
+function InlineDataset({ dataset }: { dataset: NonNullable<NonNullable<TreeNode["meta"]>["dataset"]> }) {
+  return (
+    <div className="rounded-md border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {dataset.columns.map((c) => (
+              <TableHead key={c.key}>{c.label}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {dataset.rows.map((row, i) => (
+            <TableRow key={i}>
+              {dataset.columns.map((c) => (
+                <TableCell key={c.key}>{String(row[c.key] ?? "")}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

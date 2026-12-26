@@ -60,7 +60,7 @@ build script outputs, or contradicts an existing decision: update
 pnpm lint                       # floor: 0 errors (warnings OK)
 pnpm test                       # every test passes (391 on 2026-12-25)
 pnpm run build:cli              # afnoui-cli tsc only
-cd afnoui-cli && npm test       # CLI unit tests (151 on 2026-12-25) — build:cli does NOT run them
+(cd afnoui-cli && npm test)     # CLI unit tests (151 on 2026-12-25) — build:cli does NOT run them
 ```
 Plus `pnpm run verify:quick`. If your edit is structural enough to touch the variant
 registries, also run:
@@ -392,10 +392,13 @@ apply overrides by hand — use `afnoui-cli/src/lib/helpers/variantBundle.ts`.
 This only stays cheap while the **hook's name, arguments and return shape are
 identical** across the local-state and react-query implementations — that is
 what keeps the component file byte-identical across all four combos and out of
-every override set. Check it the blunt way after changing a generator:
+every override set. This holds for table / kanban / tree components — not for
+form pages (or tables' `--axios` `DataTable.tsx`), which own the transport
+wiring and differ per combo by design. Check it the blunt way after changing a
+generator:
 
 ```
-# install a variant four ways; the component must hash the same every time
+# install a non-form variant four ways; the component must hash the same every time
 shasum <installed>/<Component>.tsx
 ```
 
@@ -463,7 +466,7 @@ default; only `--force` replaces edited files (DECISION 1.20). The pre-2026-12
 `globals.css` prompt broke this — it fired on every `add`, defaulted to
 "overwrite", and crashed CI (past mistake 3.20).
 
-**Verify**: `grep -n "inquirer.prompt" afnoui-cli/src` — every hit sits under a
+**Verify**: `grep -rnF "inquirer.prompt" afnoui-cli/src` — every hit sits under a
 `shouldPrompt` / `canPromptInteractively` / `options.yes` guard.
 
 ---
