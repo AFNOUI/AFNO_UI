@@ -23,6 +23,7 @@ import type { KanbanBuilderConfig, KanbanCardData } from "@/kanban/types";
 
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 import { generateKanbanFiles, type GeneratedFile, type KanbanRendererSources } from "./kanbanCodeGenerator";
+import { rewriteVariantAliasImports } from "@/lib/codegen/variantImports";
 
 export interface KanbanVariantFile {
   /** Destination path inside the consumer project. */
@@ -54,10 +55,7 @@ export function variantPageComponentName(variantSlug: string): string {
  * decoupled from the user's tsconfig `paths` shape.
  */
 function rewriteVariantBundleImports(source: string): string {
-  return source.replace(
-    /from\s+(["'])@\/components\/kanban\/([^"']+)\1/g,
-    "from $1../../components/kanban/$2$1",
-  );
+  return rewriteVariantAliasImports(source);
 }
 
 /** Strip the `src/` prefix the codegen adds (Vite-ism) so paths match the CLI install layout. */

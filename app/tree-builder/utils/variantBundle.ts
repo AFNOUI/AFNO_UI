@@ -23,6 +23,7 @@ import type { TreeCanvasConfig, TreeNode } from "@/trees/types";
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 import { generateTreeFiles } from "./treeCodeGenerator";
 import type { TreeRendererSources } from "../data/treeBuilderTemplates";
+import { rewriteVariantAliasImports } from "@/lib/codegen/variantImports";
 
 export interface TreeVariantFile {
   /** Destination path inside the consumer project (e.g. `tree/<slug>/OrgChartTree.tsx`). */
@@ -63,15 +64,7 @@ export function treeVariantFeatures(config: TreeCanvasConfig): string[] {
  * user's tsconfig `paths` shape.
  */
 function rewriteVariantBundleImports(source: string): string {
-  return source
-    .replace(
-      /from\s+(["'])@\/components\/tree\/([^"']+)\1/g,
-      "from $1../../components/tree/$2$1",
-    )
-    .replace(
-      /from\s+(["'])@\/components\/graph(\/[^"']+)?\1/g,
-      (_m, q, rest = "") => `from ${q}../../components/graph${rest}${q}`,
-    );
+  return rewriteVariantAliasImports(source);
 }
 
 /** Strip the `src/` prefix the codegen adds (Vite-ism) so paths match the CLI install layout. */
