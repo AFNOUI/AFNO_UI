@@ -36,10 +36,10 @@ import {
   type GraphPredicate,
 } from "@/components/ui/graph";
 
-import type { TreeNode, TreeNodeAction, TreeCanvasConfig } from "@/trees/types";
 import { TreeCanvas } from "@/trees/TreeCanvas";
 import { NodeDataTable } from "@/tree-builder/NodeDataTable";
-import { restoreHiddenNodes } from "@/tree-builder/utils/treeOps";
+import type { TreeNode, TreeNodeAction, TreeCanvasConfig } from "@/trees/types";
+import { exceedsChildLimit, restoreHiddenNodes } from "@/tree-builder/utils/treeOps";
 
 type PanelState =
   | { node: TreeNode; action: Extract<TreeNodeAction, { kind: "panel" }> }
@@ -143,11 +143,15 @@ export function TreePreview({
           tree={filteredTree}
           highlightIds={filter.mode === "dim" ? matches : undefined}
           onNodeClick={handleNodeClick}
-          onTreeChange={(next) =>
+          onTreeChange={(next) => {
+            if (filteredTree === tree) return setTree(next);
             // A "hide" filter hands the canvas a pruned tree — put the hidden
-            // nodes back rather than saving the pruned view as the whole tree.
-            setTree(filteredTree === tree ? next : restoreHiddenNodes(tree, filteredTree, next))
-          }
+            // nodes back rather than saving the pruned view as the whole tree,
+            // and refuse an add the canvas allowed only because it couldn't
+            // see the hidden children.
+            const merged = restoreHiddenNodes(tree, filteredTree, next);
+            if (!exceedsChildLimit(tree, merged)) setTree(merged);
+          }}
         />
       </div>
 

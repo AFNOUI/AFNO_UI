@@ -959,6 +959,17 @@ function NodeView({
             }
           : undefined
       }
+      // Assistive tech "presses" a button with a synthetic click (detail 0) —
+      // no pointer or key events. Real pointer clicks (detail ≥ 1) already went
+      // through the pointer pipeline above, so they're ignored here.
+      onClick={
+        clickable && !editing
+          ? (e) => {
+              if (e.detail !== 0 || e.target !== e.currentTarget) return;
+              onActivate();
+            }
+          : undefined
+      }
       className={cn(
         "absolute group flex items-center justify-center shadow-sm border bg-card",
         "select-none",

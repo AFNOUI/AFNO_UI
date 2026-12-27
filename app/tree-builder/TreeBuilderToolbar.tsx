@@ -133,7 +133,7 @@ export function TreeBuilderToolbar({
 
           <Tip
             label="Drag"
-            hint="Enables dragging. Drag a node's six-dot handle onto another node to reparent / reorder it; drag the node body to free-position it (the offset is kept, and the whole subtree moves with it)."
+            hint="Free positioning: drag a node's body to move it (the offset is kept, and the whole subtree moves with it). Reparenting / reordering with the six-dot handle is separate — it is on whenever any Drop mode below is on."
           >
             <Switch
               checked={config.draggable === true}

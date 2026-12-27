@@ -4,7 +4,7 @@ import { DEFAULT_TRANSPORT } from "@/lib/codegen/transport";
 import type { TreeNode } from "@/trees/types";
 import { treeTemplates, defaultTreeKey } from "@/tree-builder/data/treeBuilderTemplates";
 import { buildTreeExportFiles } from "@/tree-builder/utils/treeExportFiles";
-import { cloneTreeBuilderState, findNode, restoreHiddenNodes, updateNode } from "@/tree-builder/utils/treeOps";
+import { cloneTreeBuilderState, exceedsChildLimit, findNode, restoreHiddenNodes, updateNode } from "@/tree-builder/utils/treeOps";
 
 const tree: TreeNode = {
     id: "root",
@@ -111,5 +111,45 @@ describe("restoreHiddenNodes (Preview edits under a hide filter)", () => {
     const v = n("root", [n("A", [n("A1")])]);
     const next = n("root", [n("A", [n("A1", [n("added")])])]);
     expect(ids(restoreHiddenNodes(f, v, next))).toBe("root(A(A1(added),Ax(deep)))");
+  });
+});
+
+describe("restoreHiddenNodes — free drag + child limits", () => {
+  const n = (id: string, children?: TreeNode[], dx = 0): TreeNode => ({
+    id,
+    label: id,
+    ...(dx ? { meta: { positionOffset: { dx, dy: 0 } } } : {}),
+    ...(children ? { children } : {}),
+  });
+  const off = (t: TreeNode, id: string) => findNode(t, id)?.meta?.positionOffset?.dx ?? 0;
+
+  it("moves hidden descendants with a free-dragged parent", () => {
+    const full = n("root", [n("P", [n("V", [], 5), n("H", [n("H1")], 5)], 5)]);
+    const visible = n("root", [n("P", [n("V", [], 5)], 5)]);
+    const next = n("root", [n("P", [n("V", [], 25)], 25)]); // body-dragged by +20
+    const merged = restoreHiddenNodes(full, visible, next);
+    expect(off(merged, "H")).toBe(25);
+    expect(off(merged, "H1")).toBe(20);
+  });
+
+  it("does not shift hidden children of a node that was reparented (offset reset)", () => {
+    const full = n("root", [n("A"), n("P", [n("H")], 30)]);
+    const visible = n("root", [n("A"), n("P", [], 30)]);
+    const next = n("root", [n("A", [n("P")])]); // P handle-dragged into A, offset reset
+    expect(off(restoreHiddenNodes(full, visible, next), "H")).toBe(0);
+  });
+
+  it("flags an add that only fit because hidden children weren't counted", () => {
+    const full: TreeNode = { id: "root", label: "root", meta: { maxChildren: 2 }, children: [n("V"), n("H")] };
+    const visible: TreeNode = { ...full, children: [n("V")] };
+    const next: TreeNode = { ...full, children: [n("V"), n("new")] };
+    expect(exceedsChildLimit(full, restoreHiddenNodes(full, visible, next))).toBe(true);
+  });
+
+  it("still allows an add when the parent has spare capacity", () => {
+    const full: TreeNode = { id: "root", label: "root", meta: { maxChildren: 3 }, children: [n("V"), n("H")] };
+    const visible: TreeNode = { ...full, children: [n("V")] };
+    const next: TreeNode = { ...full, children: [n("V"), n("new")] };
+    expect(exceedsChildLimit(full, restoreHiddenNodes(full, visible, next))).toBe(false);
   });
 });

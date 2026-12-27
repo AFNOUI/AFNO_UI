@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-12-26T12:41:05.658Z";
+export const treeRegistryGeneratedAt = "2026-12-27T07:22:09.664Z";
 
 export const treeInstall = {
   "npmDependencies": [
@@ -991,6 +991,17 @@ function NodeView({
           ? (e) => {
               if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
               e.preventDefault();
+              onActivate();
+            }
+          : undefined
+      }
+      // Assistive tech "presses" a button with a synthetic click (detail 0) —
+      // no pointer or key events. Real pointer clicks (detail ≥ 1) already went
+      // through the pointer pipeline above, so they're ignored here.
+      onClick={
+        clickable && !editing
+          ? (e) => {
+              if (e.detail !== 0 || e.target !== e.currentTarget) return;
               onActivate();
             }
           : undefined
