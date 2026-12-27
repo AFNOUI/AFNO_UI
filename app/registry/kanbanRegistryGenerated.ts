@@ -11,7 +11,7 @@ export interface KanbanRegistryFile {
   description: string;
 }
 
-export const kanbanRegistryGeneratedAt = "2026-12-26T12:41:04.416Z";
+export const kanbanRegistryGeneratedAt = "2026-12-27T07:43:48.142Z";
 
 export const kanbanInstall = {
   "npmDependencies": [
