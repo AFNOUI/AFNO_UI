@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-12-27T07:43:48.684Z";
+export const treeRegistryGeneratedAt = "2026-12-28T07:54:58.025Z";
 
 export const treeInstall = {
   "npmDependencies": [
@@ -57,7 +57,7 @@ const components_tree_TreeCanvasRaw = `"use client";
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect,
+  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
@@ -178,8 +178,10 @@ export function TreeCanvas({
   );
 
   // Resolve direction (explicit config wins, otherwise the document direction).
-  const dir: "ltr" | "rtl" = config.dir
-    ?? (typeof document !== "undefined" && document.dir === "rtl" ? "rtl" : "ltr");
+  // The document direction is read as an external store: the server snapshot
+  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
+  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
+  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -850,6 +852,17 @@ export function TreeCanvas({
 }
 
 /* ---------- helpers ---------- */
+
+function readDocumentDir(): "ltr" | "rtl" {
+  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
+}
+
+/** Re-render when something flips \`dir\` on <html> (e.g. a locale switch). */
+function subscribeDocumentDir(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+  return () => observer.disconnect();
+}
 
 function ConnectorPath({
   a, b, style, axis,
@@ -1918,6 +1931,7 @@ export function GraphToolbar({
           </SelectContent>
         </Select>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs"
@@ -1947,6 +1961,7 @@ export function GraphToolbar({
         )}
 
         {showFilter && <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs gap-1"
@@ -1963,6 +1978,7 @@ export function GraphToolbar({
 
         {hasActive && (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="h-8 px-2 text-xs gap-1"
@@ -1978,6 +1994,7 @@ export function GraphToolbar({
           <span className="text-[10px] uppercase tracking-widest text-muted-foreground mr-1">Tags</span>
           {allTags.map((tag) => (
             <button
+              type="button"
               key={tag}
               onClick={() => toggleTag(tag)}
               title={\`Filter to nodes tagged "\${tag}"\`}

@@ -1,5 +1,5 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
-import { useState } from "react";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
+import { useEffect, useState } from "react";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -16,11 +16,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiSelectField({
   config,
@@ -29,7 +28,9 @@ export function InfiniteMultiSelectField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
-  const [selMap, setSelMap] = useState<Map<string, string>>(new Map());
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const [selMap, setSelMap] = useState<Map<string, InfiniteOption>>(new Map());
   const {
     options,
     isLoading,
@@ -42,73 +43,103 @@ export function InfiniteMultiSelectField({
     apiConfig: config.apiConfig,
     pageSize: config.apiConfig?.pageSize,
   });
+  const selectedValues = useStore(form.store, (s) => (s.values[config.name] as string[]) || []);
+  // value → full option (incl. `_raw`) for every selected item, so labels and
+  // `${name}__${key}` extras survive a search that drops it from the page.
+  // Seeded from each loaded page; updated on select / remove.
+  useEffect(() => {
+    setSelMap((prev) => {
+      let next: Map<string, InfiniteOption> | null = null;
+      for (const o of options) {
+        if (!selectedValues.includes(o.value) || prev.has(o.value)) continue;
+        next ??= new Map(prev);
+        next.set(o.value, o);
+      }
+      return next ?? prev;
+    });
+  }, [options, selectedValues]);
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
         const selected: string[] = field.state.value || [];
-        const toggle = (o: InfiniteOption) => {
-          const nv = selected.includes(o.value)
-            ? selected.filter((v) => v !== o.value)
-            : [...selected, o.value];
-          if (config.maxItems && nv.length > config.maxItems) return;
-          field.handleChange(nv);
-          const selectedOpts = options.filter((x) => nv.includes(x.value));
-          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
-          Object.entries(extras).forEach(([k, v]) => form.setFieldValue(k, v));
-          for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
-            const synthetic = `${config.name}__${key}`;
-            if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
-          }
-          const nm = new Map(selMap);
-          if (selected.includes(o.value)) nm.delete(o.value);
-          else nm.set(o.value, o.label);
-          setSelMap(nm);
-        };
-        const remove = (v: string) => {
-          const nv = selected.filter((x) => x !== v);
-          field.handleChange(nv);
-          const selectedOpts = options.filter((x) => nv.includes(x.value));
+        // Extras come from the remembered full options, not the current page.
+        const applyExtras = (nv: string[], nm: Map<string, InfiniteOption>) => {
+          const selectedOpts = nv
+            .map((v) => nm.get(v) ?? options.find((x) => x.value === v))
+            .filter((x): x is InfiniteOption => !!x);
           const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
           Object.entries(extras).forEach(([k, val]) => form.setFieldValue(k, val));
           for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
             const synthetic = `${config.name}__${key}`;
             if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
           }
+        };
+        const toggle = (o: InfiniteOption) => {
+          const nv = selected.includes(o.value)
+            ? selected.filter((v) => v !== o.value)
+            : [...selected, o.value];
+          if (config.maxItems && nv.length > config.maxItems) return;
+          field.handleChange(nv);
+          const nm = new Map(selMap);
+          if (selected.includes(o.value)) nm.delete(o.value);
+          else nm.set(o.value, o);
+          setSelMap(nm);
+          applyExtras(nv, nm);
+        };
+        const remove = (v: string) => {
+          const nv = selected.filter((x) => x !== v);
+          field.handleChange(nv);
           const nm = new Map(selMap);
           nm.delete(v);
           setSelMap(nm);
+          applyExtras(nv, nm);
         };
         const getLabel = (v: string) =>
-          selMap.get(v) || options.find((o) => o.value === v)?.label || v;
+          selMap.get(v)?.label || options.find((o) => o.value === v)?.label || v;
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={`${a11y.controlId}-popup`}
+                  aria-disabled={config.disabled || undefined}
+                  tabIndex={config.disabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || config.disabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {selected.length > 0 ? (
                       selected.map((v) => (
                         <Badge key={v} variant="secondary" className="me-1">
                           {getLabel(v)}
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            className="ms-1 rounded-full"
+                          <button
+                            type="button"
+                            aria-label={`Remove ${getLabel(v)}`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -116,18 +147,12 @@ export function InfiniteMultiSelectField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                remove(v);
-                              }
                             }}
                           >
                             <X className="h-3 w-3" />
-                          </span>
+                          </button>
                         </Badge>
                       ))
                     ) : (
@@ -135,9 +160,9 @@ export function InfiniteMultiSelectField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={`${a11y.controlId}-popup`} className="w-full p-0" align="start">
                 <div
                   className="p-2 border-b border-border"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -206,7 +231,7 @@ export function InfiniteMultiSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}

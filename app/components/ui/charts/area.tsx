@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, parseChartData, valueScale } from "../chart-primitives";
 
 export type AreaVariant = "default" | "gradient" | "stacked" | "stepped" | "sparkline" | "range" | "glow";
 
@@ -16,14 +16,16 @@ export function AreaChart({
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
-  const max = Math.max(...data.map(d => d.value), 1);
+  const scale = valueScale(data.map(d => d.value));
   const isSpark = variant === "sparkline";
   const w = 400, h = isSpark ? 80 : 200, padX = isSpark ? 4 : 35, padY = isSpark ? 4 : 20;
 
   const points = data.map((d, i) => ({
     x: padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX),
-    y: padY + (1 - d.value / max) * (h - 2 * padY),
+    y: padY + (1 - scale.ratio(d.value)) * (h - 2 * padY),
   }));
+  // The fill closes on the zero line, not the bottom edge, so negatives fill downward.
+  const zeroY = padY + (1 - scale.ratio(0)) * (h - 2 * padY);
 
   let linePath: string;
   if (variant === "stepped") {
@@ -40,7 +42,7 @@ export function AreaChart({
       return `${acc} C ${cpX},${prev.y} ${cpX},${p.y} ${p.x},${p.y}`;
     }, "");
   }
-  const areaPath = `${linePath} L ${points[points.length - 1].x},${h - padY} L ${points[0].x},${h - padY} Z`;
+  const areaPath = `${linePath} L ${points[points.length - 1].x},${zeroY} L ${points[0].x},${zeroY} Z`;
 
   return (
     <ChartWrapper title={title} className={className} direction={direction} compact={isSpark}>
@@ -61,7 +63,7 @@ export function AreaChart({
           return (
             <g key={i}>
               <line x1={padX} x2={w - 10} y1={yy} y2={yy} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="4 4" />
-              <text x={direction === "rtl" ? w - padX + 6 : padX - 6} y={yy + 3} textAnchor={direction === "rtl" ? "start" : "end"} className="text-[8px] fill-muted-foreground">{Math.round(max * pct)}</text>
+              <text x={direction === "rtl" ? w - padX + 6 : padX - 6} y={yy + 3} textAnchor={direction === "rtl" ? "start" : "end"} className="text-[8px] fill-muted-foreground">{Math.round(scale.min + scale.span * pct)}</text>
             </g>
           );
         })}

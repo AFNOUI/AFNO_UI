@@ -129,7 +129,7 @@ export interface KanbanBuilderConfig {
   };
   /**
    * Generic card click dialog. When set, clicking a card opens a dialog
-   * rendered from `dialogTemplate` (HTML/Tailwind w/ {{card.field}} mustache
+   * rendered from `dialogTemplate` (HTML/Tailwind w/ {{row.field}} mustache
    * substitution). Optional `dialogJs` runs after mount, sandboxed.
    */
   cardClickAction?: {

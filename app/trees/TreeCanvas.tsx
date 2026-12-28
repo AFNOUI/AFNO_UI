@@ -21,7 +21,7 @@
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect,
+  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
@@ -142,8 +142,10 @@ export function TreeCanvas({
   );
 
   // Resolve direction (explicit config wins, otherwise the document direction).
-  const dir: "ltr" | "rtl" = config.dir
-    ?? (typeof document !== "undefined" && document.dir === "rtl" ? "rtl" : "ltr");
+  // The document direction is read as an external store: the server snapshot
+  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
+  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
+  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -814,6 +816,17 @@ export function TreeCanvas({
 }
 
 /* ---------- helpers ---------- */
+
+function readDocumentDir(): "ltr" | "rtl" {
+  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
+}
+
+/** Re-render when something flips `dir` on <html> (e.g. a locale switch). */
+function subscribeDocumentDir(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+  return () => observer.disconnect();
+}
 
 function ConnectorPath({
   a, b, style, axis,

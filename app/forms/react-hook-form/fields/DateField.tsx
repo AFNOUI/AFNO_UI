@@ -184,6 +184,8 @@ export function DateField({ config }: DateFieldProps) {
         const setTime = (h: number, m: number, s: number) => {
           const d = new Date(currentDate ?? new Date());
           d.setHours(h, m, s, 0);
+          // No day picked yet and today is disabled (e.g. minDate tomorrow) — don't store it.
+          if (disabler(d)) return;
           field.onChange(d.toISOString());
         };
 
@@ -204,7 +206,10 @@ export function DateField({ config }: DateFieldProps) {
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
+                    ref={field.ref}
+                    type="button"
                     variant="outline"
+                    aria-required={config.required || undefined}
                     className={cn(
                       "w-full pl-3 text-left font-normal",
                       !field.value && "text-muted-foreground"
@@ -230,6 +235,7 @@ export function DateField({ config }: DateFieldProps) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Previous month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
                       >
                         <ChevronLeft className="h-4 w-4" />
@@ -269,6 +275,7 @@ export function DateField({ config }: DateFieldProps) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Next month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
                       >
                         <ChevronRight className="h-4 w-4" />

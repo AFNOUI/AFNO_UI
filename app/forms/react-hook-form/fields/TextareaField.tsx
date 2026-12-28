@@ -30,6 +30,7 @@ export function TextareaField({ config }: TextareaFieldProps) {
             <Textarea
               placeholder={config.placeholder}
               disabled={config.disabled}
+              aria-required={config.required || undefined}
               rows={config.rows || 4}
               minLength={config.minLength}
               maxLength={config.maxLength}

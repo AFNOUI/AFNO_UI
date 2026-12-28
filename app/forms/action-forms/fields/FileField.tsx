@@ -1,18 +1,22 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Upload, X, File as FileIcon, Image as ImageIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { FileFieldConfig } from "@/forms/types/types";
 import { useActionFormContext } from "../ActionFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 import { formatFileSize } from "@/forms/utils/fileFieldHelpers";
 
 export function FileField({ config }: { config: FileFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const [dragActive, setDragActive] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const openPicker = () => {
+    if (!config.disabled) inputRef.current?.click();
+  };
   const validate = useCallback(
     (f: File): string | null => {
       if (config.validation?.maxSize && f.size > config.validation.maxSize)
@@ -50,12 +54,22 @@ export function FileField({ config }: { config: FileFieldConfig }) {
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
+      {/* The real <input> is hidden, so the drop zone is the keyboard target. */}
       <div
+        role="button"
+        tabIndex={config.disabled ? -1 : 0}
+        aria-disabled={config.disabled || undefined}
+        aria-describedby={a11y.controlProps["aria-describedby"]}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openPicker();
+          }
+        }}
         className={cn(
           "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
           dragActive
@@ -77,13 +91,11 @@ export function FileField({ config }: { config: FileFieldConfig }) {
           setDragActive(false);
           handleFiles(Array.from(e.dataTransfer.files));
         }}
-        onClick={() =>
-          !config.disabled &&
-          document.getElementById(`af-${config.name}`)?.click()
-        }
+        onClick={openPicker}
       >
         <input
-          id={`af-${config.name}`}
+          {...a11y.controlProps}
+          ref={inputRef}
           type="file"
           className="hidden"
           accept={config.accept}
@@ -122,6 +134,8 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={`Remove ${f.name}`}
+                disabled={config.disabled}
                 onClick={() => removeFile(i)}
               >
                 <X className="h-4 w-4" />
@@ -133,7 +147,7 @@ export function FileField({ config }: { config: FileFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

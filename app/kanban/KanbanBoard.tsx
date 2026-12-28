@@ -639,6 +639,9 @@ function Zone({
   const zoneId = getZoneId(columnId, lane);
   const zoneData = useMemo<ZoneData>(() => ({ columnId, lane }), [columnId, lane]);
   const loadMoreLockRef = useRef(0);
+  // One request per column at a time: the time lock alone let a slow request
+  // plus another scroll send a second request for the same cursor.
+  const loadMoreInFlightRef = useRef(false);
   const { zoneProps, hoverIndex, isOver, slotSize, animationsEnabled } = useDropZone<ZoneData, CardDragData>({
     id: zoneId,
     data: zoneData,
@@ -655,10 +658,14 @@ function Zone({
     const threshold = infiniteScroll.thresholdPx ?? 96;
     if (el.scrollHeight - el.scrollTop - el.clientHeight > threshold) return;
     if (infiniteScroll.hasMoreByColumn?.[columnId] === false) return;
+    if (loadMoreInFlightRef.current) return;
     const now = Date.now();
     if (now - loadMoreLockRef.current < 900) return;
     loadMoreLockRef.current = now;
-    void onLoadMore({ columnId, lane, cursor: infiniteScroll.cursorByColumn?.[columnId] });
+    loadMoreInFlightRef.current = true;
+    void Promise.resolve(onLoadMore({ columnId, lane, cursor: infiniteScroll.cursorByColumn?.[columnId] })).finally(() => {
+      loadMoreInFlightRef.current = false;
+    });
   }, [columnId, infiniteScroll, lane, onLoadMore]);
 
   // Render an inline drop indicator at the active hover index. Because the

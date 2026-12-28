@@ -28,6 +28,8 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
         <FormItem className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <FormControl>
             <Checkbox
+              ref={field.ref}
+              aria-required={config.required || undefined}
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={config.disabled}

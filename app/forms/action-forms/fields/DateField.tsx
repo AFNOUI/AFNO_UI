@@ -31,11 +31,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 function TimeScroller({
   value,
@@ -118,19 +117,24 @@ export function DateField({ config }: { config: DateFieldConfig }) {
   const setTime = (h: number, m: number, s: number) => {
     const n = new Date(cur ?? new Date());
     n.setHours(h, m, s, 0);
+    // With no day picked yet this falls back to today, which may be disabled
+    // (e.g. minDate tomorrow) — never store a day the calendar wouldn't allow.
+    if (dis(n)) return;
     setValue(config.name, n.toISOString());
   };
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             className={cn(
               "w-full ps-3 text-start font-normal",
@@ -158,6 +162,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   size="icon"
                   className="h-8 w-8"
                   type="button"
+                  aria-label="Previous month"
                   onClick={() =>
                     setCalMonth(
                       (p) => new Date(p.getFullYear(), p.getMonth() - 1),
@@ -217,6 +222,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   size="icon"
                   className="h-8 w-8"
                   type="button"
+                  aria-label="Next month"
                   onClick={() =>
                     setCalMonth(
                       (p) => new Date(p.getFullYear(), p.getMonth() + 1),
@@ -303,7 +309,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

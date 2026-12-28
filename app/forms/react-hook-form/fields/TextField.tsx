@@ -39,6 +39,7 @@ export function TextField({ config }: TextFieldProps) {
               type={inputType}
               placeholder={config.placeholder}
               disabled={config.disabled}
+              aria-required={config.required || undefined}
               min={min}
               max={max}
               minLength={minLength}

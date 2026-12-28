@@ -66,9 +66,12 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
+                    ref={field.ref}
+                    type="button"
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
+                    aria-required={config.required || undefined}
                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                     disabled={config.disabled || isLoading}
                   >
@@ -101,11 +104,17 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
                           key={option.value}
                           value={option.value}
                           onSelect={() => {
-                            form.setValue(config.name, option.value);
+                            field.onChange(option.value);
                             const extras = getExtraKeyValues(config.name, option);
                             Object.entries(extras).forEach(([k, v]) =>
                               form.setValue(k, v, { shouldDirty: false }),
                             );
+                            // Configured keys the chosen option doesn't carry (e.g. a static
+                            // option without `_raw`) are cleared, so no stale extras survive.
+                            for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                              const synthetic = `${config.name}__${key}`;
+                              if (!(synthetic in extras)) form.setValue(synthetic, "", { shouldDirty: false });
+                            }
                             setOpen(false);
                           }}
                           disabled={option.disabled}

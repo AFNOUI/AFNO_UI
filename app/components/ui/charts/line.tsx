@@ -12,6 +12,7 @@ import {
   ChartWrapper,
   BaseChartProps,
   parseChartData,
+  valueScale,
 } from "../chart-primitives";
 
 export type LineVariant =
@@ -40,7 +41,7 @@ export function LineChart({
     return (
       <div className="text-sm text-muted-foreground p-4">No chart data</div>
     );
-  const max = Math.max(...data.map((d) => d.value), 1);
+  const scale = valueScale(data.map((d) => d.value));
   const w = 400,
     h = 200,
     padX = 35,
@@ -48,8 +49,9 @@ export function LineChart({
 
   const points = data.map((d, i) => ({
     x: padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX),
-    y: padY + (1 - d.value / max) * (h - 2 * padY),
+    y: padY + (1 - scale.ratio(d.value)) * (h - 2 * padY),
   }));
+  const zeroY = padY + (1 - scale.ratio(0)) * (h - 2 * padY);
 
   const isSmooth =
     variant === "smooth" || variant === "gradient-area" || variant === "glow";
@@ -75,7 +77,7 @@ export function LineChart({
 
   const showArea = variant === "area" || variant === "gradient-area";
   const areaPath = showArea
-    ? `${path} L ${points[points.length - 1].x},${h - padY} L ${points[0].x},${h - padY} Z`
+    ? `${path} L ${points[points.length - 1].x},${zeroY} L ${points[0].x},${zeroY} Z`
     : "";
 
   return (
@@ -128,7 +130,7 @@ export function LineChart({
                 textAnchor={direction === "rtl" ? "start" : "end"}
                 className="text-[8px] fill-muted-foreground"
               >
-                {Math.round(max * pct)}
+                {Math.round(scale.min + scale.span * pct)}
               </text>
             </g>
           );

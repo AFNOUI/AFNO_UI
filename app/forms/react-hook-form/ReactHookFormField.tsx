@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 
@@ -74,31 +74,56 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
     ? form.watch(depApiWatchField)
     : undefined;
 
+  // Evaluate condition — computed before the effects so auto-populate can skip hidden fields
+  const visible = isConditionMet(config, conditionFieldName, conditionValue);
+
+  // Programmatic reset: the field value plus every `${name}__${extraKey}` companion
+  const resetFieldAndExtras = () => {
+    form.setValue(config.name, resetFieldValueForConfig(config), {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+    const extraKeys =
+      ("apiConfig" in config ? config.apiConfig?.responseMapping?.extraKeys : undefined) ?? [];
+    for (const key of extraKeys) {
+      form.setValue(`${config.name}__${key}`, "", { shouldDirty: false });
+    }
+  };
+
   useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
     const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
     form.setValue(config.name, next, { shouldDirty: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedValue, watchFieldName, config.name, config.type]);
+  }, [watchedValue, watchFieldName, config.name, config.type, visible]);
 
-  // Clear dependent field when parent changes
+  // Clear dependent field when parent changes — only on a real change, never on
+  // mount / remount (wizard step or tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
+    resetFieldAndExtras();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [depValue]);
 
-  // Clear field when dependent API watch field changes
+  // Clear field when dependent API watch field changes (same change-only guard)
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
     if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
+    resetFieldAndExtras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [depApiWatchValue]);
 
   // Resolve dependent options
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
     // Static dependent options
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] =
         cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) {
@@ -121,46 +146,10 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  // Evaluate condition
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals":
-        return String(conditionValue) === String(value);
-      case "notEquals":
-        return String(conditionValue) !== String(value);
-      case "contains":
-        return String(conditionValue || "").includes(value || "");
-      case "notEmpty":
-        return !!conditionValue && conditionValue !== "";
-      case "empty":
-        return !conditionValue || conditionValue === "";
-      case "in":
-        return (value || "")
-          .split(",")
-          .map((v: string) => v.trim())
-          .includes(String(conditionValue));
-      case "isTrue":
-        return conditionValue === true || conditionValue === "true";
-      case "isFalse":
-        return (
-          conditionValue === false ||
-          conditionValue === "false" ||
-          !conditionValue
-        );
-      default:
-        return true;
-    }
-  })();
-
   // Clear field value when conditionally hidden
   useEffect(() => {
     if (!visible && config.condition) {
-      form.setValue(config.name, resetFieldValueForConfig(config), {
-        shouldDirty: false,
-        shouldValidate: false,
-      });
+      resetFieldAndExtras();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -250,4 +239,41 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
       {renderField()}
     </FormFieldErrorBoundary>
   );
+}
+
+/** Evaluate `config.condition` against the watched condition-field value. */
+function isConditionMet(
+  config: FormFieldConfig,
+  conditionFieldName: string | undefined,
+  conditionValue: unknown,
+): boolean {
+  if (!config.condition || !conditionFieldName) return true;
+  const { operator, value } = config.condition;
+  switch (operator) {
+    case "equals":
+      return String(conditionValue) === String(value);
+    case "notEquals":
+      return String(conditionValue) !== String(value);
+    case "contains":
+      return String(conditionValue || "").includes(value || "");
+    case "notEmpty":
+      return !!conditionValue && conditionValue !== "";
+    case "empty":
+      return !conditionValue || conditionValue === "";
+    case "in":
+      return (value || "")
+        .split(",")
+        .map((v: string) => v.trim())
+        .includes(String(conditionValue));
+    case "isTrue":
+      return conditionValue === true || conditionValue === "true";
+    case "isFalse":
+      return (
+        conditionValue === false ||
+        conditionValue === "false" ||
+        !conditionValue
+      );
+    default:
+      return true;
+  }
 }

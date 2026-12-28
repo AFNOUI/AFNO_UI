@@ -4,7 +4,7 @@ import { parseDdl } from "@/schema-engine/lib/parseDdl";
 import { parseCsv, parseCsvMulti } from "@/schema-engine/lib/parseCsv";
 import { parseJson, parseJsonMulti } from "@/schema-engine/lib/parseJson";
 import { inferForeignKeys } from "@/schema-engine/lib/inferForeignKeys";
-import type { VirtualSchema, VirtualTable, VirtualColumn } from "@/schema-engine/types/types";
+import { isUniqueColumn, type VirtualSchema, type VirtualTable, type VirtualColumn } from "@/schema-engine/types/types";
 
 export type SchemaSourceKind = "ddl" | "json" | "csv";
 
@@ -105,8 +105,8 @@ export function schemaToFlow(schema: VirtualSchema): { nodes: Node<TableNodeData
       if (!c.references) return;
       const targetCol = lookupColumn(schema, c.references.table, c.references.column);
       if (!targetCol) return;
-      const targetIsUniqueOrPk = targetCol.isPrimaryKey || targetCol.isUnique;
-      const sourceIsUniqueOrPk = c.isPrimaryKey || c.isUnique;
+      const targetIsUniqueOrPk = isUniqueColumn(targetCol);
+      const sourceIsUniqueOrPk = isUniqueColumn(c);
       const cardinality: RelationEdgeData["cardinality"] =
         sourceIsUniqueOrPk && targetIsUniqueOrPk ? "1-1"
         : targetIsUniqueOrPk ? "N-1"

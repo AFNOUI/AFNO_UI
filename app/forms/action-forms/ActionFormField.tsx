@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -39,25 +39,67 @@ export function ActionFormField({ config }: { config: FormFieldConfig }) {
     : undefined;
   const depApiWatchValue = depApiWatchField ? values[depApiWatchField] : undefined;
 
+  const visible = (() => {
+    if (!config.condition || !conditionFieldName) return true;
+    const { operator, value } = config.condition;
+    switch (operator) {
+      case "equals": return String(conditionValue) === String(value);
+      case "notEquals": return String(conditionValue) !== String(value);
+      case "contains": return String(conditionValue || "").includes(value || "");
+      case "notEmpty": return !!conditionValue && conditionValue !== "";
+      case "empty": return !conditionValue || conditionValue === "";
+      case "in": return (value || "").split(",").map((v: string) => v.trim()).includes(String(conditionValue));
+      case "isTrue": return conditionValue === true || conditionValue === "true";
+      case "isFalse": return conditionValue === false || conditionValue === "false" || !conditionValue;
+      default: return true;
+    }
+  })();
+
+  // Latest config without making the effects depend on its identity.
+  const configRef = useRef(config);
   useEffect(() => {
+    configRef.current = config;
+  });
+
+  /** Reset the value and every `${name}__${extraKey}` the API mapping writes. */
+  const resetField = useCallback(() => {
+    const cfg = configRef.current;
+    setValue(cfg.name, resetFieldValueForConfig(cfg));
+    const mapping = hasDependentApiConfig(cfg)
+      ? (cfg.apiConfig ?? cfg.dependentApiConfig)?.responseMapping
+      : undefined;
+    for (const key of mapping?.extraKeys ?? []) setValue(`${cfg.name}__${key}`, "");
+  }, [setValue]);
+
+  useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
-    const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
+    const next = resolveWatchPopulateValue(configRef.current, watchedValue, config.watchConfig);
     setValue(config.name, next);
-  }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, setValue]);
+  }, [visible, watchedValue, watchFieldName, config.name, config.type, config.watchConfig, setValue]);
 
+  // Reset only when the watched value actually changes — not on mount or on a
+  // remount (wizard step / tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    setValue(config.name, resetFieldValueForConfig(config));
-  }, [depValue, depFieldName, config.dependentOptions, config.name, setValue]);
+    resetField();
+  }, [depValue, depFieldName, config.dependentOptions, resetField]);
 
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
-    if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    setValue(config.name, resetFieldValueForConfig(config));
-  }, [depApiWatchValue, depApiWatchField, config, setValue]);
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
+    const cfg = configRef.current;
+    if (!hasDependentApiConfig(cfg) || !cfg.dependentApiConfig || !depApiWatchField) return;
+    resetField();
+  }, [depApiWatchValue, depApiWatchField, resetField]);
 
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] = cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) cfg = { ...cfg, options: matchedOptions };
     }
@@ -77,27 +119,9 @@ export function ActionFormField({ config }: { config: FormFieldConfig }) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals": return String(conditionValue) === String(value);
-      case "notEquals": return String(conditionValue) !== String(value);
-      case "contains": return String(conditionValue || "").includes(value || "");
-      case "notEmpty": return !!conditionValue && conditionValue !== "";
-      case "empty": return !conditionValue || conditionValue === "";
-      case "in": return (value || "").split(",").map((v: string) => v.trim()).includes(String(conditionValue));
-      case "isTrue": return conditionValue === true || conditionValue === "true";
-      case "isFalse": return conditionValue === false || conditionValue === "false" || !conditionValue;
-      default: return true;
-    }
-  })();
-
   useEffect(() => {
-    if (!visible && config.condition) {
-      setValue(config.name, resetFieldValueForConfig(config));
-    }
-  }, [visible, config.condition, config.defaultValue, config.name, setValue]);
+    if (!visible && config.condition) resetField();
+  }, [visible, config.condition, resetField]);
 
   if (!visible) return null;
 

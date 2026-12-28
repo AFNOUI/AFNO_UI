@@ -20,6 +20,7 @@
  *   - The zone callback fires AT MOST ONCE per drop and never on cancels.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
+
 import { useDndContext } from "./DndContext";
 import type { DragData, DropResult, UseDropZoneOptions } from "./types";
 
@@ -90,11 +91,16 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   const getItemSlotStyle = useCallback(
     (itemIndex: number): React.CSSProperties => {
       if (!isOver || hoverIndex == null || !active) return {};
-      // The drag source collapses to height 0 (handled by the caller), so we
-      // can treat every drop the same way: shift every sibling at-or-after
-      // hoverIndex by exactly one slot. This eliminates the "two cards in the
-      // same row" overlap that happened with sourceIndex-based shifting.
-      if (itemIndex < hoverIndex) return {};
+      // `hoverIndex` counts siblings WITHOUT the dragged item, while callers
+      // pass the item's array index. When the source is in this zone (the zone
+      // passed `getItemIndex`), map into the same space: the source itself never
+      // shifts, and items after it move down one. Then every sibling at-or-after
+      // hoverIndex shifts by exactly one slot.
+      const sourceIndex = hover?.sourceIndex;
+      if (sourceIndex != null && sourceIndex >= 0 && itemIndex === sourceIndex) return {};
+      const visibleIndex =
+        sourceIndex != null && sourceIndex >= 0 && itemIndex > sourceIndex ? itemIndex - 1 : itemIndex;
+      if (visibleIndex < hoverIndex) return {};
       const gap = 8;
       const transition = animationsEnabled
         ? "transform 200ms cubic-bezier(0.2, 0, 0, 1)"
@@ -126,12 +132,12 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   );
 
   return {
-    zoneProps,
     isOver,
-    hoverIndex,
-    isDragging: !!active,
-    getItemSlotStyle,
     slotSize,
+    zoneProps,
+    hoverIndex,
+    getItemSlotStyle,
     animationsEnabled,
+    isDragging: !!active,
   };
 }

@@ -9,10 +9,9 @@ import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOpt
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 
 export function AsyncMultiSelectField({
   config,
@@ -27,6 +26,9 @@ export function AsyncMultiSelectField({
     apiConfig: config.apiConfig,
     initialOptions: config.options,
   });
+  const isDisabled = !!(config.disabled || isLoading);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = `${a11y.controlId}-list`;
   const filtered = useMemo(() => filterOptions(searchTerm), [filterOptions, searchTerm]);
 
   const syncExtras = (newValues: string[]) => {
@@ -58,20 +60,34 @@ export function AsyncMultiSelectField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled || isLoading}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {isLoading ? (
@@ -83,10 +99,15 @@ export function AsyncMultiSelectField({
                 selected.map((v) => (
                   <Badge key={v} variant="secondary" className="me-1">
                     {getLabel(v)}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="ms-1 rounded-full"
+                    <button
+                      type="button"
+                      aria-label={`Remove ${getLabel(v)}`}
+                      disabled={isDisabled}
+                      className="ms-1 rounded-full disabled:pointer-events-none"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -94,18 +115,11 @@ export function AsyncMultiSelectField({
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        removeValue(v);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          removeValue(v);
-                        }
+                        if (!isDisabled) removeValue(v);
                       }}
                     >
                       <X className="h-3 w-3" />
-                    </span>
+                    </button>
                   </Badge>
                 ))
               ) : (
@@ -113,9 +127,9 @@ export function AsyncMultiSelectField({
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <div className="p-2 border-b border-border">
             <Input
               placeholder="Search..."
@@ -132,9 +146,9 @@ export function AsyncMultiSelectField({
             ) : (
               filtered.map((o) => (
                 <button
-                key={o.value}
+                  key={o.value}
                   type="button"
-                className={cn(
+                  className={cn(
                     "w-full flex items-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent",
                     o.disabled && "opacity-50 cursor-not-allowed",
                   )}
@@ -157,7 +171,7 @@ export function AsyncMultiSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

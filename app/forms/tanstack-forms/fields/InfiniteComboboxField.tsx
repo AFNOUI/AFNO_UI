@@ -1,5 +1,4 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
@@ -23,9 +22,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteComboboxField({
   config,
@@ -34,7 +32,12 @@ export function InfiniteComboboxField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  // `{ value, label }` of the selection, remembered at pick time (and whenever
+  // the value shows up in a loaded page), so a search that drops the option
+  // from `options` doesn't fall back to the raw value.
+  const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const currentValue = useStore(form.store, (s) => s.values[config.name]) as
     | string
     | undefined;
@@ -55,30 +58,31 @@ export function InfiniteComboboxField({
     [options, currentValue],
   );
   useEffect(() => {
-    if (!currentValue) {
-      setSelectedLabel("");
-      return;
-    }
-    const option = options.find((o) => o.value === currentValue);
-    setSelectedLabel(option?.label ?? String(currentValue));
+    const option = currentValue
+      ? options.find((o) => o.value === currentValue)
+      : undefined;
+    if (option) setPicked({ value: option.value, label: option.label });
   }, [currentValue, options]);
+  const selectedLabel =
+    currentValue && picked?.value === currentValue ? picked.label : "";
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  {...a11y.controlProps}
+                  type="button"
                   variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
                   className={cn(
                     "w-full justify-between",
                     !field.state.value && "text-muted-foreground",
@@ -113,7 +117,7 @@ export function InfiniteComboboxField({
                           value={o.value}
                           onSelect={() => {
                             field.handleChange(o.value);
-                            setSelectedLabel(o.label);
+                            setPicked({ value: o.value, label: o.label });
                             const extras = getExtraKeyValues(config.name, o);
                             Object.entries(extras).forEach(([k, v]) => {
                               form.setFieldValue(k, v);
@@ -155,7 +159,7 @@ export function InfiniteComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}

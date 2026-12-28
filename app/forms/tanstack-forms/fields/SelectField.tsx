@@ -1,4 +1,4 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { SelectFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
@@ -10,29 +10,27 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-2", config.className)}>
           {config.label && (
-            <Label>
+            <FieldLabel htmlFor={a11y.controlId} required={config.required}>
               {config.label}
-              {config.required && (
-                <span className="text-destructive ms-1">*</span>
-              )}
-            </Label>
+            </FieldLabel>
           )}
           <Select
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}
             disabled={config.disabled}
           >
-            <SelectTrigger>
+            <SelectTrigger {...a11y.controlProps}>
               <SelectValue
                 placeholder={config.placeholder || "Select an option"}
               />
@@ -48,7 +46,7 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>

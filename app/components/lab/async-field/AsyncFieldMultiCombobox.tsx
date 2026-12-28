@@ -94,7 +94,7 @@ export function AsyncFieldMultiCombobox() {
                 <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+            <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
               <Command shouldFilter={false}>
                 <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
                 <CommandList>

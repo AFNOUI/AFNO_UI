@@ -1,7 +1,7 @@
 /**
  * Generic, user-templated dialog for kanban cards. Mirrors the row-detail
  * dialog used by the Table Builder: the user supplies an HTML/Tailwind
- * template with {{card.field}} mustache tokens, plus optional sandboxed JS
+ * template with {{row.field}} mustache tokens, plus optional sandboxed JS
  * that runs after the template mounts.
  */
 import { useEffect, useRef } from "react";

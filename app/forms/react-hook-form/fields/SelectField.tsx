@@ -38,7 +38,7 @@ export function SelectField({ config }: SelectFieldProps) {
             disabled={config.disabled}
           >
             <FormControl>
-              <SelectTrigger>
+              <SelectTrigger ref={field.ref} aria-required={config.required || undefined}>
                 <SelectValue placeholder={config.placeholder || "Select an option"} />
               </SelectTrigger>
             </FormControl>

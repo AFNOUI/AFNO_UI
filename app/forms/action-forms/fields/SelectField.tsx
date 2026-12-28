@@ -9,25 +9,24 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Select
         onValueChange={(v) => setValue(config.name, v)}
         value={values[config.name] as string}
         disabled={config.disabled}
       >
-        <SelectTrigger>
+        <SelectTrigger {...a11y.controlProps}>
           <SelectValue placeholder={config.placeholder || "Select an option"} />
         </SelectTrigger>
         <SelectContent>
@@ -41,7 +40,7 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

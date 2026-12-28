@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -11,7 +11,7 @@ import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOpt
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
@@ -24,6 +24,7 @@ interface AsyncMultiSelectFieldProps {
 export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
 
   const { options, isLoading, filterOptions } = useAsyncOptions({
@@ -69,6 +70,8 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
 
         const getLabel = (value: string) => options.find((o) => o.value === value)?.label || value;
 
+        const disabled = config.disabled || isLoading;
+
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && (
@@ -77,15 +80,33 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled || isLoading}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={disabled || undefined}
+                    tabIndex={disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {isLoading ? (
@@ -97,22 +118,22 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                         selectedValues.map((value) => (
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                            <button
+                              type="button"
+                              aria-label={`Remove ${getLabel(value)}`}
+                              disabled={disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  removeValue(value);
-                                }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (disabled) return;
+                                removeValue(value);
                               }}
                             >
                               <X className="h-3 w-3" />
-                            </span>
+                            </button>
                           </Badge>
                         ))
                       ) : (
@@ -120,10 +141,10 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border">
                   <Input placeholder="Search..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-8" />
                 </div>

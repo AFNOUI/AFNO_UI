@@ -5,7 +5,7 @@ import type { InfiniteMultiComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionsForMultiValues } from "@/forms/utils/watchPopulate";
 import { cn } from "@/lib/utils";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
-import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
+import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 import { useActionFormContext } from "../ActionFormContext";
 
 import {
@@ -21,10 +21,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiComboboxField({
   config,
@@ -49,10 +48,32 @@ export function InfiniteMultiComboboxField({
     () => mergeGhostOptionsForMultiValues(options, selected),
     [options, selected],
   );
-  const applyExtrasFromValues = (nextValues: string[]) => {
-    const selectedOptions = mergeGhostOptionsForMultiValues(options, nextValues).filter(
-      (o) => nextValues.includes(o.value),
-    );
+  const isDisabled = !!config.disabled;
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = `${a11y.controlId}-list`;
+
+  // value → full option (incl. `_raw`) for every selected item, so extras
+  // survive a search that drops them from the current page of options.
+  const [known, setKnown] = useState<Map<string, InfiniteOption>>(() => new Map());
+  // Seed the map from each loaded page (e.g. initial values arriving with data).
+  const [seededFrom, setSeededFrom] = useState(options);
+  if (seededFrom !== options) {
+    setSeededFrom(options);
+    const found = options.filter((o) => selected.includes(o.value));
+    if (found.length) {
+      setKnown((prev) => {
+        const next = new Map(prev);
+        for (const o of found) next.set(o.value, o);
+        return next;
+      });
+    }
+  }
+
+  const applyExtrasFromValues = (nextValues: string[], nextKnown: Map<string, InfiniteOption>) => {
+    const ghosts = mergeGhostOptionsForMultiValues(options, nextValues);
+    const selectedOptions = nextValues
+      .map((v) => nextKnown.get(v) ?? ghosts.find((o) => o.value === v))
+      .filter((o): o is InfiniteOption => !!o);
     const extras = getExtraKeyValuesFromOptions(config.name, selectedOptions);
     const prefix = `${config.name}__`;
     Object.keys(values).forEach((k) => {
@@ -61,67 +82,103 @@ export function InfiniteMultiComboboxField({
     Object.entries(extras).forEach(([k, val]) => setValue(k, val));
   };
 
-  const toggle = (v: string) => {
+  const toggle = (option: InfiniteOption) => {
+    const v = option.value;
     const nv = selected.includes(v)
       ? selected.filter((x) => x !== v)
       : [...selected, v];
     if (config.maxItems && nv.length > config.maxItems) return;
+    const nextKnown = new Map(known);
+    if (selected.includes(v)) nextKnown.delete(v);
+    // A ghost option (no `_raw`) must not replace a remembered full one.
+    else if (!nextKnown.has(v) || "_raw" in option) nextKnown.set(v, option);
+    setKnown(nextKnown);
     setValue(config.name, nv);
-    applyExtrasFromValues(nv);
+    applyExtrasFromValues(nv, nextKnown);
   };
   const remove = (v: string) => {
     const nv = selected.filter((x) => x !== v);
+    const nextKnown = new Map(known);
+    nextKnown.delete(v);
+    setKnown(nextKnown);
     setValue(config.name, nv);
-    applyExtrasFromValues(nv);
+    applyExtrasFromValues(nv, nextKnown);
   };
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selected.length > 0 ? (
-                selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {optionsForList.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))
+                selected.map((v) => {
+                  const label =
+                    known.get(v)?.label ||
+                    optionsForList.find((o) => o.value === v)?.label ||
+                    v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${label}`}
+                        disabled={isDisabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!isDisabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
               ) : (
                 <span>{config.placeholder || "Select options"}</span>
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}
@@ -141,7 +198,7 @@ export function InfiniteMultiComboboxField({
                   <CommandItem
                     key={o.value}
                     value={o.value}
-                    onSelect={() => toggle(o.value)}
+                    onSelect={() => toggle(o)}
                     disabled={o.disabled}
                   >
                     <Check
@@ -171,7 +228,7 @@ export function InfiniteMultiComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

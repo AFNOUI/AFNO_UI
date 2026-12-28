@@ -195,6 +195,8 @@ The choice is recorded in `afnoui.json::transports` (with the form stack and
 | `--tanstack` | Same as `--stack tanstack` |
 | `--action` | Same as `--stack action` |
 
+Pass either `--stack` or one boolean flag. Both together must agree (`--stack tanstack --tanstack` is fine); `--stack rhf --tanstack` is an error rather than a silent pick.
+
 **Implementation-mode flag (applies ONLY to `forms/<slug>` arguments):**
 
 | Flag | Page installed |
@@ -417,7 +419,9 @@ npx afnoui diagnose
 3. If present, prompt to remove `aliases.formVariants/` (installed `forms-*` bundles).
 4. Remove `afnoui.json`.
 
-**Safety:** `package.json` dependencies are NEVER auto-uninstalled.
+**Safety:** `package.json` dependencies are NEVER auto-uninstalled. A kept form folder that sits inside a removed one (e.g. `aliases.forms` under `components/ui`) is preserved, and the walk never follows a symlink out of the project.
+
+**`--dry-run`:** prints what would be removed and kept, deletes nothing (including `afnoui.json`).
 
 **Unattended:** with `--yes`, steps 1 and 4 run without asking and steps 2–3
 **keep** those folders (their default). Without `--yes` in a non-interactive

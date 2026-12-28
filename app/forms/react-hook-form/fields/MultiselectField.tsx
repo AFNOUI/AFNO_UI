@@ -4,7 +4,7 @@ import { useFormContext } from "react-hook-form";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
@@ -20,7 +20,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { MultiselectFieldConfig } from "../../types/types";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 interface MultiselectFieldProps {
   config: MultiselectFieldConfig;
@@ -29,6 +29,7 @@ interface MultiselectFieldProps {
 export function MultiselectField({ config }: MultiselectFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
 
   return (
     <FormField
@@ -56,31 +57,52 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls below are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
+                    aria-expanded={open}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
                     className={cn(
-                      "w-full min-h-10 h-auto justify-start",
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-start cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                       !selectedValues.length && "text-muted-foreground"
                     )}
-                    disabled={config.disabled}
                   >
                     {selectedValues.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {selectedValues.map((value) => {
                           const option = config.options.find((o) => o.value === value);
+                          const label = option?.label || value;
                           return (
                             <Badge
                               key={value}
                               variant="secondary"
                               className="mr-1"
                             >
-                              {option?.label || value}
+                              {label}
                               <button
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                                type="button"
+                                aria-label={`Remove ${label}`}
+                                disabled={config.disabled}
+                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -88,6 +110,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
+                                  if (config.disabled) return;
                                   removeValue(value);
                                 }}
                               >
@@ -100,10 +123,10 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                     ) : (
                       config.placeholder || "Select options"
                     )}
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-2" align="start">
+              <PopoverContent id={listId} className="w-full p-2" align="start">
                 <div className="space-y-2">
                   {config.options.map((option) => (
                     <div

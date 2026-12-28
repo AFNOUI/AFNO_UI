@@ -1,4 +1,4 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import type {
   TextFieldConfig,
   NumberFieldConfig,
@@ -7,13 +7,14 @@ import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 type Config = TextFieldConfig | NumberFieldConfig;
 
 export function TextField({ config }: { config: Config }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const isNumber = config.type === "number";
   const min = isNumber ? (config as NumberFieldConfig).min : undefined;
   const max = isNumber ? (config as NumberFieldConfig).max : undefined;
@@ -24,14 +25,12 @@ export function TextField({ config }: { config: Config }) {
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-2", config.className)}>
           {config.label && (
-            <Label>
+            <FieldLabel htmlFor={a11y.controlId} required={config.required}>
               {config.label}
-              {config.required && (
-                <span className="text-destructive ms-1">*</span>
-              )}
-            </Label>
+            </FieldLabel>
           )}
           <Input
+            {...a11y.controlProps}
             type={config.type}
             placeholder={config.placeholder}
             disabled={config.disabled}
@@ -59,7 +58,7 @@ export function TextField({ config }: { config: Config }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>

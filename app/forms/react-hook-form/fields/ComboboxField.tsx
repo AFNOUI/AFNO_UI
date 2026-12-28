@@ -47,9 +47,12 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
             <PopoverTrigger asChild>
               <FormControl>
                 <Button
+                  ref={field.ref}
+                  type="button"
                   variant="outline"
                   role="combobox"
                   aria-expanded={open}
+                  aria-required={config.required || undefined}
                   className={cn(
                     "w-full justify-between",
                     !field.value && "text-muted-foreground"
@@ -73,8 +76,9 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
                       <CommandItem
                         key={option.value}
                         value={option.value}
+                        keywords={[option.label]}
                         onSelect={() => {
-                          form.setValue(config.name, option.value);
+                          field.onChange(option.value);
                           setOpen(false);
                         }}
                         disabled={option.disabled}
