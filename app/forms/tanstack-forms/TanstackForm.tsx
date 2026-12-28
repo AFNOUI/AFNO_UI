@@ -17,7 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { TanstackFormField } from "./TanstackFormField";
 import { TanstackFormProvider } from "./TanstackFormContext";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface TanstackFormProps {
   config: FormConfig;
@@ -36,6 +36,7 @@ export function TanstackForm(props: TanstackFormProps) {
 }
 
 function TanstackFormBody({ config, onSubmit, className, schema, initialValues }: TanstackFormProps) {
+  const dir = useFormDirection();
   const {
     form, globalError, setGlobalError,
     currentStep, setCurrentStep, activeTab, setActiveTab,
@@ -155,7 +156,7 @@ function TanstackFormBody({ config, onSubmit, className, schema, initialValues }
       <TanstackFormProvider value={ctxValue}>
         <form onSubmit={submitHandler} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <form.Subscribe selector={(s: AnyFormState) => s.fieldMeta}>
                 {() => (

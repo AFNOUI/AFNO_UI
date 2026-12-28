@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { ReactHookFormField } from "./ReactHookFormField";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface ReactHookFormProps {
   config: FormConfig;
@@ -37,6 +37,7 @@ export function ReactHookForm(props: ReactHookFormProps) {
 }
 
 function ReactHookFormBody({ config, onSubmit, className, schema, initialValues }: ReactHookFormProps) {
+  const dir = useFormDirection();
   const {
     form,
     activeTab,
@@ -166,7 +167,7 @@ function ReactHookFormBody({ config, onSubmit, className, schema, initialValues 
       <Form {...form}>
         <form onSubmit={handleSubmit} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <TabsList className="h-auto bg-transparent p-0 gap-0 w-full justify-start flex-wrap">
                 {config.sections.map((section, idx) => {

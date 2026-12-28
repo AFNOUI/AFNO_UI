@@ -48,7 +48,7 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
               return (
                 <FormItem
                   key={option.value}
-                  className="flex flex-row items-start space-x-3 space-y-0"
+                  className="flex flex-row items-start gap-x-3 space-y-0"
                 >
                   <FormControl>
                     <Checkbox

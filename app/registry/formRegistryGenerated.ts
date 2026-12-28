@@ -13,7 +13,7 @@ export interface RegistryFile {
   category: 'core' | 'hook' | 'util' | 'field';
 }
 
-export const formRegistryGeneratedAt = '2026-12-28T17:17:27.658Z';
+export const formRegistryGeneratedAt = '2026-12-28T18:02:31.709Z';
 
 /**
  * Single source of truth for per-stack install metadata.
@@ -390,7 +390,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { ActionFormField } from "./ActionFormField";
 import { ActionFormProvider } from "./ActionFormContext";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface ActionFormProps {
   config: FormConfig;
@@ -409,6 +409,7 @@ export function ActionForm(props: ActionFormProps) {
 }
 
 function ActionFormBody({ config, onSubmit, className, schema, initialValues }: ActionFormProps) {
+  const dir = useFormDirection();
   const {
     values, errors, isPending, setValue, setValues, watch, handleSubmit, reset,
     globalError, setGlobalError, currentStep, setCurrentStep,
@@ -506,7 +507,7 @@ function ActionFormBody({ config, onSubmit, className, schema, initialValues }: 
       <ActionFormProvider value={ctxValue}>
         <form onSubmit={handleSubmit} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <TabsList className="h-auto bg-transparent p-0 gap-0 w-full justify-start flex-wrap">
                 {config.sections.map((section, idx) => {
@@ -1485,7 +1486,7 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   return (
     <div
       className={cn(
-        "flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4",
+        "flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4",
         config.className,
       )}
     >
@@ -1555,7 +1556,7 @@ export function CheckboxGroupField({
         {config.options.map((o, i) => (
           <div
             key={o.value}
-            className="flex flex-row items-start space-x-3 space-y-0"
+            className="flex flex-row items-start gap-x-3 space-y-0"
           >
             <Checkbox
               id={\`\${a11y.controlId}-\${i}\`}
@@ -3212,7 +3213,7 @@ export function MultiselectField({
               <div
                 key={o.value}
                 className={cn(
-                  "flex items-center space-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
+                  "flex items-center gap-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
                   o.disabled && "opacity-50",
                 )}
                 onClick={() => !o.disabled && toggle(o.value)}
@@ -3399,7 +3400,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
         disabled={config.disabled}
       >
         {config.options.map((o, i) => (
-          <div key={o.value} className="flex items-center space-x-2">
+          <div key={o.value} className="flex items-center gap-x-2">
             <RadioGroupItem
               value={o.value}
               id={\`\${a11y.controlId}-\${i}\`}
@@ -3953,9 +3954,21 @@ const serverDir = (): FormDir => undefined;
 const readPageDir = (): FormDir => readDir(null);
 const noSubscription = () => () => {};
 
+/**
+ * The nearest declared direction, by the HTML rules: keywords are
+ * case-insensitive, \`auto\` is resolved by the browser from the content, and an
+ * invalid value is ignored in favour of the next ancestor. \`undefined\` when
+ * nothing declares one.
+ */
 function readDir(from: Element | null): FormDir {
-  const dir = (from ?? document.documentElement).closest('[dir="rtl"],[dir="ltr"]')?.getAttribute("dir");
-  return dir === "rtl" || dir === "ltr" ? dir : undefined;
+  let host = (from ?? document.documentElement).closest("[dir]");
+  while (host) {
+    const value = host.getAttribute("dir")?.trim().toLowerCase();
+    if (value === "rtl" || value === "ltr") return value;
+    if (value === "auto") return getComputedStyle(host).direction === "rtl" ? "rtl" : "ltr";
+    host = host.parentElement?.closest("[dir]") ?? null;
+  }
+  return undefined;
 }
 
 // One observer for the whole page, shared by every subscribed form.
@@ -4127,6 +4140,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { AsyncApiConfig, FieldOption } from "../types/types";
 import { useFormTransport } from "../transport/context";
 import { buildOptionsRequest, buildPaginationParams } from "../transport/requestBuilder";
+import type { OptionsPage } from "../transport/types";
+
+const NO_PAGES: OptionsPage[] = [];
 
 // ─── Types ───
 
@@ -4362,10 +4378,13 @@ export function useInfiniteOptions({
       run,
     });
 
+  // An adapter may hand back a fresh \`[]\` every render while the first page is
+  // pending; normalising it keeps \`options\` referentially stable until pages arrive.
+  const stablePages = pages.length > 0 ? pages : NO_PAGES;
   const options = useMemo<InfiniteOption[]>(() => {
-    const all = pages.flatMap((p) => p.options);
+    const all = stablePages.flatMap((p) => p.options);
     return Array.from(new Map(all.map((o) => [o.value, o])).values());
-  }, [pages]);
+  }, [stablePages]);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const sentinelRef = useCallback(
@@ -5097,7 +5116,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
       control={form.control}
       name={config.name}
       render={({ field }) => (
-        <FormItem className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
+        <FormItem className={cn("flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <FormControl>
             <Checkbox
               ref={field.ref}
@@ -5173,7 +5192,7 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
               return (
                 <FormItem
                   key={option.value}
-                  className="flex flex-row items-start space-x-3 space-y-0"
+                  className="flex flex-row items-start gap-x-3 space-y-0"
                 >
                   <FormControl>
                     <Checkbox
@@ -6993,7 +7012,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                     <div
                       key={option.value}
                       className={cn(
-                        "flex items-center space-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
+                        "flex items-center gap-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
                         option.disabled && "opacity-50 cursor-not-allowed"
                       )}
                       onClick={() => !option.disabled && toggleOption(option.value)}
@@ -7250,7 +7269,7 @@ export function RadioField({ config }: RadioFieldProps) {
               disabled={config.disabled}
             >
               {config.options.map((option, index) => (
-                <div key={option.value} className="flex items-center space-x-2">
+                <div key={option.value} className="flex items-center gap-x-2">
                   <RadioGroupItem
                     // RHF focus-on-error targets the first radio
                     ref={index === 0 ? field.ref : undefined}
@@ -7637,7 +7656,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { ReactHookFormField } from "./ReactHookFormField";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface ReactHookFormProps {
   config: FormConfig;
@@ -7658,6 +7677,7 @@ export function ReactHookForm(props: ReactHookFormProps) {
 }
 
 function ReactHookFormBody({ config, onSubmit, className, schema, initialValues }: ReactHookFormProps) {
+  const dir = useFormDirection();
   const {
     form,
     activeTab,
@@ -7787,7 +7807,7 @@ function ReactHookFormBody({ config, onSubmit, className, schema, initialValues 
       <Form {...form}>
         <form onSubmit={handleSubmit} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <TabsList className="h-auto bg-transparent p-0 gap-0 w-full justify-start flex-wrap">
                 {config.sections.map((section, idx) => {
@@ -9171,7 +9191,7 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
-        <div className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
+        <div className={cn("flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <Checkbox {...a11y.controlProps} checked={field.state.value} onCheckedChange={(v) => field.handleChange(v)} disabled={config.disabled} />
           <div className="space-y-1 leading-none">
             {(config.checkboxLabel || config.label) && <Label htmlFor={a11y.controlId} className="cursor-pointer">{config.checkboxLabel || config.label}{config.required && <span className="text-destructive ms-1">*</span>}</Label>}
@@ -9233,7 +9253,7 @@ export function CheckboxGroupField({
               {config.options.map((o, i) => (
                 <div
                   key={o.value}
-                  className="flex flex-row items-start space-x-3 space-y-0"
+                  className="flex flex-row items-start gap-x-3 space-y-0"
                 >
                   <Checkbox
                     id={\`\${a11y.controlId}-\${i}\`}
@@ -10969,7 +10989,7 @@ export function MultiselectField({
                     <div
                       key={o.value}
                       className={cn(
-                        "flex items-center space-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
+                        "flex items-center gap-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
                         o.disabled && "opacity-50 cursor-not-allowed",
                       )}
                       onClick={() => !o.disabled && toggle(o.value)}
@@ -11174,7 +11194,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
             disabled={config.disabled}
           >
             {config.options.map((o, i) => (
-              <div key={o.value} className="flex items-center space-x-2">
+              <div key={o.value} className="flex items-center gap-x-2">
                 <RadioGroupItem
                   value={o.value}
                   id={\`\${a11y.controlId}-\${i}\`}
@@ -11526,7 +11546,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { TanstackFormField } from "./TanstackFormField";
 import { TanstackFormProvider } from "./TanstackFormContext";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface TanstackFormProps {
   config: FormConfig;
@@ -11545,6 +11565,7 @@ export function TanstackForm(props: TanstackFormProps) {
 }
 
 function TanstackFormBody({ config, onSubmit, className, schema, initialValues }: TanstackFormProps) {
+  const dir = useFormDirection();
   const {
     form, globalError, setGlobalError,
     currentStep, setCurrentStep, activeTab, setActiveTab,
@@ -11664,7 +11685,7 @@ function TanstackFormBody({ config, onSubmit, className, schema, initialValues }
       <TanstackFormProvider value={ctxValue}>
         <form onSubmit={submitHandler} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <form.Subscribe selector={(s: AnyFormState) => s.fieldMeta}>
                 {() => (

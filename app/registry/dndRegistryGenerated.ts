@@ -11,7 +11,7 @@ export interface DndRegistryFile {
   description: string;
 }
 
-export const dndRegistryGeneratedAt = "2026-12-28T17:07:25.101Z";
+export const dndRegistryGeneratedAt = "2026-12-28T18:02:35.472Z";
 
 export const dndInstall = {
   "npmDependencies": [

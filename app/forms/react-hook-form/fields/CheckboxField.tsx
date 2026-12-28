@@ -25,7 +25,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
       control={form.control}
       name={config.name}
       render={({ field }) => (
-        <FormItem className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
+        <FormItem className={cn("flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <FormControl>
             <Checkbox
               ref={field.ref}

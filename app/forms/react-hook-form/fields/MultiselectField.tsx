@@ -134,7 +134,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                     <div
                       key={option.value}
                       className={cn(
-                        "flex items-center space-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
+                        "flex items-center gap-x-2 p-2 rounded-md hover:bg-accent cursor-pointer",
                         option.disabled && "opacity-50 cursor-not-allowed"
                       )}
                       onClick={() => !option.disabled && toggleOption(option.value)}

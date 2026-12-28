@@ -18,6 +18,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { AsyncApiConfig, FieldOption } from "../types/types";
 import { useFormTransport } from "../transport/context";
 import { buildOptionsRequest, buildPaginationParams } from "../transport/requestBuilder";
+import type { OptionsPage } from "../transport/types";
+
+const NO_PAGES: OptionsPage[] = [];
 
 // ─── Types ───
 
@@ -253,10 +256,13 @@ export function useInfiniteOptions({
       run,
     });
 
+  // An adapter may hand back a fresh `[]` every render while the first page is
+  // pending; normalising it keeps `options` referentially stable until pages arrive.
+  const stablePages = pages.length > 0 ? pages : NO_PAGES;
   const options = useMemo<InfiniteOption[]>(() => {
-    const all = pages.flatMap((p) => p.options);
+    const all = stablePages.flatMap((p) => p.options);
     return Array.from(new Map(all.map((o) => [o.value, o])).values());
-  }, [pages]);
+  }, [stablePages]);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const sentinelRef = useCallback(

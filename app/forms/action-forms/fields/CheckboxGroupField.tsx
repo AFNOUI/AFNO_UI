@@ -40,7 +40,7 @@ export function CheckboxGroupField({
         {config.options.map((o, i) => (
           <div
             key={o.value}
-            className="flex flex-row items-start space-x-3 space-y-0"
+            className="flex flex-row items-start gap-x-3 space-y-0"
           >
             <Checkbox
               id={`${a11y.controlId}-${i}`}

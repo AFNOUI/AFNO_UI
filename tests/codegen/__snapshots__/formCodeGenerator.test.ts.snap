@@ -10,7 +10,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "/app/forms/action-forms/applyBackendErrors.ts",
     },
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -94,7 +94,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "/app/forms/utils/watchPopulate.ts",
     },
     {
-      "codeBytes": 12351,
+      "codeBytes": 12413,
       "language": "tsx",
       "name": "ActionForm.tsx",
       "path": "components/forms/action-forms/ActionForm.tsx",
@@ -118,7 +118,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1527,
+      "codeBytes": 1525,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/action-forms/fields/CheckboxField.tsx",
@@ -136,7 +136,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/index.ts",
     },
     {
-      "codeBytes": 5240,
+      "codeBytes": 5238,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/action-forms/fields/MultiselectField.tsx",
@@ -190,7 +190,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",
@@ -504,7 +504,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "/app/forms/action-forms/applyBackendErrors.ts",
     },
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -600,7 +600,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1527,
+      "codeBytes": 1525,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/action-forms/fields/CheckboxField.tsx",
@@ -612,7 +612,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/DateField.tsx",
     },
     {
-      "codeBytes": 5240,
+      "codeBytes": 5238,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/action-forms/fields/MultiselectField.tsx",
@@ -654,7 +654,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",
@@ -1032,7 +1032,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
 {
   "fixed": [
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -1128,7 +1128,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1555,
+      "codeBytes": 1553,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
@@ -1146,7 +1146,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/fields/index.ts",
     },
     {
-      "codeBytes": 6501,
+      "codeBytes": 6499,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/react-hook-form/fields/MultiselectField.tsx",
@@ -1176,7 +1176,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/index.ts",
     },
     {
-      "codeBytes": 14331,
+      "codeBytes": 14393,
       "language": "tsx",
       "name": "ReactHookForm.tsx",
       "path": "components/forms/react-hook-form/ReactHookForm.tsx",
@@ -1212,7 +1212,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",
@@ -1520,7 +1520,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
 {
   "fixed": [
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -1616,7 +1616,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/react-hook-form/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1555,
+      "codeBytes": 1553,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
@@ -1628,7 +1628,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/react-hook-form/fields/DateField.tsx",
     },
     {
-      "codeBytes": 6501,
+      "codeBytes": 6499,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/react-hook-form/fields/MultiselectField.tsx",
@@ -1670,7 +1670,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",
@@ -2033,7 +2033,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
 {
   "fixed": [
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -2129,7 +2129,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1633,
+      "codeBytes": 1631,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/tanstack-forms/fields/CheckboxField.tsx",
@@ -2147,7 +2147,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/index.ts",
     },
     {
-      "codeBytes": 6099,
+      "codeBytes": 6097,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/tanstack-forms/fields/MultiselectField.tsx",
@@ -2177,7 +2177,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/index.ts",
     },
     {
-      "codeBytes": 13849,
+      "codeBytes": 13911,
       "language": "tsx",
       "name": "TanstackForm.tsx",
       "path": "components/forms/tanstack-forms/TanstackForm.tsx",
@@ -2219,7 +2219,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",
@@ -2527,7 +2527,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
 {
   "fixed": [
     {
-      "codeBytes": 2629,
+      "codeBytes": 3102,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -2623,7 +2623,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1633,
+      "codeBytes": 1631,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/tanstack-forms/fields/CheckboxField.tsx",
@@ -2635,7 +2635,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/DateField.tsx",
     },
     {
-      "codeBytes": 6099,
+      "codeBytes": 6097,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/tanstack-forms/fields/MultiselectField.tsx",
@@ -2683,7 +2683,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "hooks/useBackendErrors.ts",
     },
     {
-      "codeBytes": 9183,
+      "codeBytes": 9512,
       "language": "typescript",
       "name": "useInfiniteOptions.ts",
       "path": "hooks/useInfiniteOptions.ts",

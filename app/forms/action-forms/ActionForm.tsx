@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { ActionFormField } from "./ActionFormField";
 import { ActionFormProvider } from "./ActionFormContext";
-import { FormDirectionProvider } from "../FormDirection";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface ActionFormProps {
   config: FormConfig;
@@ -34,6 +34,7 @@ export function ActionForm(props: ActionFormProps) {
 }
 
 function ActionFormBody({ config, onSubmit, className, schema, initialValues }: ActionFormProps) {
+  const dir = useFormDirection();
   const {
     values, errors, isPending, setValue, setValues, watch, handleSubmit, reset,
     globalError, setGlobalError, currentStep, setCurrentStep,
@@ -131,7 +132,7 @@ function ActionFormBody({ config, onSubmit, className, schema, initialValues }: 
       <ActionFormProvider value={ctxValue}>
         <form onSubmit={handleSubmit} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <TabsList className="h-auto bg-transparent p-0 gap-0 w-full justify-start flex-wrap">
                 {config.sections.map((section, idx) => {

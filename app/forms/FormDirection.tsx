@@ -48,9 +48,21 @@ const serverDir = (): FormDir => undefined;
 const readPageDir = (): FormDir => readDir(null);
 const noSubscription = () => () => {};
 
+/**
+ * The nearest declared direction, by the HTML rules: keywords are
+ * case-insensitive, `auto` is resolved by the browser from the content, and an
+ * invalid value is ignored in favour of the next ancestor. `undefined` when
+ * nothing declares one.
+ */
 function readDir(from: Element | null): FormDir {
-  const dir = (from ?? document.documentElement).closest('[dir="rtl"],[dir="ltr"]')?.getAttribute("dir");
-  return dir === "rtl" || dir === "ltr" ? dir : undefined;
+  let host = (from ?? document.documentElement).closest("[dir]");
+  while (host) {
+    const value = host.getAttribute("dir")?.trim().toLowerCase();
+    if (value === "rtl" || value === "ltr") return value;
+    if (value === "auto") return getComputedStyle(host).direction === "rtl" ? "rtl" : "ltr";
+    host = host.parentElement?.closest("[dir]") ?? null;
+  }
+  return undefined;
 }
 
 // One observer for the whole page, shared by every subscribed form.

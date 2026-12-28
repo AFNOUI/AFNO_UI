@@ -1143,3 +1143,17 @@ Verified clean in the same audit: all 174 tables/kanban/tree/dnd/charts variant 
 **Fix landed**: click and drag are separate — root/locked nodes record the pointer (a click fires `onNodeClick`) but are never drag-eligible. Tree registry rebuilt. Browser-verified (root and locked node both open their properties).
 
 **Lesson encoded**: a permission flag should gate the one capability it names; "not draggable" must not be implemented as "not interactive".
+
+### 3.25 Infinite multi-value fields looped on any re-render while the first page was pending
+**Symptom**: the generated `--tanstack-query` adapter returned `query.data?.pages ?? []` — a new `[]` every render while pending. `useInfiniteOptions` memoised `options` on `pages`, so `options` changed every render, and the Action `InfiniteMulti*` fields (which re-seed state during render when `options` changes) looped to React's limit on the first parent re-render (53 adapter calls for one re-render). The field error boundary swallowed "Too many re-renders", so nothing surfaced. Found by CodeRabbit on the RTL review (2026-12-28).
+
+**Fix landed**: both layers — the generated adapter returns a module-level `NO_PAGES`; the engine normalises an empty `pages` to its own `NO_PAGES` before memoising (the adapter port is public, so a consumer adapter can make the same mistake). The field-snippet bundle memoises its flattened options. `tests/components/infiniteOptionsStability.test.tsx` counts adapter calls across a re-render (fails at 53 without the fix).
+
+**Lesson encoded**: anything that state-syncs during render on a reference must get a referentially stable value — never `?? []` / `?? {}` inline in a hook's return. A test for a loop must count renders, not wait for a throw an error boundary can eat.
+
+### 3.26 A direction test that passed without the fix
+**Symptom**: the first RTL arrow-key test for multi-tab forms used two tabs. With roving-focus wrap-around, "previous" from tab 1 lands on tab 2 — the same as "next" — so the test passed with the Tabs `dir` fix reverted.
+
+**Fix landed**: three tabs; the test was re-run against the reverted code and fails there (3 RTL cases).
+
+**Lesson encoded**: run every new regression test once against the code without the fix. A test that can't fail proves nothing.

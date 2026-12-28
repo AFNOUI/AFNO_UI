@@ -19,7 +19,7 @@
 |---|---|---|
 | **Component Lab** (CSS-variable theme editor) | `app/(pages)/lab/page.tsx`, `app/components/lab/*` | 51 UI primitives. Live-edit CSS variables. Theme export to `globals.css`. |
 | **Form Builder** (3 stacks: RHF / TanStack Form / Action) | `app/form-builder/`, `app/(pages)/form-builder/` | 25+ field types. Conditional logic. Async + infinite. Wizard / multi-tab / single layouts. JSON import/export. |
-| **Form Variants** | `app/(pages)/forms/page.tsx` | Curated examples installable via `npx afnoui add forms/<slug>`. |
+| **Form Variants** | `app/(pages)/forms/page.tsx` | Curated examples installable via `npx afnoui add forms/<slug>`. RTL/LTR across all three stacks (2026-12-28): header RTL toggle, builder "Right-to-left" switch, `FormConfig.dir`; unset follows the page's direction. |
 | **Table Builder** | `app/table-builder/`, `app/(pages)/table-builder/` | Pinned columns (z-index biased per side), virtualization, server / client per-feature data modes, DnD reordering on the project's **custom Pointer DnD** (no `@dnd-kit/*`), grouped headers, row-detail dialog with sandboxed JS. |
 | **Table Variants** | `app/(pages)/tables/page.tsx` | **26** variants (2026-12; 21 at Wave-6) live in `public/registry/variants/tables/*.json` (default-pin, expert-pinned-grouped, pinned-virtualized, sandbox-js-demo, server-crm, …). |
 | **Kanban Builder** | `app/kanban-builder/`, `app/(pages)/kanban-builder/` | Three layouts (board / compact / swimlane), WIP limits, custom card fields, user-templated dialog with sandboxed JS. Uses the same custom Pointer DnD library as tables and the ui-builder. |

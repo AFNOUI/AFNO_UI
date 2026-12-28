@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { z } from "zod";
 
 import { ReactHookForm } from "@/forms/react-hook-form/ReactHookForm";
 import { TanstackForm } from "@/forms/tanstack-forms/TanstackForm";
 import { ActionForm } from "@/forms/action-forms/ActionForm";
-import { useFormDirection } from "@/forms/FormDirection";
+import { FormDirectionProvider, useFormDirection } from "@/forms/FormDirection";
 import type { FormConfig, ReactHookFormZodSchema } from "@/forms/types/types";
 
 /**
@@ -62,6 +62,24 @@ describe("useFormDirection outside a form shell", () => {
     expect(container.querySelector("span")?.dataset.dir).toBe("rtl");
   });
 
+  it("reads direction keywords case-insensitively", () => {
+    document.documentElement.setAttribute("dir", "RTL");
+    const { container } = render(<Probe />);
+    expect(container.querySelector("span")?.dataset.dir).toBe("rtl");
+  });
+
+  it("skips an invalid dir and uses the next ancestor's", () => {
+    document.documentElement.setAttribute("dir", "rtl");
+    const { container } = render(
+      <div dir="sideways">
+        <FormDirectionProvider>
+          <Probe />
+        </FormDirectionProvider>
+      </div>,
+    );
+    expect(container.querySelector("span")?.dataset.dir).toBe("rtl");
+  });
+
   it("is unset when the page sets no direction", () => {
     const { container } = render(<Probe />);
     expect(container.querySelector("span")?.dataset.dir).toBe("unset");
@@ -101,6 +119,24 @@ describe("form direction", () => {
       });
       expect(container.querySelector('[role="combobox"]')?.getAttribute("dir")).toBe("rtl");
     });
+
+    for (const [dir, nextKey] of [["rtl", "ArrowLeft"], ["ltr", "ArrowRight"]] as const) {
+      it(`${name}: multi-tab ${dir} — ${nextKey} moves to the next tab`, async () => {
+        const tabbed = {
+          ...config(dir),
+          layout: "multi-tab",
+          // Three tabs: with two, wrap-around makes "previous" land on "next" too.
+          sections: ["A", "B", "C"].map((title) => ({ ...config().sections[0], id: title, title })),
+        } as FormConfig;
+        const { container } = render(renderShell(tabbed));
+        const tabs = container.querySelectorAll<HTMLElement>('[role="tab"]');
+        act(() => tabs[0].focus());
+        fireEvent.keyDown(tabs[0], { key: nextKey });
+        // Radix moves roving focus on the next tick.
+        await act(() => new Promise((r) => setTimeout(r, 0)));
+        expect(document.activeElement).toBe(tabs[1]);
+      });
+    }
 
     it(`${name}: one shared page observer, however many fields`, () => {
       const Observer = globalThis.MutationObserver;

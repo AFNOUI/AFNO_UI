@@ -266,7 +266,10 @@ app/forms/                       ← Form runtime engine (3 stacks).
 │   ├── tanstack-forms/          ← TanStack Form stack.
 │   ├── action-forms/            ← React 19 useActionState stack.
 │   ├── hooks/useInfiniteOptions.ts ← Shared infinite-scroll hook (TanStack Query).
-│   └── types/types.ts           ← FormConfig, FormFieldConfig, …
+│   ├── FormDirection.tsx        ← RTL/LTR: FormDirectionProvider + useFormDirection. Explicit
+│   │                              `config.dir` wins, else the nearest ancestor `dir` (live, one
+│   │                              shared observer). Fields pass `dir` to portaled Radix parts.
+│   └── types/types.ts           ← FormConfig (incl. `dir?: "ltr" | "rtl"`), FormFieldConfig, …
 
 app/tables/                      ← Table runtime types + engine consumed by registry.
 │   └── types/types.ts           ← TableBuilderConfig, TableColumnConfig, TableRow.

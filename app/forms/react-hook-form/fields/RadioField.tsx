@@ -46,7 +46,7 @@ export function RadioField({ config }: RadioFieldProps) {
               disabled={config.disabled}
             >
               {config.options.map((option, index) => (
-                <div key={option.value} className="flex items-center space-x-2">
+                <div key={option.value} className="flex items-center gap-x-2">
                   <RadioGroupItem
                     // RHF focus-on-error targets the first radio
                     ref={index === 0 ? field.ref : undefined}

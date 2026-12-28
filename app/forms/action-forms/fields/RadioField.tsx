@@ -31,7 +31,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
         disabled={config.disabled}
       >
         {config.options.map((o, i) => (
-          <div key={o.value} className="flex items-center space-x-2">
+          <div key={o.value} className="flex items-center gap-x-2">
             <RadioGroupItem
               value={o.value}
               id={`${a11y.controlId}-${i}`}
