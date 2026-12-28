@@ -8,6 +8,7 @@ import {
   optionValuesEqual,
 } from "@/forms/utils/watchPopulate";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { AsyncSelectFieldConfig } from "@/forms/types/types";
 import { useAsyncOptions } from "../../hooks/useInfiniteOptions";
 
@@ -36,6 +37,7 @@ export function AsyncSelectField({
     : undefined;
   const displayLabel = matchedOption?.label ?? value;
   const optionsForSelect = mergeGhostOptionForSingle(options, value);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
@@ -47,6 +49,7 @@ export function AsyncSelectField({
       )}
       <div className="relative">
         <Select
+          dir={dir}
           key={`async-select-${config.name}-${value}`}
           value={value}
           disabled={config.disabled || isLoading}

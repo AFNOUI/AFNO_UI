@@ -28,12 +28,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { MultiComboboxFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 
 interface MultiComboboxFieldProps {
   config: MultiComboboxFieldConfig;
 }
 
 export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -63,7 +65,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
 
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
-            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
             <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
@@ -101,14 +103,14 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                             <Badge
                               key={value}
                               variant="secondary"
-                              className="mr-1"
+                              className="me-1"
                             >
                               {label}
                               <button
                                 type="button"
                                 aria-label={`Remove ${label}`}
                                 disabled={config.disabled}
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                className="ms-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
                                 onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
@@ -130,11 +132,11 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                         <span>{config.placeholder || "Select options"}</span>
                       )}
                     </div>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent id={listId} className="w-full p-0" align="start">
+              <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
                 <Command>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} />
                   <CommandList>
@@ -150,7 +152,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                         >
                           <Check
                             className={cn(
-                              "mr-2 h-4 w-4",
+                              "me-2 h-4 w-4",
                               selectedValues.includes(option.value) ? "opacity-100" : "opacity-0"
                             )}
                           />

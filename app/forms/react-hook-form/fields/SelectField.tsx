@@ -17,12 +17,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { SelectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 
 interface SelectFieldProps {
   config: SelectFieldConfig;
 }
 
 export function SelectField({ config }: SelectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
 
   return (
@@ -31,8 +33,9 @@ export function SelectField({ config }: SelectFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={config.className}>
-          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
           <Select
+            dir={dir}
             onValueChange={field.onChange}
             defaultValue={field.value}
             disabled={config.disabled}

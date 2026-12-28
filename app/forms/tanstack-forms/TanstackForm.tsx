@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { TanstackFormField } from "./TanstackFormField";
 import { TanstackFormProvider } from "./TanstackFormContext";
+import { FormDirectionProvider } from "../FormDirection";
 
 interface TanstackFormProps {
   config: FormConfig;
@@ -26,7 +27,15 @@ interface TanstackFormProps {
   schema: z.ZodType<Record<string, unknown>, Record<string, unknown>>;
 }
 
-export function TanstackForm({ config, onSubmit, className, schema, initialValues }: TanstackFormProps) {
+export function TanstackForm(props: TanstackFormProps) {
+  return (
+    <FormDirectionProvider dir={props.config.dir}>
+      <TanstackFormBody {...props} />
+    </FormDirectionProvider>
+  );
+}
+
+function TanstackFormBody({ config, onSubmit, className, schema, initialValues }: TanstackFormProps) {
   const {
     form, globalError, setGlobalError,
     currentStep, setCurrentStep, activeTab, setActiveTab,
@@ -192,14 +201,14 @@ export function TanstackForm({ config, onSubmit, className, schema, initialValue
                 <Button type="button" variant="secondary" onClick={() => form.reset()}>Cancel</Button>
                 <div className="flex items-center gap-2">
                   <Button type="button" variant="ghost" disabled={isFirst} onClick={() => { if (currentIndex > 0) setActiveTab(config.sections[currentIndex - 1].id); }}>
-                    <ChevronLeft className="h-4 w-4 me-1" />Previous
+                    <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
                   </Button>
                   {isLast ? renderSubmitButton() : (
                     <Button type="button" onClick={async () => {
                       const valid = await validateSection(currentIndex);
                       if (valid && currentIndex < config.sections.length - 1) setActiveTab(config.sections[currentIndex + 1].id);
                     }}>
-                      Next<ChevronRight className="h-4 w-4 ms-1" />
+                      Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" />
                     </Button>
                   )}
                 </div>
@@ -266,14 +275,14 @@ export function TanstackForm({ config, onSubmit, className, schema, initialValue
           </Card>
           <div className="flex items-center justify-between">
             <Button type="button" variant="outline" disabled={currentStep === 0} onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}>
-              <ChevronLeft className="h-4 w-4 me-1" />Previous
+              <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
             </Button>
             {currentStep < totalSteps - 1 ? (
               <Button type="button" onClick={async () => {
                 const valid = await validateSection(currentStep);
                 if (valid) setCurrentStep(Math.min(totalSteps - 1, currentStep + 1));
               }}>
-                Next<ChevronRight className="h-4 w-4 ms-1" />
+                Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" />
               </Button>
             ) : renderSubmitButton()}
           </div>

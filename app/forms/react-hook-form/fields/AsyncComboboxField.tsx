@@ -6,6 +6,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { AsyncComboboxFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { mergeGhostOptionForSingle } from "../../utils/watchPopulate";
 import { useAsyncOptions } from "../../hooks/useInfiniteOptions";
@@ -24,6 +25,7 @@ interface AsyncComboboxFieldProps {
 }
 
 export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -59,7 +61,7 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
@@ -85,11 +87,11 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
                     ) : (
                       config.placeholder || "Select an option"
                     )}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent dir={dir} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}
@@ -119,7 +121,7 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
                           }}
                           disabled={option.disabled}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", field.value === option.value ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("me-2 h-4 w-4", field.value === option.value ? "opacity-100" : "opacity-0")} />
                           {option.label}
                         </CommandItem>
                       ))}

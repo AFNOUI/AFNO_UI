@@ -4,6 +4,7 @@ import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { InfiniteMultiselectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
 import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 
@@ -18,6 +19,7 @@ interface InfiniteMultiSelectFieldProps {
 }
 
 export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -100,7 +102,7 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
@@ -134,13 +136,13 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
                         selectedValues.map((value) => (
-                          <Badge key={value} variant="secondary" className="mr-1">
+                          <Badge key={value} variant="secondary" className="me-1">
                             {getLabel(value)}
                             <button
                               type="button"
                               aria-label={`Remove ${getLabel(value)}`}
                               disabled={config.disabled}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              className="ms-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
                               onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                               onClick={(e) => {
@@ -158,11 +160,11 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
                         <span>{config.placeholder || "Select options"}</span>
                       )}
                     </div>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent id={listId} className="w-full p-0" align="start">
+              <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border" onPointerDown={(e) => e.stopPropagation()}>
                   <Input
                     autoFocus
@@ -188,7 +190,7 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
                           disabled={option.disabled}
                           className={cn("w-full flex items-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground", option.disabled && "opacity-50 cursor-not-allowed")}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("me-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
                           {option.label}
                         </button>
                       ))}

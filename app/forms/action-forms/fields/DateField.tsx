@@ -18,6 +18,7 @@ import {
   to24Hour,
 } from "@/forms/utils/dateFieldHelpers";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   Select,
@@ -122,6 +123,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
     if (dis(n)) return;
     setValue(config.name, n.toISOString());
   };
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
@@ -153,7 +155,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent dir={dir} className="w-auto p-0" align="start">
           <div className="flex">
             <div className="flex flex-col">
               <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
@@ -169,10 +171,11 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                     )
                   }
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                 </Button>
                 <div className="flex items-center gap-1">
                   <Select
+                    dir={dir}
                     value={String(calMonth.getMonth())}
                     onValueChange={(v) =>
                       setCalMonth((p) => new Date(p.getFullYear(), Number(v)))
@@ -194,6 +197,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                     </SelectContent>
                   </Select>
                   <Select
+                    dir={dir}
                     value={String(calMonth.getFullYear())}
                     onValueChange={(v) =>
                       setCalMonth((p) => new Date(Number(v), p.getMonth()))
@@ -229,10 +233,11 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                     )
                   }
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 </Button>
               </div>
               <Calendar
+                dir={dir}
                 mode="single"
                 month={calMonth}
                 onMonthChange={setCalMonth}

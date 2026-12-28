@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { ReactHookFormField } from "./ReactHookFormField";
+import { FormDirectionProvider } from "../FormDirection";
 
 interface ReactHookFormProps {
   config: FormConfig;
@@ -27,7 +28,15 @@ interface ReactHookFormProps {
   initialValues?: Record<string, unknown>;
 }
 
-export function ReactHookForm({ config, onSubmit, className, schema, initialValues }: ReactHookFormProps) {
+export function ReactHookForm(props: ReactHookFormProps) {
+  return (
+    <FormDirectionProvider dir={props.config.dir}>
+      <ReactHookFormBody {...props} />
+    </FormDirectionProvider>
+  );
+}
+
+function ReactHookFormBody({ config, onSubmit, className, schema, initialValues }: ReactHookFormProps) {
   const {
     form,
     activeTab,
@@ -207,7 +216,7 @@ export function ReactHookForm({ config, onSubmit, className, schema, initialValu
                   <Button type="button" variant="ghost" disabled={isFirst}
                     onClick={() => { if (currentIndex > 0) setActiveTab(config.sections[currentIndex - 1].id); }}
                   >
-                    <ChevronLeft className="h-4 w-4 mr-1" />Previous
+                    <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
                   </Button>
                   {isLast ? (
                     <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -220,7 +229,7 @@ export function ReactHookForm({ config, onSubmit, className, schema, initialValu
                         setActiveTab(config.sections[currentIndex + 1].id);
                       }
                     }}>
-                      Next<ChevronRight className="h-4 w-4 ml-1" />
+                      Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" />
                     </Button>
                   )}
                 </div>
@@ -309,14 +318,14 @@ export function ReactHookForm({ config, onSubmit, className, schema, initialValu
             <Button type="button" variant="outline" disabled={currentStep === 0}
               onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
             >
-              <ChevronLeft className="h-4 w-4 mr-1" />Previous
+              <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
             </Button>
             {currentStep < totalSteps - 1 ? (
               <Button type="button" onClick={async () => {
                 const valid = await validateSection(currentStep);
                 if (valid) setCurrentStep(Math.min(totalSteps - 1, currentStep + 1));
               }}>
-                Next<ChevronRight className="h-4 w-4 ml-1" />
+                Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" />
               </Button>
             ) : (
               <Button type="submit" disabled={form.formState.isSubmitting}>

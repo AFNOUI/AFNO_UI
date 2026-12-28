@@ -196,6 +196,12 @@ function buildShared(): FixedBucket {
         'tsx'
       ),
       makeEntry(
+        '/app/forms/FormDirection.tsx',
+        'FormDirection.tsx',
+        'FormDirectionProvider / useFormDirection — the form\'s ltr / rtl, passed to portaled popovers and menus.',
+        'tsx'
+      ),
+      makeEntry(
         '/app/forms/types/hydration.ts',
         'hydration.ts',
         'Optional hydration utilities — applyHydration() for backend data.',

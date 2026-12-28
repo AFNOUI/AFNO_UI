@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { RadioFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { cn } from "@/lib/utils";
 
 interface RadioFieldProps {
@@ -20,6 +21,7 @@ interface RadioFieldProps {
 }
 
 export function RadioField({ config }: RadioFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const labelId = `${useId()}-label`;
   const isHorizontal = config.orientation === "horizontal";
@@ -30,9 +32,10 @@ export function RadioField({ config }: RadioFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
-          {config.label && <FormLabel id={labelId}>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel id={labelId}>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
           <FormControl>
             <RadioGroup
+              dir={dir}
               onValueChange={field.onChange}
               defaultValue={field.value}
               aria-labelledby={config.label ? labelId : undefined}

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { RadioFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form
 export function RadioField({ config }: { config: RadioFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const isH = config.orientation === "horizontal";
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const labelId = `${a11y.controlId}-label`;
   return (
@@ -21,6 +23,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
       )}
       <RadioGroup
         {...a11y.controlProps}
+        dir={dir}
         aria-labelledby={config.label ? labelId : undefined}
         onValueChange={(v) => setValue(config.name, v)}
         value={values[config.name] as string}

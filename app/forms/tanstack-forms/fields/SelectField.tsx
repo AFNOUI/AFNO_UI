@@ -2,6 +2,7 @@ import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { SelectFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   Select,
@@ -15,6 +16,7 @@ import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFiel
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { form } = useTanstackFormContext();
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
@@ -26,6 +28,7 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
             </FieldLabel>
           )}
           <Select
+            dir={dir}
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}
             disabled={config.disabled}

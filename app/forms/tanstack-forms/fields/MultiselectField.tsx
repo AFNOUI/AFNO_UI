@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { MultiselectFieldConfig } from "@/forms/types/types";
 
 import {
@@ -24,6 +25,7 @@ export function MultiselectField({
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
@@ -105,7 +107,7 @@ export function MultiselectField({
                   )}
                 </div>
               </PopoverTrigger>
-              <PopoverContent id={`${a11y.controlId}-popup`} className="w-full p-2" align="start">
+              <PopoverContent id={`${a11y.controlId}-popup`} dir={dir} className="w-full p-2" align="start">
                 <div className="space-y-2">
                   {config.options.map((o) => (
                     <div

@@ -9,6 +9,7 @@ import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { mergeGhostOptionForSingle } from "../../utils/watchPopulate";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
 import type { InfiniteComboboxFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   FormItem,
@@ -38,6 +39,7 @@ interface InfiniteComboboxFieldProps {
 }
 
 export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   // `{ value, label }` remembered at selection time: after a search the current page no
@@ -90,7 +92,7 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
             <FormLabel>
               {config.label}
               {config.required && (
-                <span className="text-destructive ml-1">*</span>
+                <span className="text-destructive ms-1">*</span>
               )}
             </FormLabel>
           )}
@@ -113,11 +115,11 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
                   {field.value
                     ? selectedLabel || String(field.value)
                     : config.placeholder || "Select an option"}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </FormControl>
             </PopoverTrigger>
-            <PopoverContent className="w-full p-0" align="start">
+            <PopoverContent dir={dir} className="w-full p-0" align="start">
               <Command shouldFilter={false}>
                 <CommandInput
                   placeholder={config.searchPlaceholder || "Search..."}
@@ -152,7 +154,7 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
                       >
                         <Check
                           className={cn(
-                            "mr-2 h-4 w-4",
+                            "me-2 h-4 w-4",
                             field.value === option.value
                               ? "opacity-100"
                               : "opacity-0",

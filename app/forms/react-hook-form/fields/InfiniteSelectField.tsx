@@ -9,6 +9,7 @@ import {
   optionValuesEqual,
 } from "../../utils/watchPopulate";
 import type { InfiniteSelectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
 
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ interface InfiniteSelectFieldProps {
 }
 
 export function InfiniteSelectField({ config }: InfiniteSelectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
 
   const {
@@ -46,10 +48,11 @@ export function InfiniteSelectField({ config }: InfiniteSelectFieldProps) {
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Select
+              dir={dir}
               onValueChange={(v) => {
                 field.onChange(v);
                 const option = options.find((o) => optionValuesEqual(o.value, v));

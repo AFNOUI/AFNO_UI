@@ -2,6 +2,7 @@ import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { RadioFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -10,6 +11,7 @@ import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from
 export function RadioField({ config }: { config: RadioFieldConfig }) {
   const { form } = useTanstackFormContext();
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const labelId = `${a11y.controlId}-label`;
   const isH = config.orientation === "horizontal";
@@ -27,6 +29,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
           )}
           <RadioGroup
             {...a11y.controlProps}
+            dir={dir}
             aria-labelledby={config.label ? labelId : undefined}
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}

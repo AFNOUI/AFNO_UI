@@ -145,3 +145,26 @@ describe("formCodeGenerator / generateAllFiles (per stack × per mode)", () => {
     }
   }
 });
+
+describe("formCodeGenerator / direction (rtl)", () => {
+  const RTL_CONFIG = { ...SMALL_CONFIG, dir: "rtl" } as FormConfig;
+
+  for (const lib of STACKS) {
+    it(`${lib} / static — dir on the root and the provider for portaled popovers`, () => {
+      const code = generatePageComponentCode(RTL_CONFIG, "compile-time", [], lib, "static");
+      // Default import mode is relative; alias mode keeps `@/`. Both must resolve.
+      expect(code).toContain('import { FormDirectionProvider } from "../components/forms/FormDirection";');
+      expect(
+        generatePageComponentCode(RTL_CONFIG, "compile-time", [], lib, "static", "alias"),
+      ).toContain('import { FormDirectionProvider } from "@/components/forms/FormDirection";');
+      expect(code).toContain('<FormDirectionProvider dir="rtl">');
+      expect(code).toContain("</FormDirectionProvider>");
+    });
+
+    it(`${lib} / static — unset dir still mounts the provider, which follows the page`, () => {
+      const code = generatePageComponentCode(SMALL_CONFIG, "compile-time", [], lib, "static");
+      expect(code).toContain("<FormDirectionProvider>");
+      expect(code).not.toContain('dir="');
+    });
+  }
+});

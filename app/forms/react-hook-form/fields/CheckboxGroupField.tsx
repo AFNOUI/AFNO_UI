@@ -31,7 +31,7 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
           {config.label && (
             <FormLabel id={labelId}>
               {config.label}
-              {config.required && <span className="text-destructive ml-1">*</span>}
+              {config.required && <span className="text-destructive ms-1">*</span>}
             </FormLabel>
           )}
           {config.description && <FormDescription>{config.description}</FormDescription>}

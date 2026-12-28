@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
 import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   Command,
@@ -49,6 +50,7 @@ export function InfiniteMultiComboboxField({
     [options, selected],
   );
   const isDisabled = !!config.disabled;
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const listId = `${a11y.controlId}-list`;
 
@@ -178,7 +180,7 @@ export function InfiniteMultiComboboxField({
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
           </div>
         </PopoverTrigger>
-        <PopoverContent id={listId} className="w-full p-0" align="start">
+        <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}

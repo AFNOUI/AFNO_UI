@@ -3,6 +3,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { ComboboxFieldConfig } from "@/forms/types/types";
 
 import {
@@ -26,6 +27,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
   const v = values[config.name] as string;
 
   const [open, setOpen] = useState(false);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
@@ -56,7 +58,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent dir={dir} className="w-full p-0" align="start">
           <Command>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}

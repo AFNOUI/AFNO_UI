@@ -11,6 +11,7 @@ import {
   optionValuesEqual,
 } from "../../utils/watchPopulate";
 import type { AsyncSelectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { useAsyncOptions } from "../../hooks/useInfiniteOptions";
 
 import {
@@ -34,6 +35,7 @@ interface AsyncSelectFieldProps {
 }
 
 export function AsyncSelectField({ config }: AsyncSelectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
 
   const { options, isLoading } = useAsyncOptions({
@@ -59,12 +61,13 @@ export function AsyncSelectField({ config }: AsyncSelectFieldProps) {
               <FormLabel>
                 {config.label}
                 {config.required && (
-                  <span className="text-destructive ml-1">*</span>
+                  <span className="text-destructive ms-1">*</span>
                 )}
               </FormLabel>
             )}
             <div className="relative">
               <Select
+                dir={dir}
                 key={`async-select-${config.name}-${value}`}
                 value={value}
                 disabled={config.disabled || isLoading}

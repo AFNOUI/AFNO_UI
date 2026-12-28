@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { MultiselectFieldConfig } from "@/forms/types/types";
 
 import {
@@ -23,6 +24,7 @@ export function MultiselectField({
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
   const selected: string[] = (values[config.name] as string[]) || [];
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const listId = `${a11y.controlId}-list`;
   const toggle = (v: string) => {
@@ -106,7 +108,7 @@ export function MultiselectField({
             )}
           </div>
         </PopoverTrigger>
-        <PopoverContent id={listId} className="w-full p-2" align="start">
+        <PopoverContent id={listId} dir={dir} className="w-full p-2" align="start">
           <div className="space-y-2">
             {config.options.map((o) => (
               <div

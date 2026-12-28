@@ -5,6 +5,7 @@ import type {
 } from "@/forms/types/types";
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import {
   mergeGhostOptionForSingle,
@@ -48,6 +49,7 @@ export function InfiniteSelectField({
     : undefined;
   const displayLabel = matchedOption?.label ?? value;
   const optionsForSelect = mergeGhostOptionForSingle(options, value);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
@@ -58,6 +60,7 @@ export function InfiniteSelectField({
         </FieldLabel>
       )}
       <Select
+        dir={dir}
         value={value}
         disabled={config.disabled}
         onValueChange={(v) => {

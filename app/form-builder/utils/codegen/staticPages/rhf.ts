@@ -2,6 +2,7 @@ import type { FormConfig } from "@/forms/types/types";
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
 import { formTransportProviderWiring } from "../transportProvider";
+import { formDirectionWiring } from "../directionProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -18,6 +19,7 @@ export function generateStaticRHF(config: FormConfig, transport: TransportChoice
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
   const provider = formTransportProviderWiring(transport, "    ");
+  const direction = formDirectionWiring(config.dir);
 
   const imports = [
     `import { useState } from "react";`,
@@ -31,6 +33,7 @@ export function generateStaticRHF(config: FormConfig, transport: TransportChoice
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/react-hook-form/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
     ...provider.imports,
+    ...direction.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -93,7 +96,7 @@ export default function MyFormPage() {
   });
 
   return (
-    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
+    ${direction.open}${provider.open}<div className="container mx-auto py-8 max-w-3xl">
       <Form {...form}>
         <form onSubmit={onSubmit} className="space-y-6">
           {globalError && (
@@ -113,7 +116,7 @@ ${sectionsJSX}
             </Button>
         </form>
       </Form>
-    </div>${provider.close}
+    </div>${provider.close}${direction.close}
   );
 }
 `;

@@ -20,6 +20,7 @@ import {
   to24Hour,
 } from "@/forms/utils/dateFieldHelpers";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   Select,
@@ -87,6 +88,7 @@ function TimeScroller({
 export function DateField({ config }: { config: DateFieldConfig }) {
   const { form } = useTanstackFormContext();
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const showTime = config.showTime ?? false;
   const showSeconds = showTime && (config.showSeconds ?? false);
@@ -166,7 +168,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent dir={dir} className="w-auto p-0" align="start">
                 <div className="flex">
                   <div className="flex flex-col">
                     <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
@@ -182,10 +184,11 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                           )
                         }
                       >
-                        <ChevronLeft className="h-4 w-4" />
+                        <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                       </Button>
                       <div className="flex items-center gap-1">
                         <Select
+                          dir={dir}
                           value={String(calMonth.getMonth())}
                           onValueChange={(v) =>
                             setCalMonth(
@@ -209,6 +212,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                           </SelectContent>
                         </Select>
                         <Select
+                          dir={dir}
                           value={String(calMonth.getFullYear())}
                           onValueChange={(v) =>
                             setCalMonth(
@@ -246,10 +250,11 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                           )
                         }
                       >
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                       </Button>
                     </div>
                     <Calendar
+                      dir={dir}
                       mode="single"
                       month={calMonth}
                       onMonthChange={setCalMonth}

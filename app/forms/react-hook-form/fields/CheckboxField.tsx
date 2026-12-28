@@ -39,7 +39,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
             {(config.checkboxLabel || config.label) && (
               <FormLabel className="cursor-pointer">
                 {config.checkboxLabel || config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             {config.description && <FormDescription>{config.description}</FormDescription>}

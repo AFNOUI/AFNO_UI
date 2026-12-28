@@ -411,6 +411,8 @@ export interface FormConfig {
   showReset?: boolean;
   className?: string;
   layout?: FormLayout;
+  /** Text direction. Unset inherits the page's direction. */
+  dir?: "ltr" | "rtl";
 }
 
 // Form submission handler

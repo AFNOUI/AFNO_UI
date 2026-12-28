@@ -20,6 +20,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { MultiselectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { useId, useState } from "react";
 
 interface MultiselectFieldProps {
@@ -27,6 +28,7 @@ interface MultiselectFieldProps {
 }
 
 export function MultiselectField({ config }: MultiselectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -56,7 +58,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
 
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
-            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
             <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
@@ -94,14 +96,14 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                             <Badge
                               key={value}
                               variant="secondary"
-                              className="mr-1"
+                              className="me-1"
                             >
                               {label}
                               <button
                                 type="button"
                                 aria-label={`Remove ${label}`}
                                 disabled={config.disabled}
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                className="ms-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
                                 onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
@@ -126,7 +128,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                   </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent id={listId} className="w-full p-2" align="start">
+              <PopoverContent id={listId} dir={dir} className="w-full p-2" align="start">
                 <div className="space-y-2">
                   {config.options.map((option) => (
                     <div

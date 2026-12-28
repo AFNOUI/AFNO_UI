@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { useAsyncOptions } from "../../hooks/useInfiniteOptions";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import {
   Popover,
@@ -34,6 +35,7 @@ export function AsyncComboboxField({
 
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const { options, isLoading: loading } = useAsyncOptions({
     apiConfig: config.apiConfig,
@@ -89,7 +91,7 @@ export function AsyncComboboxField({
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent dir={dir} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}

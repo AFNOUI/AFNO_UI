@@ -10,6 +10,7 @@ import {
 } from "../../utils/watchPopulate";
 import type { AsyncSelectFieldConfig } from "../../types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 import { useAsyncOptions } from "../../hooks/useInfiniteOptions";
 
 import {
@@ -28,6 +29,7 @@ export function AsyncSelectField({
 }) {
   const { form } = useTanstackFormContext();
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const { options, isLoading } = useAsyncOptions({
     apiConfig: config.apiConfig,
@@ -53,6 +55,7 @@ export function AsyncSelectField({
             )}
             <div className="relative">
               <Select
+                dir={dir}
                 key={`async-select-${config.name}-${value}`}
                 value={value}
                 disabled={config.disabled || isLoading}
