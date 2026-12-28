@@ -24,14 +24,15 @@ export function generateHydrationHookCode(hydratedFieldNames: string[], config: 
   }).join("\n\n");
 
   const fieldMappings = fieldInfos.map(({ name, hasOptions }) => {
+    const key = JSON.stringify(name);
     if (hasOptions) {
-      return `      ${name}: [
+      return `      ${key}: [
         // Replace with: ...${name}Data.map((item: any) => ({ label: item.name, value: String(item.id) }))
         { label: "Option 1", value: "opt1" },
         { label: "Option 2", value: "opt2" },
       ],`;
     }
-    return `      ${name}: {
+    return `      ${key}: {
         defaultValue: "",
         placeholder: "Loaded from backend",
       },`;

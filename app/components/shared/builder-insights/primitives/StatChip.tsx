@@ -25,6 +25,7 @@ export function StatChip({ label, value, hint, className }: StatChipProps) {
   return (
     <ToolbarTip tip={hint}>
       <span
+        tabIndex={hint ? 0 : undefined}
         className={cn(
           "inline-flex items-baseline gap-1 whitespace-nowrap text-xs",
           hint && "cursor-help",

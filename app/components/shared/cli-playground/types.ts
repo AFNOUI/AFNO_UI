@@ -158,7 +158,7 @@ export interface CliCommandSpec {
     docsHref?: string;
 }
 
-export type GlobalFlagId = "dry-run" | "debug" | "force";
+export type GlobalFlagId = "dry-run" | "debug" | "force" | "yes";
 
 /** One piece of the rendered command, carrying its own explanation. */
 export interface CommandToken {

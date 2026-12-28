@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { VirtualSchema, VirtualTable, VirtualColumn } from "@/schema-engine/types/types";
+import { isUniqueColumn, type VirtualSchema, type VirtualTable, type VirtualColumn } from "@/schema-engine/types/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -49,6 +49,8 @@ interface Relationship {
   cardinality: Cardinality;
   /** True if the FK-side column is NULLABLE (partial participation). */
   optional: boolean;
+  /** The FK lives in a DDL table, so a missing ON DELETE/UPDATE means NO ACTION. */
+  fkFromDdl: boolean;
 }
 
 export const InspectorSidebar = memo(function InspectorSidebar({ schema, selectedTable, onClose }: Props) {
@@ -270,6 +272,9 @@ function RelationshipCard({ rel }: { rel: Relationship }) {
     ? "border-blue-500/30 bg-blue-500/5"
     : "border-emerald-500/30 bg-emerald-500/5";
   const otherTable = rel.otherTable;
+  // Referential actions are only known for DDL input; JSON / CSV show "—".
+  const fkRefs = (rel.direction === "outgoing" ? rel.thisCol : rel.otherCol).references;
+  const fromDdl = rel.fkFromDdl;
 
   return (
     <div className={cn("rounded-md border p-2.5 space-y-1.5", colorByDir)}>
@@ -298,10 +303,10 @@ function RelationshipCard({ rel }: { rel: Relationship }) {
           {rel.optional ? "PARTIAL participation" : "TOTAL participation"}
         </span>
         <span className="px-1.5 py-0.5 rounded bg-background text-muted-foreground font-mono">
-          ON DELETE: NO ACTION
+          ON DELETE: {fkRefs?.onDelete ?? (fromDdl ? "NO ACTION" : "—")}
         </span>
         <span className="px-1.5 py-0.5 rounded bg-background text-muted-foreground font-mono">
-          ON UPDATE: NO ACTION
+          ON UPDATE: {fkRefs?.onUpdate ?? (fromDdl ? "NO ACTION" : "—")}
         </span>
       </div>
     </div>
@@ -326,6 +331,7 @@ function collectRelationships(schema: VirtualSchema, table: VirtualTable): Relat
       otherCol,
       cardinality: classify(c, otherCol),
       optional: c.nullable,
+      fkFromDdl: table.source === "ddl",
     });
   });
 
@@ -343,6 +349,7 @@ function collectRelationships(schema: VirtualSchema, table: VirtualTable): Relat
         otherCol: c,
         cardinality: classify(c, thisCol),
         optional: c.nullable,
+        fkFromDdl: other.source === "ddl",
       });
     });
   });
@@ -351,8 +358,8 @@ function collectRelationships(schema: VirtualSchema, table: VirtualTable): Relat
 }
 
 function classify(fkCol: VirtualColumn, refCol: VirtualColumn): Cardinality {
-  const refUnique = refCol.isPrimaryKey || refCol.isUnique;
-  const fkUnique = fkCol.isPrimaryKey || fkCol.isUnique;
+  const refUnique = isUniqueColumn(refCol);
+  const fkUnique = isUniqueColumn(fkCol);
   if (fkUnique && refUnique) return "1-1";
   if (refUnique) return "N-1";
   if (fkUnique) return "1-N";

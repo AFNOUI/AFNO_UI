@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-09-07T08:16:19.332Z";
+export const tableRegistryGeneratedAt = "2026-12-28T13:22:28.893Z";
 
 export const tableInstall = {
   "npmDependencies": [
@@ -214,11 +214,27 @@ function resolveClickAction(
   };
 }
 
+/**
+ * Width a pinned column without its own width gets. The sticky offsets assume
+ * it, so the cell must actually be this wide — an auto-width pinned cell that
+ * grows with its content would slide under the next pinned column.
+ */
+const PIN_FALLBACK_WIDTH = 140;
+
+/** Width for a column's cells: its own / resized width, else the pin fallback when pinned. */
+function columnCellWidth(
+  col: TableColumnConfig,
+  widths: Record<string, number>,
+  pinEnabled: boolean,
+): number | undefined {
+  return widths[col.id] || col.width || (pinEnabled && col.pinned ? PIN_FALLBACK_WIDTH : undefined);
+}
+
 /** Compute cumulative offset (px) for sticky pinned columns. */
 function computePinOffsets(
   pinned: TableColumnConfig[],
   widths: Record<string, number>,
-  fallback = 140,
+  fallback = PIN_FALLBACK_WIDTH,
 ): number[] {
   const out: number[] = [];
   let acc = 0;
@@ -502,7 +518,7 @@ function SortableRow({
   );
 
   const selectCell = config.enableRowSelection && (
-    <TableCell key="sel" className="w-9 px-1 align-middle">
+    <TableCell key="sel" className="w-9 px-1 align-middle" data-noclick="true">
       <div className="flex items-center justify-center h-7">
         <Checkbox
           checked={isSelected}
@@ -585,7 +601,7 @@ function SortableRow({
         {orderedLeading}
         {visibleCols.map((col) => {
           const val = row[col.key];
-          const width = columnWidths[col.id] || col.width;
+          const width = columnCellWidth(col, columnWidths, pinEnabled);
           const pinIdx =
             col.pinned === "start"
               ? startCols.findIndex((c) => c.id === col.id)
@@ -1413,7 +1429,7 @@ export function TablePreview({
                       {renderHeaderLeading()}
                       {visibleCols.map((col) => {
                         const sortState = sortStateFor(col.key);
-                        const width = columnWidths[col.id] || col.width;
+                        const width = columnCellWidth(col, columnWidths, !!config.enablePinnedColumns);
                         const startCols = config.enablePinnedColumns
                           ? visibleCols.filter((c) => c.pinned === "start")
                           : [];
@@ -1509,7 +1525,7 @@ export function TablePreview({
                           <TableHead key={\`fp-\${i}\`} className="w-9" />
                         ))}
                         {visibleCols.map((col) => {
-                          const width = columnWidths[col.id] || col.width;
+                          const width = columnCellWidth(col, columnWidths, !!config.enablePinnedColumns);
                           const startCols = config.enablePinnedColumns
                             ? visibleCols.filter((c) => c.pinned === "start")
                             : [];
@@ -1977,6 +1993,8 @@ export function aggregate<TRow extends TableRow>(
   key: string,
   type: AggregationType,
 ): string {
+  // Counting rows works on any column type, so it can't wait for numbers.
+  if (type === "count") return String(rows.length);
   const nums = rows.map(r => Number(r[key])).filter(v => !Number.isNaN(v));
   if (nums.length === 0) return "—";
   switch (type) {
@@ -1984,7 +2002,6 @@ export function aggregate<TRow extends TableRow>(
     case "avg": return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2);
     case "min": return Math.min(...nums).toLocaleString();
     case "max": return Math.max(...nums).toLocaleString();
-    case "count": return String(rows.length);
     default: return "";
   }
 }
@@ -3540,7 +3557,7 @@ export function DefaultExpandedRow<T extends TableRow = TableRow>({
       );
 
     case "timeline": {
-      const milestones = (row.milestones as Milestone[] | undefined) ?? [];
+      const milestones = Array.isArray(row.milestones) ? (row.milestones as Milestone[]) : [];
       return (
         <div className="px-6 py-4 bg-muted/20">
           <p className="text-xs font-semibold text-foreground mb-3">
@@ -3584,7 +3601,7 @@ export function DefaultExpandedRow<T extends TableRow = TableRow>({
     }
 
     case "gallery": {
-      const assets = (row.assets as string[] | undefined) ?? [];
+      const assets = Array.isArray(row.assets) ? (row.assets as string[]) : [];
       return (
         <div className="px-4 py-4 bg-muted/20">
           <p className="text-xs font-semibold text-foreground mb-3">
@@ -3705,7 +3722,7 @@ export function DefaultPaginationBar({
     <div className="flex items-center gap-1.5">
       <span className="text-xs text-muted-foreground hidden sm:inline">Rows:</span>
       <Select value={String(pageSize)} onValueChange={v => { setPageSize(Number(v)); setPage(0); }}>
-        <SelectTrigger className="h-7 text-xs w-[70px]"><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="Rows per page" className="h-7 text-xs w-[70px]"><SelectValue /></SelectTrigger>
         <SelectContent>
           {sizeOptions.map(n => <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>)}
         </SelectContent>
@@ -3725,10 +3742,10 @@ export function DefaultPaginationBar({
         {info}
         <div className="flex items-center gap-2">
           {sizer}
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
             <ChevronLeft className="h-3 w-3 rtl:rotate-180" /> Prev
           </Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
             Next <ChevronRight className="h-3 w-3 rtl:rotate-180" />
           </Button>
         </div>
@@ -3755,19 +3772,19 @@ export function DefaultPaginationBar({
         <div className="flex items-center gap-1.5 flex-wrap">
           {sizer}
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+            <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
             {pages.map((p, i) =>
               p === "..." ? (
                 <span key={\`e-\${i}\`} className="px-1.5 text-xs text-muted-foreground">…</span>
               ) : (
-                <Button key={p} variant={p === page ? "default" : "outline"} size="icon" className="h-7 w-7 text-xs tabular-nums" onClick={() => setPage(p)}>
+                <Button type="button" key={p} aria-label={\`Page \${p + 1}\`} aria-current={p === page ? "page" : undefined} variant={p === page ? "default" : "outline"} size="icon" className="h-7 w-7 text-xs tabular-nums" onClick={() => setPage(p)}>
                   {p + 1}
                 </Button>
               ),
             )}
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+            <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
               <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
           </div>
@@ -3784,10 +3801,10 @@ export function DefaultPaginationBar({
           {sizer}
           <span className="text-xs tabular-nums">{page + 1}/{totalPages}</span>
           <div className="flex">
-            <Button variant="outline" size="icon" className="h-7 w-7 rounded-e-none" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+            <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7 rounded-e-none" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
-            <Button variant="outline" size="icon" className="h-7 w-7 rounded-s-none -ms-px" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+            <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7 rounded-s-none -ms-px" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
               <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
           </div>
@@ -3802,19 +3819,19 @@ export function DefaultPaginationBar({
       <div className="flex items-center gap-3 flex-wrap">{info}{sizer}</div>
       <div className="flex items-center gap-1">
         {showFirstLast && (
-          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(0)}>
+          <Button type="button" aria-label="First page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(0)}>
             <ChevronsLeft className="h-3.5 w-3.5 rtl:rotate-180" />
           </Button>
         )}
-        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+        <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
           <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
         </Button>
         <span className="text-xs px-2 tabular-nums">{page + 1} / {totalPages}</span>
-        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+        <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
           <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Button>
         {showFirstLast && (
-          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>
+          <Button type="button" aria-label="Last page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>
             <ChevronsRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </Button>
         )}
@@ -4025,10 +4042,13 @@ export function runTableRequest(request: TableRequest): Promise<RowActionResult>
     headers: request.headers,
     body: request.body,
   })
-    .then((res) => {
-      if (!res.ok) throw new Error(\`HTTP \${res.status}\`);
-      return { ok: true, status: res.status, label };
-    })
+    .then((res) =>
+      // Keep the real HTTP status (the axios transport does); 0 means "no
+      // response at all" and is reserved for the network failure below.
+      res.ok
+        ? { ok: true, status: res.status, label }
+        : { ok: false, status: res.status, error: new Error(\`HTTP \${res.status}\`), label },
+    )
     .catch((e: unknown) => ({
       ok: false,
       status: 0,
@@ -4982,6 +5002,7 @@ const components_dnd_useDropZoneRaw = `"use client";
  *   - The zone callback fires AT MOST ONCE per drop and never on cancels.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
+
 import { useDndContext } from "./DndContext";
 import type { DragData, DropResult, UseDropZoneOptions } from "./types";
 
@@ -5052,11 +5073,16 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   const getItemSlotStyle = useCallback(
     (itemIndex: number): React.CSSProperties => {
       if (!isOver || hoverIndex == null || !active) return {};
-      // The drag source collapses to height 0 (handled by the caller), so we
-      // can treat every drop the same way: shift every sibling at-or-after
-      // hoverIndex by exactly one slot. This eliminates the "two cards in the
-      // same row" overlap that happened with sourceIndex-based shifting.
-      if (itemIndex < hoverIndex) return {};
+      // \`hoverIndex\` counts siblings WITHOUT the dragged item, while callers
+      // pass the item's array index. When the source is in this zone (the zone
+      // passed \`getItemIndex\`), map into the same space: the source itself never
+      // shifts, and items after it move down one. Then every sibling at-or-after
+      // hoverIndex shifts by exactly one slot.
+      const sourceIndex = hover?.sourceIndex;
+      if (sourceIndex != null && sourceIndex >= 0 && itemIndex === sourceIndex) return {};
+      const visibleIndex =
+        sourceIndex != null && sourceIndex >= 0 && itemIndex > sourceIndex ? itemIndex - 1 : itemIndex;
+      if (visibleIndex < hoverIndex) return {};
       const gap = 8;
       const transition = animationsEnabled
         ? "transform 200ms cubic-bezier(0.2, 0, 0, 1)"
@@ -5088,13 +5114,13 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   );
 
   return {
-    zoneProps,
     isOver,
-    hoverIndex,
-    isDragging: !!active,
-    getItemSlotStyle,
     slotSize,
+    zoneProps,
+    hoverIndex,
+    getItemSlotStyle,
     animationsEnabled,
+    isDragging: !!active,
   };
 }`;
 const components_dnd_DropIndicatorRaw = `/**

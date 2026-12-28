@@ -164,7 +164,16 @@ export function buildTailwindV4ThemeBlock(
       ? "Matches app/globals.css: :root holds HSL channels; @theme wraps with hsl(var(...))."
       : "AfnoUI defaults assume HSL channels in :root. For HEX/RGB/OKLCH, adjust @theme wrappers to match how each variable is stored.";
 
-  const tail = includeAnimations ? `\n\n${V4_THEME_OPTIONAL_ANIMATIONS}` : "";
+  // The glow keyframes wrap `--glow-primary` in hsl(); for HEX / RGB / OKLCH
+  // the variable already holds a full colour, so mix it with transparency instead.
+  const animations =
+    colorFormat === "hsl"
+      ? V4_THEME_OPTIONAL_ANIMATIONS
+      : V4_THEME_OPTIONAL_ANIMATIONS.replace(
+          /hsl\(var\(--glow-primary\) \/ ([\d.]+)\)/g,
+          (_m, alpha: string) => `color-mix(in srgb, var(--glow-primary) ${Math.round(Number(alpha) * 100)}%, transparent)`,
+        );
+  const tail = includeAnimations ? `\n\n${animations}` : "";
 
   return `/* Tailwind CSS v4 — merge into globals.css after @import "tailwindcss" and @layer base tokens.
    ${formatNote}

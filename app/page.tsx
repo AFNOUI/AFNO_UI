@@ -431,19 +431,14 @@ export default function LandingPage() {
               </a>
             </Button>
             <Button
-              variant="ghost"
               size="icon"
+              variant="ghost"
               className="h-9 w-9"
-              aria-label={
-                theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
-              }
+              aria-label="Toggle light / dark theme"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              <Sun className="h-4 w-4 hidden [.dark_&]:block" />
+              <Moon className="h-4 w-4 [.dark_&]:hidden" />
             </Button>
             <Button asChild size="sm" className="hidden sm:inline-flex">
               <Link href="/lab">Get Started</Link>

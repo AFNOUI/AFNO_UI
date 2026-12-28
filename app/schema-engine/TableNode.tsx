@@ -72,7 +72,9 @@ export const TableNode = memo(function TableNode({ id, data }: NodeProps<TableNo
             <li
               key={col.name}
               className={cn(
-                "relative flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-mono",
+                // Fixed height: useDagreLayout sizes nodes from ROW_H, so a row must not
+                // grow with the inherited line-height.
+                "relative flex h-7 items-center justify-between gap-2 px-3 text-[11px] font-mono",
                 "transition-colors",
                 idx % 2 === 1 ? "bg-muted/20" : "",
                 "hover:bg-primary/5",

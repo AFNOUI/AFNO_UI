@@ -56,6 +56,9 @@ export class FormFieldErrorBoundary extends Component<Props, State> {
 export function validateFieldConfig(config: any): string | null {
   if (!config) return "Field config is undefined";
   if (!config.name || typeof config.name !== "string") return "Field name is missing or invalid";
+  // Names are flat keys throughout the engine (defaults, zod shape, submit
+  // values); RHF would store "a.b" nested and validation would silently miss it.
+  if (config.name.includes(".")) return `Field name "${config.name}" can't contain "." — use a flat name like "${config.name.replace(/\./g, "_")}"`;
   if (!config.type || typeof config.type !== "string") return "Field type is missing or invalid";
 
   // Validate that option-based fields have an options array

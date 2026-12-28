@@ -109,7 +109,18 @@ export function FileField({ config }: FileFieldProps) {
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
             <FormControl>
               <div className="space-y-4">
+                {/* The real <input> is hidden, so the drop zone is the keyboard
+                    target (and where RHF moves focus on a validation error). */}
                 <div
+                  ref={field.ref}
+                  role="button"
+                  tabIndex={config.disabled ? -1 : 0}
+                  aria-disabled={config.disabled || undefined}
+                  onKeyDown={(e) => {
+                    if (config.disabled || (e.key !== "Enter" && e.key !== " ")) return;
+                    e.preventDefault();
+                    document.getElementById(`file-input-${config.name}`)?.click();
+                  }}
                   className={cn(
                     "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
                     dragActive
@@ -172,6 +183,8 @@ export function FileField({ config }: FileFieldProps) {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`Remove ${file.name}`}
+                          disabled={config.disabled}
                           onClick={() => removeFile(index)}
                         >
                           <X className="h-4 w-4" />

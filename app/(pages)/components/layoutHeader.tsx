@@ -37,11 +37,13 @@ export function LayoutHeader({ children }: { children: React.ReactNode }) {
             <div className="space-y-2">
                 <div className="flex items-center gap-2">
                     <Sparkles size={22} className="text-primary" />
-                    <h1 className="text-2xl font-bold">{componentName}</h1>
+                    <h1 className="text-2xl font-bold">{componentName ?? "Components"}</h1>
                 </div>
 
                 <p className="text-muted-foreground">
-                    Explore different variants and configurations of the {componentName} component.
+                    {componentName
+                        ? `Explore different variants and configurations of the ${componentName} component.`
+                        : "Browse every AfnoUI component and its variants."}
                 </p>
             </div>
 

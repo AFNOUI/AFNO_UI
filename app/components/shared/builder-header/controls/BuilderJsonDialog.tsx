@@ -130,6 +130,7 @@ function ExtraTabPanel({ tab, onDone }: { tab: BuilderJsonExtraTab; onDone: () =
         <p className="text-xs text-muted-foreground">{tab.description}</p>
       ) : null}
       <Textarea
+        aria-label={tab.label}
         value={text}
         readOnly={readOnly}
         placeholder={tab.placeholder}
@@ -232,6 +233,7 @@ export function BuilderJsonDialog({
 
           <TabsContent value="export" className="mt-3 space-y-2">
             <Textarea
+              aria-label="Exported JSON"
               readOnly
               value={exportJson}
               className="h-[320px] font-mono text-xs"
@@ -247,6 +249,7 @@ export function BuilderJsonDialog({
 
           <TabsContent value="import" className="mt-3 space-y-2">
             <Textarea
+              aria-label="JSON to import"
               value={text}
               placeholder="Paste a previously-exported JSON…"
               onChange={(e) => {

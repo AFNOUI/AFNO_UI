@@ -478,23 +478,13 @@ function extractKeyframes(themeBlock: string): Record<string, Record<string, unk
         // Parse keyframe content (from/to or percentage-based)
         const keyframeObj: Record<string, unknown> = {};
 
-        // Match from/to blocks with improved regex
-        const fromToRegex = /(from|to)\s*\{([^}]+)\}/gi;
-        let fromToMatch;
-        while ((fromToMatch = fromToRegex.exec(keyframeContent)) !== null) {
-            const key = fromToMatch[1];
-            const properties = fromToMatch[2].trim();
-            if (properties) {
-                keyframeObj[key] = parseCSSProperties(properties);
-            }
-        }
-
-        // Match percentage-based blocks (e.g., 0%, 50%, 100%)
-        const percentRegex = /(\d+%)\s*\{([^}]+)\}/gi;
-        let percentMatch;
-        while ((percentMatch = percentRegex.exec(keyframeContent)) !== null) {
-            const key = percentMatch[1];
-            const properties = percentMatch[2].trim();
+        // One frame per block; the selector may be a list (`0%, 100% {`), kept
+        // whole as the key so no frame of the list is dropped.
+        const frameRegex = /((?:from|to|\d+(?:\.\d+)?%)(?:\s*,\s*(?:from|to|\d+(?:\.\d+)?%))*)\s*\{([^}]+)\}/gi;
+        let frameMatch;
+        while ((frameMatch = frameRegex.exec(keyframeContent)) !== null) {
+            const key = frameMatch[1].split(",").map((s) => s.trim()).join(", ");
+            const properties = frameMatch[2].trim();
             if (properties) {
                 keyframeObj[key] = parseCSSProperties(properties);
             }

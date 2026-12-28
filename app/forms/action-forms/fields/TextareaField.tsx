@@ -2,21 +2,21 @@ import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
 import type { TextareaFieldConfig } from "@/forms/types/types";
 
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function TextareaField({ config }: { config: TextareaFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Textarea
+        {...a11y.controlProps}
         placeholder={config.placeholder}
         disabled={config.disabled}
         rows={config.rows || 4}
@@ -26,7 +26,7 @@ export function TextareaField({ config }: { config: TextareaFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

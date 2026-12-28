@@ -18,6 +18,20 @@ export interface CandleDataPoint {
 export type DataInput = string | ChartDataPoint[];
 export type CandleDataInput = string | CandleDataPoint[];
 
+/**
+ * Linear value scale for cartesian charts. The domain always includes 0 and has
+ * a non-zero span, so negative values plot below a zero baseline instead of
+ * escaping the viewBox, and an all-zero series doesn't divide by zero.
+ * `ratio(v)` is 0 at the bottom of the plot and 1 at the top.
+ */
+export function valueScale(values: number[]) {
+  const min = Math.min(0, ...values);
+  let max = Math.max(0, ...values);
+  if (max === min) max = min + 1;
+  const span = max - min;
+  return { min, max, span, ratio: (v: number) => (v - min) / span };
+}
+
 export function parseChartData(input: DataInput): ChartDataPoint[] {
   if (Array.isArray(input)) return input;
   const lines = input.split("\n").filter(Boolean);

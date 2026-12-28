@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ interface RadioFieldProps {
 
 export function RadioField({ config }: RadioFieldProps) {
   const form = useFormContext();
+  const labelId = `${useId()}-label`;
   const isHorizontal = config.orientation === "horizontal";
 
   return (
@@ -28,19 +30,23 @@ export function RadioField({ config }: RadioFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
-          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel id={labelId}>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
           <FormControl>
             <RadioGroup
               onValueChange={field.onChange}
               defaultValue={field.value}
+              aria-labelledby={config.label ? labelId : undefined}
+              aria-required={config.required || undefined}
               className={cn(
                 isHorizontal ? "flex flex-wrap gap-4" : "flex flex-col space-y-2"
               )}
               disabled={config.disabled}
             >
-              {config.options.map((option) => (
+              {config.options.map((option, index) => (
                 <div key={option.value} className="flex items-center space-x-2">
                   <RadioGroupItem
+                    // RHF focus-on-error targets the first radio
+                    ref={index === 0 ? field.ref : undefined}
                     value={option.value}
                     id={`${config.name}-${option.value}`}
                     disabled={option.disabled}

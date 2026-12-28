@@ -17,12 +17,21 @@ export function applyBackendErrors(
 
   for (const err of backendErrors) {
     if (typeof formApi.setFieldMeta === "function") {
+      // TanStack derives `errors` from `errorMap`, so writing `errors` is lost.
+      // The `onSubmit` slot shows the message, clears it as soon as the user
+      // edits the field, and is recomputed on the next submit (`onServer`
+      // would stick until replaced).
       formApi.setFieldMeta(err.field, (prev) => {
-        const prevErrors = Array.isArray(prev?.errors) ? (prev.errors as string[]) : [];
+        const errorMap = (prev?.errorMap ?? {}) as Record<string, unknown>;
+        const existing = errorMap.onSubmit;
+        const messages = [
+          ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
+          err.message,
+        ];
         return {
           ...prev,
-          errors: [...prevErrors, err.message],
           isTouched: true,
+          errorMap: { ...errorMap, onSubmit: messages.length === 1 ? messages[0] : messages.join(", ") },
         };
       });
     }

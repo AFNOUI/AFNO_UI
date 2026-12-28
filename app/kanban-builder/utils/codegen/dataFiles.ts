@@ -144,7 +144,8 @@ ${cliGatedNote("query", transport)}
  */`;
 
   if (transport.query === "tanstack") {
-    return `import { useMutation } from "@tanstack/react-query";
+    return `import { useCallback } from "react";
+import { useMutation } from "@tanstack/react-query";
 
 import {
   persistCardMove,
@@ -168,11 +169,15 @@ export function use${componentName}CardChange() {
 
 /** Called when an infinite-scroll column reaches its sentinel. */
 export function use${componentName}LoadMore() {
-  const mutation = useMutation({
+  const { mutateAsync } = useMutation({
     mutationFn: (event: LoadMoreEvent) => fetchMoreCards(event),
     gcTime: GC_TIME_MS,
   });
-  return mutation.mutateAsync;
+  // The board's \`onLoadMore\` expects \`Promise<void>\` — same shape as the
+  // React-state version — so the component stays identical across transports.
+  return useCallback(async (event: LoadMoreEvent) => {
+    await mutateAsync(event);
+  }, [mutateAsync]);
 }
 `;
   }

@@ -46,7 +46,7 @@ ${lc.clearEffect}
     }
   }, [visible, config.condition, config.defaultValue, config.name${library === 'tanstack' ? ', form' : ', setValue'}]);`;
 
-  return `import { useEffect, useMemo } from "react";
+  return `import { useEffect, useMemo, useRef } from "react";
 ${lc.contextImport}
 ${lc.typesImport}
 import { resetFieldValueForConfig, resolveWatchPopulateValue } from "../utils/watchPopulate";

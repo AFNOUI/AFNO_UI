@@ -22,7 +22,7 @@ uilab/
 │   ├── ARCHITECTURE_OVERVIEW.md ← Synthesis: the 3 layers + injection passes, with file:symbol anchors.
 │   ├── THE_DECISION_LOG.md      ← Decisions + forbidden changes + past mistakes.
 │   ├── CURRENT_SPRINT.md        ← Wave status, roadmap, quality gates.
-│   ├── AI_AGENT_RULES.md        ← Numbered rules (R-00…R-52, F-01…F-16). Cite by number.
+│   ├── AI_AGENT_RULES.md        ← Numbered rules (R-00…R-59, F-01…F-16). Cite by number.
 │   └── CLI_REFERENCE.md         ← Exhaustive `afnoui` command/flag/alias docs (Wave-8).
 ├── AGENTS.md                    ← Wave-8: universal AI-tool entry (agents.md convention).
 ├── CLAUDE.md                    ← Wave-8: Anthropic Claude Code entry point.
@@ -35,7 +35,10 @@ uilab/
 ├── eslint.config.mjs            ← ESLint v9 flat config.
 ├── postcss.config.mjs           ← Tailwind v4 + autoprefixer.
 ├── next.config.ts               ← Next 16 config.
-├── components.json              ← shadcn-ui registry pointer (we use it as a manifest).
+├── afnoui.json                  ← The repo's own CLI config: aliases point back at app/** so the
+│                                  site can self-host the registry.
+├── test/                        ← GITIGNORED. Throwaway Next app that `validate:variants` scaffolds
+│                                  and installs every variant into. Not the Vitest suite (`tests/`).
 └── README.md                    ← Bootstrapped by create-next-app. Light.
 ```
 
@@ -114,13 +117,17 @@ app/
 │   ├── forms/page.tsx               ← Form variants gallery.
 │   ├── tables/page.tsx              ← Table variants gallery.
 │   ├── kanban/page.tsx              ← Kanban variants gallery.
+│   ├── trees/page.tsx               ← Tree variants gallery.
 │   ├── form-builder/page.tsx        ← Visual form builder.
 │   ├── table-builder/page.tsx       ← Visual table builder.
 │   ├── kanban-builder/page.tsx      ← Visual kanban builder.
-│   ├── ui-builder/page.tsx          ← Visual page/UI builder (drag-and-drop).
+│   ├── tree-builder/page.tsx        ← Visual tree builder (page shell; parts in app/tree-builder/).
+│   ├── ui-builder/page.tsx          ← Visual page/UI builder — UNFINISHED, noindex, out of sitemap.
 │   ├── schema-engine/page.tsx       ← JSON-schema visualizer.
-│   ├── dashboard/page.tsx           ← Reference dashboard.
+│   ├── dashboard/page.tsx           ← 7-line stub (noindex).
 │   └── lab/page.tsx                 ← Theme lab (CSS variable editor).
+│   (`app/llms.txt/route.ts`, `app/llms-full.txt/route.ts` sit outside the group; SEO config is
+│    `app/lib/seo/{config,content,pages,metadata,jsonld}.ts`.)
 ```
 
 ### 2.2 Component layers
@@ -263,7 +270,8 @@ app/forms/                       ← Form runtime engine (3 stacks).
 
 app/tables/                      ← Table runtime types + engine consumed by registry.
 │   └── types/types.ts           ← TableBuilderConfig, TableColumnConfig, TableRow.
-│                                  (Engine TSX lives in app/components/tables/* and ships
+│                                  (The renderer is app/table-builder/TablePreview.tsx (+ its
+│                                   hooks/useTablePreview.ts); with app/tables/** it ships
 │                                   to consumers via tables.json's `shared` array, NOT via
 │                                   @dnd-kit. Custom Pointer DnD ships from app/components/ui/dnd
 │                                   and is rewritten to **components/dnd/*** on the consumer side
@@ -334,7 +342,7 @@ app/table-builder/               ← Visual table builder.
 app/kanban-builder/              ← Visual kanban builder (mirrors form-builder).
 │   ├── KanbanCardEditor.tsx, KanbanSettingsPanel.tsx,
 │   ├── KanbanExportTab.tsx, KanbanJsonImportDialog.tsx, KanbanBuilderGuide.tsx,
-│   ├── data/kanbanBuilderTemplates.ts ← 12 canonical kanban templates that
+│   ├── data/kanbanBuilderTemplates.ts ← 16 canonical kanban templates that
 │   │                                    `scripts/build-variants-registry.ts` reads
 │   │                                    to emit `public/registry/variants/kanban/<slug>.json`.
 │   └── utils/
@@ -347,6 +355,22 @@ app/kanban-builder/              ← Visual kanban builder (mirrors form-builder
 │                                    `@/components/kanban/*` → `../../components/kanban/*`,
 │                                    flattens to `kanban/<slug>/<basename>` for CLI install.
 │                                    Mirror of `table-builder/utils/variantBundle.ts`.
+
+app/trees/                       ← Tree engine (SHIPPED via tree.json): TreeCanvas.tsx,
+│                                  treeLayout.ts (NOT `layout.ts` — App Router would treat it
+│                                  as the /trees route layout), types.ts.
+
+app/tree-builder/                ← Visual tree builder (same shape as kanban-builder since 2026-12).
+│   ├── TreeBuilderToolbar.tsx, TreeNodePropertiesPanel.tsx, TreePreview.tsx,
+│   ├── TreeExportTab.tsx, TreeBuilderGuide.tsx, TreeJsonImportDialog.tsx, NodeDataTable.tsx
+│   ├── data/treeBuilderTemplates.tsx ← 30 templates → `variants/tree/<slug>.json`. Some
+│   │                                    nodes carry `meta.render` FUNCTIONS — undo history
+│   │                                    uses `cloneTreeBuilderState` (the default JSON clone
+│   │                                    drops them).
+│   └── utils/
+│       ├── treeCodeGenerator.ts, variantBundle.ts, treeSharedFiles.ts, treeInsights.ts, treeDraft.ts
+│       ├── treeOps.ts           ← findNode / updateNode / cloneTreeBuilderState (pure).
+│       └── treeExportFiles.ts   ← buildTreeExportFiles(EDITED config, …) for the Export tab.
 
 app/ui-builder/                  ← Visual page/UI builder (compose UI primitives).
 │   ├── BuilderCanvas.tsx, RenderNode.tsx, InspectorPanel.tsx,
@@ -411,8 +435,12 @@ app/registry/
 
 ```
 public/registry/
-├── components.json              ← Manifest of every UI primitive + its npm/peer deps.
+├── index.json                   ← string[] of every base component name (no components.json exists).
+├── <name>.json                  ← One per primitive (button, dialog, charts-bar, chart-primitives,
+│                                  progress-shared, utils, …): files + deps + registryDependencies.
 ├── theme.json                   ← Built-in theme tokens shipped to consumers.
+├── tree.json                    ← Output of build-tree-registry.ts. treeInstall + shared + optionalShared
+│                                  (the `toolbar` group: GraphToolbar, useGraphFilter, graph/index).
 ├── forms.json                   ← Output of generate-registry.ts. Has stackInstall + per-stack files.
 ├── tables.json                  ← Output of build-tables-registry.ts. tableInstall (NO @dnd-kit/* —
 │                                  uses custom Pointer DnD). shared array contains 13 files:
@@ -463,7 +491,7 @@ Schema invariants (validated in `afnoui-cli/src/lib/helpers/registryShape.ts`):
 |---|---|---|
 | `npmDependencies` | `string[]` | every install spec |
 | `npmDevDependencies` | `string[]` | every install spec |
-| `uiComponents` | `string[]` | refers to keys in `components.json` |
+| `uiComponents` | `string[]` | refers to names in `index.json` |
 | `optionalPeers` | `Record<string, string[]>` | tables + kanban only |
 | `shared[].path` | logical path with alias prefix (e.g. `app/kanban/KanbanBoard.tsx`) | tables + kanban |
 | `shared[].code` | full TSX/TS source (with engine imports already rewritten to relative) | tables + kanban |
@@ -478,18 +506,19 @@ The CLI never imports these JSONs from disk in the consumer’s project — it a
 
 | Script | Inputs | Outputs | When |
 |---|---|---|---|
-| `build-registry.ts` | `app/registry/<primitive>/<variant>.tsx`, `app/components/ui/*.tsx` | `public/registry/components.json`, `public/registry/variants/**/*.json` | every `pnpm build` |
-| `generate-registry.ts --ts` | `app/forms/**`, `app/forms/types/**`, `app/components/ui/form*.tsx` | `public/registry/forms.json` + `app/registry/formRegistryGenerated.ts` | `pnpm run build:forms-registry` |
-| `build-tables-registry.ts` | `app/tables/**`, `app/components/tables/*` (engine), shared utils | `public/registry/tables.json` + `app/registry/tableRegistryGenerated.ts` | `pnpm run build:tables-registry` |
+| `build-registry.ts` | a hard-coded list of ~66 sources (mostly `app/components/ui/*.tsx`, incl. charts) + `app/globals.css` | one `public/registry/<name>.json` per primitive, `index.json`, `theme.json` (no variants) | `pnpm run build:registry` |
+| `generate-registry.ts --ts` | `app/forms/**`, `app/forms/types/**`, `app/components/ui/form*.tsx` | `public/registry/forms.json` + `app/registry/formRegistryGenerated.ts` | `pnpm run build:forms-registry` (= `generate:forms-registry`) |
+| `build-tables-registry.ts` | `app/tables/**`, `app/table-builder/TablePreview.tsx` + `hooks/useTablePreview.ts`, `app/components/ui/table.tsx`, DnD lib, sandbox utils | `public/registry/tables.json` + `app/registry/tableRegistryGenerated.ts` | `pnpm run build:tables-registry` |
 | `build-kanban-registry.ts` | `app/kanban/**`, shared utils, DnD lib | `public/registry/kanban.json` + `app/registry/kanbanRegistryGenerated.ts` | `pnpm run build:kanban-registry` |
+| `build-tree-registry.ts` | `app/trees/**`, `app/components/ui/graph/*` | `public/registry/tree.json` (`shared` + `optionalShared`) + `app/registry/treeRegistryGenerated.ts` | `pnpm run build:tree-registry` |
 | `build-dnd-registry.ts` | `app/components/ui/dnd/**` only | `public/registry/dnd.json` + `app/registry/dndRegistryGenerated.ts` | `pnpm run build:dnd-registry` |
-| `build-variants-registry.ts` | `app/{form,table,kanban}-builder/data/*Templates.ts`, chart + dnd variant configs | `public/registry/variants/**/*.json` (forms + tables + kanban + charts + dnd; charts/tables/kanban/dnd all read their in-app source-of-truth tables) | `pnpm run build:variants-registry` |
-| `verify-forms-registry-sync.mjs` | `forms.json` ↔ disk | exit 0/1 | `pnpm run verify:forms-registry` |
-| `verify-tables-registry-sync.mjs` | `tables.json` ↔ disk | exit 0/1 | `pnpm run verify:tables-registry` |
-| `verify-kanban-registry-sync.mjs` | `kanban.json` ↔ disk | exit 0/1 | `pnpm run verify:kanban-registry` |
-| `verify-dnd-registry-sync.mjs` | `dnd.json` ↔ disk | exit 0/1 | `pnpm run verify:dnd-registry` |
-| `verify-theme-export-sync.mjs` | `themeExport.ts` ↔ `public/registry/theme.json` | exit 0/1 | `pnpm run verify:theme-export-sync` |
-| `validate-installed-variants.ts` | live dev server | runs CLI installs into a temp project, asserts result | `pnpm run validate:variants` (requires `pnpm dev`) |
+| `embed-chart-ui-lab-sources.ts` | `app/components/ui/charts/*.tsx` | `app/components/lab/charts/chartUiFullSourceGenerated.ts` | `build:chart-ui-lab-sources` (also run by `verify:quick` — it rewrites that file) |
+| `build-variants-registry.ts` | walks `app/registry/**` (primitive variants, `forms/*.tsx` via `formConfig`), `app/{table,kanban,tree}-builder/data/*Templates.ts(x)` via each `variantBundle.ts`, `chartVariantSources`, `dndVariantSources` | `public/registry/variants/**/*.json` + `variants/index.json` (358). Forms get `stacks`, `staticStacks`, `transport`, `stackTransport`, `staticStackTransport` | `pnpm run build:variants-registry` |
+| `verify-{forms,tables,kanban,tree,dnd}-registry-sync.mjs` | `<engine>.json` ↔ disk (after the same import rewrites) | exit 0/1 | `pnpm run verify:<engine>-registry` |
+| `verify-charts-registry-sync.mjs` | every chart source ↔ its `charts-<name>.json`, no orphans | exit 0/1 | `pnpm run verify:charts-registry` |
+| `verify-theme-export-sync.mjs` | `app/data/globalsCssExportPlan.ts` ↔ `app/globals.css` | exit 0/1 | `pnpm run verify:theme-export-sync` |
+| `verify-cli-playground-flags.ts` | `commandSpecs.ts` ↔ `.option(...)` calls in `afnoui-cli/src/cli/**` (both directions, short aliases too) | exit 0/1 | `pnpm run verify:cli-playground` (R-58) |
+| `validate-installed-variants.ts` | builds all registries + the CLI + the site | serves it via `next start` on `VALIDATE_REGISTRY_PORT` (3105), scaffolds the gitignored `test/` app, installs every variant in batches of 40 with the **local** CLI (`--force`), `tsc --noEmit` when `VALIDATE_STRICT_TSC=1` | `pnpm run validate:variants` — no dev server needed |
 
 ---
 
@@ -506,13 +535,16 @@ afnoui-cli/
 │   │       ├── add.ts           ← `afnoui add <slug> [...]`.
 │   │       ├── init.ts          ← `afnoui init`.
 │   │       ├── form.ts          ← `afnoui form init [--stack rhf|tanstack|action]`.
+│   │       ├── system.ts        ← `table|kanban|tree|dnd|chart init` (one factory, `SYSTEMS`).
+│   │       ├── transport.ts     ← `afnoui transport [variant]` — switch fetch/axios × state/query.
 │   │       ├── update.ts, list.ts, diagnose.ts, doctor.ts, clean.ts, help.ts
+│   │   └── internal/globalsCss.ts ← globals.css setup / repair (prompts only via shouldPrompt).
 │   ├── lib/
 │   │   ├── constants.ts         ← getRegistryUrl(), CLI_VERSION, lock paths.
 │   │   ├── config.ts            ← Read/write afnoui.json + alias inference.
 │   │   ├── operations.ts        ← The big one. Install / fetch / write / package-manager.
-│   │   ├── network.ts           ← Fetch with circuit breaker + retries.
-│   │   ├── locks.ts             ← .afnoui-install.lock file lifecycle.
+│   │   ├── network.ts           ← Fetch with circuit breaker + retries (4xx: no retry, no breaker).
+│   │   ├── locks.ts             ← .afnoui-install.lock: exclusive (`wx`), re-entrant per process.
 │   │   ├── types.ts             ← AfnoConfig, *RegistryJson, FormStackKind, ….
 │   │   └── helpers/
 │   │       ├── installPaths.ts  ← Alias routing + WeakMap caches + getAliasPatterns.
@@ -534,11 +566,14 @@ afnoui-cli/
 │   │       │                        • `utils/<file>` → resolveUtilsHelperPath →
 │   │       │                          `<libBase>/utils/<file>` (NOT the `utils` alias,
 │   │       │                          which points at lib/utils.ts — see DECISION 1.11).
-│   │       ├── registryShape.ts ← Pure parsers/validators for forms/tables/kanban JSONs.
+│   │       ├── registryShape.ts ← Pure parsers/validators for every registry JSON (incl. transport blocks).
 │   │       ├── imports.ts       ← Import-style rewriting + "use client" injection.
-│   │       └── framework.ts     ← Detect Next vs Vite vs CRA vs unknown.
+│   │       ├── framework.ts     ← Detect Next vs Vite vs CRA vs unknown.
+│   │       ├── fileProvenance.ts← afnoui.json::fileHashes, classifyFileDrift, shouldPrompt, transports record.
+│   │       └── variantBundle.ts ← selectVariantBundle + applyTransportOverrides: the ONE place that
+│   │                              decides a variant's files (used by `add` and `transport`).
 ├── tests/
-│   └── unit/                    ← 105 Vitest tests across 7 files. Pure helpers, snapshot-free.
+│   └── unit/                    ← Vitest (151 tests across 10 files on 2026-12-25). `npm test`.
 │                                  Includes a "utils helpers" describe block in installPaths.test.ts
 │                                  pinning the `utils/<file>` routing across app-dir / src / flat layouts.
 ├── dist/                        ← `tsc` output. Published to npm. Tracked in git.
@@ -559,13 +594,15 @@ tests/
 │   ├── uiBuilderCodeGen.test.ts
 │   ├── uiBuilderRegistry.test.ts
 │   └── __snapshots__/                   ← Locked file shapes. Edit only with -u.
-└── utils/
-    ├── dependentApiRequest.test.ts, fieldExtraKeys.test.ts,
-    ├── dateSerialize.test.ts, dateFieldHelpers.test.ts,
-    ├── fileFieldHelpers.test.ts, zodSchemaBuilder.test.ts
+├── components/                          ← happy-dom + @testing-library/react: CodePreview,
+│                                           TransportPicker, useBuilderWorkspace, useBuilderHistory.
+└── utils/                               ← pure helpers: builder diff/draft/insights/preview/workspace,
+                                            cliPlayground, commandSurfaces (one command surface per
+                                            page), treeBuilder, date/file/field helpers, watchPopulate,
+                                            zodSchemaBuilder, dependentApiRequest, …
 ```
 
-213 tests total. Run via `pnpm test`.
+391 tests on 2026-12-25. Run via `pnpm test` (config: `vitest.config.ts`, `@` → `app`).
 
 ---
 

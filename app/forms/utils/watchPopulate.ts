@@ -116,20 +116,28 @@ export function resolveWatchPopulateValue(
   return mapped;
 }
 
-/** Empty / reset value when clearing dependent fields or hiding conditional fields. */
-export function emptyValueForFieldType(type: FormFieldConfig["type"]): unknown {
+/**
+ * Empty / reset value when clearing dependent fields or hiding conditional
+ * fields. It must be a value the field's schema accepts while empty — a hidden
+ * field the user can't see must never block submit.
+ */
+export function emptyValueForFieldType(type: FormFieldConfig["type"], opts: { multiple?: boolean } = {}): unknown {
   if (isMultiStringFieldType(type)) return [];
   if (type === "number") return "";
   if (type === "checkbox") return false;
   if (type === "switch") return false;
+  if (type === "switchgroup") return {}; // z.record(...)
+  if (type === "file") return opts.multiple ? [] : undefined; // z.array(File) / optional File
   return "";
 }
 
-export function resetFieldValueForConfig(config: Pick<FormFieldConfig, "type" | "defaultValue">): unknown {
+export function resetFieldValueForConfig(
+  config: Pick<FormFieldConfig, "type" | "defaultValue"> & { multiple?: boolean },
+): unknown {
   if (config.defaultValue !== undefined && config.defaultValue !== null) {
     return config.defaultValue;
   }
-  return emptyValueForFieldType(config.type);
+  return emptyValueForFieldType(config.type, { multiple: config.multiple });
 }
 
 /** Radix Select / Command: ensure externally set value (e.g. watch) still has a matching option row. */

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, UseFormReturn } from "react-hook-form";
+import { useForm, useWatch, UseFormReturn } from "react-hook-form";
 import { useState, useEffect, useCallback } from "react";
 
 import { applyBackendErrors } from "./applyBackendErrors";
@@ -55,6 +55,11 @@ export function useReactHookForm({
     resolver: zodResolver(schema),
   });
 
+  // Subscribes this hook to every value change: progress and the tab / step
+  // check marks are computed from current values, and `getValues` alone
+  // doesn't re-render the form when the user types.
+  const watchedValues = useWatch({ control: form.control });
+
   // Clear global error when user edits
   useEffect(() => {
     const subscription = form.watch(() => {
@@ -79,13 +84,13 @@ export function useReactHookForm({
       const requiredFields = section.fields.filter((f) => f.required);
       if (requiredFields.length === 0) return true;
       return requiredFields.every((f) => {
-        const value = form.getValues(f.name);
+        const value = watchedValues[f.name];
         if (value === undefined || value === null || value === "") return false;
         if (Array.isArray(value) && value.length === 0) return false;
         return !form.formState.errors[f.name];
       });
     },
-    [config.sections, form]
+    [config.sections, form.formState.errors, watchedValues]
   );
 
   const getOverallProgress = useCallback(() => {
@@ -94,13 +99,13 @@ export function useReactHookForm({
     );
     if (allRequired.length === 0) return 100;
     const filled = allRequired.filter((f) => {
-      const value = form.getValues(f.name);
+      const value = watchedValues[f.name];
       if (value === undefined || value === null || value === "") return false;
       if (Array.isArray(value) && value.length === 0) return false;
       return true;
     }).length;
     return Math.round((filled / allRequired.length) * 100);
-  }, [config.sections, form]);
+  }, [config.sections, watchedValues]);
 
   const validateSection = useCallback(
     async (sectionIndex: number) => {
@@ -159,7 +164,14 @@ export function useReactHookForm({
       }
     },
     (errors) => {
-      console.warn("[ReactHookForm] Validation errors:", errors);
+      // Show the section holding the first error, as the TanStack and Action
+      // stacks do — otherwise an error on a hidden tab / step is just a badge.
+      const firstErrorSection = config.sections.findIndex((s) => s.fields.some((f) => errors[f.name]));
+      const layout = config.layout || "single";
+      if (firstErrorSection !== -1) {
+        if (layout === "multi-tab") setActiveTab(config.sections[firstErrorSection].id);
+        else if (layout === "wizard") setCurrentStep(firstErrorSection);
+      }
     }
   );
 

@@ -50,11 +50,14 @@ export function buildOptionsRequest(
 
   if (methodUsesJsonBody(method, apiConfig.payload)) {
     if (Array.isArray(resolved.payload)) {
+      // An array body can't take the page / search keys, so they go on the
+      // query string — dropping them made infinite fields refetch page 1.
       return {
         url: resolved.url,
         method,
         headers: resolved.headers,
         body: resolved.payload,
+        ...(Object.keys(dynamicParams).length > 0 ? { params: dynamicParams } : {}),
       };
     }
     let body: Record<string, unknown> =

@@ -1,4 +1,4 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useCallback, useState } from "react";
 import { Upload, X, File as FileIcon, Image as ImageIcon } from "lucide-react";
 
@@ -6,14 +6,15 @@ import { cn } from "@/lib/utils";
 import type { FileFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 import { formatFileSize, matchesAcceptedType } from "@/forms/utils/fileFieldHelpers";
 
 export function FileField({ config }: { config: FileFieldConfig }) {
   const { form } = useTanstackFormContext();
   const [dragActive, setDragActive] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
 
   const validateFile = useCallback(
     (file: File): string | null => {
@@ -66,15 +67,22 @@ export function FileField({ config }: { config: FileFieldConfig }) {
         return (
           <div className={cn("space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <div className="space-y-4">
+              {/* The real <input> is hidden, so the drop zone is the keyboard target. */}
               <div
+                role="button"
+                tabIndex={config.disabled ? -1 : 0}
+                aria-disabled={config.disabled || undefined}
+                aria-describedby={a11y.controlProps["aria-describedby"]}
+                onKeyDown={(e) => {
+                  if (config.disabled || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  document.getElementById(a11y.controlId)?.click();
+                }}
                 className={cn(
                   "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
                   dragActive
@@ -98,11 +106,11 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                 }}
                 onClick={() =>
                   !config.disabled &&
-                  document.getElementById(`ts-file-${config.name}`)?.click()
+                  document.getElementById(a11y.controlId)?.click()
                 }
               >
                 <input
-                  id={`ts-file-${config.name}`}
+                  {...a11y.controlProps}
                   type="file"
                   className="hidden"
                   accept={config.accept}
@@ -143,6 +151,8 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={`Remove ${f.name}`}
+                        disabled={config.disabled}
                         onClick={() => removeFile(i)}
                       >
                         <X className="h-4 w-4" />
@@ -155,7 +165,7 @@ export function FileField({ config }: { config: FileFieldConfig }) {
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}

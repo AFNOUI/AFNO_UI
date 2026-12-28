@@ -22,17 +22,19 @@ export function SankeyChart({
   const usableH = h - 2 * padY;
 
   // Left: all items stacked. Right: all items stacked (shuffled order by value desc)
-  const sorted = [...data].sort((a, b) => b.value - a.value);
+  // Each right node remembers its source index: labels may repeat, so matching
+  // by label sent every duplicate to the first one.
+  const sorted = data.map((d, idx) => ({ ...d, idx })).sort((a, b) => b.value - a.value);
   const leftNodes = data.reduce<Array<{ label: string; value: number; x: number; y: number; h: number }>>((acc, d) => {
     const y = acc.length === 0 ? padY : acc[acc.length - 1].y + acc[acc.length - 1].h + 2;
     const nh = (d.value / total) * usableH;
     acc.push({ label: d.label, value: d.value, x: leftX, y, h: nh });
     return acc;
   }, []);
-  const rightNodes = sorted.reduce<Array<{ label: string; value: number; x: number; y: number; h: number }>>((acc, d) => {
+  const rightNodes = sorted.reduce<Array<{ idx: number; label: string; value: number; x: number; y: number; h: number }>>((acc, d) => {
     const y = acc.length === 0 ? padY : acc[acc.length - 1].y + acc[acc.length - 1].h + 2;
     const nh = (d.value / total) * usableH;
-    acc.push({ label: d.label, value: d.value, x: rightX, y, h: nh });
+    acc.push({ idx: d.idx, label: d.label, value: d.value, x: rightX, y, h: nh });
     return acc;
   }, []);
 
@@ -41,7 +43,7 @@ export function SankeyChart({
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="xMidYMid meet">
         <AnimStyle />
         {leftNodes.map((ln, i) => {
-          const rn = rightNodes.find(r => r.label === ln.label)!;
+          const rn = rightNodes.find(r => r.idx === i)!;
           const color = MULTI_COLORS[i % MULTI_COLORS.length];
           const isH = hovered === i;
           const pathD = variant === "curved"

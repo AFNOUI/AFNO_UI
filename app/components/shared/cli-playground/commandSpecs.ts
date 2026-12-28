@@ -165,7 +165,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
                 installs: ["lucide-react"],
             },
         ],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
         caution:
             "Re-running `init` on an already-initialised project needs `--force`, which overwrites the managed files it wrote the first time.",
     },
@@ -225,7 +225,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
                 relevantWhen: (ctx) => argsIncludeCategory(ctx.args, "forms"),
             },
         ],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
         docsHref: "/docs",
     },
 
@@ -250,7 +250,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [formStackFlag(true)],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
     {
         id: "table-init",
@@ -270,7 +270,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
     {
         id: "kanban-init",
@@ -290,7 +290,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
     {
         id: "tree-init",
@@ -309,7 +309,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
     {
         id: "dnd-init",
@@ -329,7 +329,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
     {
         id: "chart-init",
@@ -349,7 +349,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["dry-run", "force", "debug"],
+        globalFlags: ["dry-run", "force", "yes", "debug"],
     },
 
     /* ------------------------------------------------------- transport --- */
@@ -445,17 +445,8 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
                     },
                 ],
             },
-            {
-                id: "yes",
-                flag: "--yes",
-                kind: "boolean",
-                label: "Skip the confirmation",
-                note: "For CI. Implied by `--dry-run`.",
-                detail:
-                    "Without this, the command **refuses to write** unattended in a non-interactive shell rather than guessing you meant yes.",
-            },
         ],
-        globalFlags: ["dry-run", "debug"],
+        globalFlags: ["dry-run", "yes", "debug"],
     },
 
     /* -------------------------------------------------------- discover --- */
@@ -572,6 +563,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         whenToUse: "When you want AfnoUI out — or want a genuinely clean slate before re-initialising.",
         whatItDoes: [
             "Walks the managed directories and asks before removing each one.",
+            "With `--yes` it removes the UI components folder and `afnoui.json` without asking, and **keeps** the form engine and form variant folders (even when they sit inside the UI folder).",
             "**Never** uninstalls npm packages, because other code in your project may still import them.",
         ],
         baseWrites: [
@@ -579,8 +571,8 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         ],
         args: { kind: "none", label: "", help: "" },
         flags: [],
-        globalFlags: ["debug"],
-        caution: "**Deletes directories.** Each step asks first, but there is no undo once you answer yes.",
+        globalFlags: ["yes", "debug"],
+        caution: "**Deletes directories.** Interactively each step asks first; with `--yes` the UI folder is deleted without asking. There is no undo either way.",
     },
     {
         id: "help",
@@ -621,6 +613,15 @@ export const GLOBAL_FLAGS: CliFlagSpec[] = [
         note: "Replace managed files **even where you have changed them**.",
         detail:
             "AfnoUI hashes every file it writes into afnoui.json. Without --force, a file that no longer matches that hash is treated as yours and left alone (or asked about). This is the flag that overrides that protection — so it is also the one to be careful with.",
+    },
+    {
+        id: "yes",
+        flag: "--yes",
+        kind: "boolean",
+        label: "Don't ask",
+        note: "Run **without prompts** — for CI and scripts. Never replaces files you edited.",
+        detail:
+            "Questions that ask whether to go ahead are answered yes (switch this transport, run clean, add the theme to globals.css). Questions that would replace your work keep your version — an edited engine or variant file is left alone, and so are the optional folders clean asks about. Only --force replaces edited files. Without --yes, a shell with nobody to answer refuses a confirmation instead of guessing. Short form: -y.",
     },
     {
         id: "debug",

@@ -53,10 +53,12 @@ export function TableExportTab({
   // no "enabled" gate (`resolveSource`), so this alone is always enough to
   // make `generatesDataLayer` true; it doesn't touch anything the Builder
   // tab's own per-feature overrides (`config.sources`) already set.
+  // An explicit `sources.sort = "client"` left over from the Builder tab wins
+  // over `sortMode`, so the API choice must override that source too.
   const effectiveConfig = useMemo(
     () =>
-      dataMode === "api" && config.sortMode !== "api"
-        ? { ...config, sortMode: "api" as const }
+      dataMode === "api" && (config.sortMode !== "api" || config.sources?.sort === "client")
+        ? { ...config, sortMode: "api" as const, sources: { ...config.sources, sort: "api" as const } }
         : config,
     [config, dataMode],
   );

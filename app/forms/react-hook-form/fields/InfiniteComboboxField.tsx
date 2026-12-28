@@ -40,7 +40,9 @@ interface InfiniteComboboxFieldProps {
 export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  // `{ value, label }` remembered at selection time: after a search the current page no
+  // longer holds the selected row, and the trigger must not fall back to the raw value.
+  const [remembered, setRemembered] = useState<{ value: string; label: string } | null>(null);
   const currentValue = form.watch(config.name) as string | undefined;
 
   const {
@@ -61,14 +63,22 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
     [options, currentValue],
   );
 
+  // Remember the label whenever the selected row is on the loaded page (covers initial values).
   useEffect(() => {
-    if (!currentValue) {
-      setSelectedLabel("");
-      return;
-    }
+    if (!currentValue) return;
     const option = options.find((opt) => opt.value === currentValue);
-    setSelectedLabel(option?.label ?? String(currentValue));
+    if (!option) return;
+    setRemembered((prev) =>
+      prev?.value === option.value && prev.label === option.label
+        ? prev
+        : { value: option.value, label: option.label },
+    );
   }, [currentValue, options]);
+
+  const selectedLabel = currentValue
+    ? options.find((opt) => opt.value === currentValue)?.label ??
+      (remembered?.value === currentValue ? remembered.label : "")
+    : "";
 
   return (
     <FormField
@@ -88,9 +98,12 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
             <PopoverTrigger asChild>
               <FormControl>
                 <Button
+                  ref={field.ref}
+                  type="button"
                   variant="outline"
                   role="combobox"
                   aria-expanded={open}
+                  aria-required={config.required || undefined}
                   className={cn(
                     "w-full justify-between",
                     !field.value && "text-muted-foreground",
@@ -127,8 +140,8 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
                         key={option.value}
                         value={option.value}
                         onSelect={() => {
-                          form.setValue(config.name, option.value);
-                          setSelectedLabel(option.label);
+                          field.onChange(option.value);
+                          setRemembered({ value: option.value, label: option.label });
                           setOpen(false);
                           const extras = getExtraKeyValues(config.name, option);
                           Object.entries(extras).forEach(([k, v]) =>

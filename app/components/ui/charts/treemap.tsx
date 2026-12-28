@@ -18,7 +18,11 @@ export function TreemapChart({
   const rects = useMemo(() => {
     const result: { x: number; y: number; w: number; h: number; label: string; value: number; origIdx: number }[] = [];
     let x = 0, y = 0, remW = W, remH = H;
-    const items = sorted.map((d) => ({ ...d, origIdx: data.indexOf(d) }));
+    // Only positive values take up area: a zero / negative leaf would divide by a
+    // zero remainder (NaN geometry) on its turn.
+    const items = sorted
+      .map((d) => ({ ...d, origIdx: data.indexOf(d) }))
+      .filter((d) => d.value > 0);
     for (let i = 0; i < items.length; i++) {
       const remaining = items.slice(i).reduce((s, d) => s + d.value, 0);
       const frac = items[i].value / remaining;
@@ -39,7 +43,7 @@ export function TreemapChart({
 
   const rx = variant === "rounded" ? 10 : variant === "bordered" ? 3 : 0;
 
-  if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
+  if (rects.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
 
   return (
     <ChartWrapper title={title} className={className} direction={direction}>

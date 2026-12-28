@@ -1,21 +1,24 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { RadioFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function RadioField({ config }: { config: RadioFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const labelId = `${a11y.controlId}-label`;
   const isH = config.orientation === "horizontal";
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-3", config.className)}>
           {config.label && (
-            <Label>
+            <Label id={labelId}>
               {config.label}
               {config.required && (
                 <span className="text-destructive ms-1">*</span>
@@ -23,6 +26,8 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
             </Label>
           )}
           <RadioGroup
+            {...a11y.controlProps}
+            aria-labelledby={config.label ? labelId : undefined}
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}
             className={cn(
@@ -30,15 +35,15 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
             )}
             disabled={config.disabled}
           >
-            {config.options.map((o) => (
+            {config.options.map((o, i) => (
               <div key={o.value} className="flex items-center space-x-2">
                 <RadioGroupItem
                   value={o.value}
-                  id={`${config.name}-${o.value}`}
+                  id={`${a11y.controlId}-${i}`}
                   disabled={o.disabled}
                 />
                 <Label
-                  htmlFor={`${config.name}-${o.value}`}
+                  htmlFor={`${a11y.controlId}-${i}`}
                   className={cn(
                     "font-normal cursor-pointer",
                     o.disabled && "opacity-50 cursor-not-allowed",
@@ -57,7 +62,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>

@@ -18,8 +18,7 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncSelectField({
   config,
@@ -37,14 +36,14 @@ export function AsyncSelectField({
     : undefined;
   const displayLabel = matchedOption?.label ?? value;
   const optionsForSelect = mergeGhostOptionForSingle(options, value);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <div className="relative">
         <Select
@@ -60,7 +59,7 @@ export function AsyncSelectField({
             }
           }}
         >
-          <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+          <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
             <SelectValue placeholder={config.placeholder || "Select an option"}>
               {value ? displayLabel : (config.placeholder || "Select an option")}
             </SelectValue>
@@ -80,7 +79,7 @@ export function AsyncSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

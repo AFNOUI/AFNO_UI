@@ -27,9 +27,11 @@ export interface BuilderPreviewFrameProps {
  * anyway.
  *
  * It constrains rather than scales: no `transform`, no iframe. The preview is
- * the real component at a real width, so its media queries and container
- * queries resolve exactly as they will in the consumer's project. A scaled
- * screenshot would look right and test nothing.
+ * the real component at a real width, so flex / grid wrapping and container
+ * queries (the frame is an `@container`) behave as at that width. Viewport
+ * media queries (`sm:` / `md:`) still follow the browser window — only an
+ * iframe would change those. A scaled screenshot would look right and test
+ * nothing.
  *
  * The flow builder deliberately does not use this — `<TreeCanvas />` owns its
  * own pan/zoom viewport, and nesting one viewport inside another would give the
@@ -58,7 +60,7 @@ export function BuilderPreviewFrame({
       <div ref={containerRef} className="px-3">
         <div
           className={cn(
-            "relative mx-auto w-full",
+            "@container relative mx-auto w-full",
             // Suppressed mid-drag: a 200ms ease on max-width makes the frame
             // lag the pointer, which reads as jank rather than as smoothing.
             !isResizing && "transition-[max-width] duration-200 ease-out",

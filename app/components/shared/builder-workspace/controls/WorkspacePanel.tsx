@@ -113,10 +113,10 @@ export function WorkspacePanel({
     }, [isOpen, suggestedName]);
 
     /** Save wherever the current work belongs — into its build, or as a new one. */
-    const saveCurrent = React.useCallback(() => {
-        if (activeDocId !== null) update();
-        else saveAs(saveName);
-    }, [activeDocId, update, saveAs, saveName]);
+    const saveCurrent = React.useCallback(
+        (): boolean => (activeDocId !== null ? update() : saveAs(saveName)),
+        [activeDocId, update, saveAs, saveName],
+    );
 
     /** Saving the current work first is only possible if there is room for it. */
     const canSaveCurrent = activeDocId !== null || !atCapacity;
@@ -276,8 +276,8 @@ export function WorkspacePanel({
                                                 else openDoc(doc.id);
                                             }}
                                             onSaveThenOpen={() => {
-                                                saveCurrent();
-                                                openDoc(doc.id);
+                                                // A failed save keeps the unsaved work on screen.
+                                                if (saveCurrent()) openDoc(doc.id);
                                             }}
                                             onOpenWithoutSaving={() => openDoc(doc.id)}
                                             onCancelOpen={() => setConfirmingOpenId(null)}

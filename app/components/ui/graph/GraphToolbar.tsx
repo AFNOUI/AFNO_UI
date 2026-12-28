@@ -72,6 +72,7 @@ export function GraphToolbar({
           </SelectContent>
         </Select>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs"
@@ -101,6 +102,7 @@ export function GraphToolbar({
         )}
 
         {showFilter && <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs gap-1"
@@ -117,6 +119,7 @@ export function GraphToolbar({
 
         {hasActive && (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="h-8 px-2 text-xs gap-1"
@@ -132,6 +135,7 @@ export function GraphToolbar({
           <span className="text-[10px] uppercase tracking-widest text-muted-foreground mr-1">Tags</span>
           {allTags.map((tag) => (
             <button
+              type="button"
               key={tag}
               onClick={() => toggleTag(tag)}
               title={`Filter to nodes tagged "${tag}"`}

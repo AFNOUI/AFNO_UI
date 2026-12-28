@@ -138,7 +138,7 @@ export function DefaultExpandedRow<T extends TableRow = TableRow>({
       );
 
     case "timeline": {
-      const milestones = (row.milestones as Milestone[] | undefined) ?? [];
+      const milestones = Array.isArray(row.milestones) ? (row.milestones as Milestone[]) : [];
       return (
         <div className="px-6 py-4 bg-muted/20">
           <p className="text-xs font-semibold text-foreground mb-3">
@@ -182,7 +182,7 @@ export function DefaultExpandedRow<T extends TableRow = TableRow>({
     }
 
     case "gallery": {
-      const assets = (row.assets as string[] | undefined) ?? [];
+      const assets = Array.isArray(row.assets) ? (row.assets as string[]) : [];
       return (
         <div className="px-4 py-4 bg-muted/20">
           <p className="text-xs font-semibold text-foreground mb-3">

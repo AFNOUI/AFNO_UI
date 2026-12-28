@@ -157,7 +157,7 @@ export default function ImageGrid() {
       if (from < 0) return;
       const next = tiles.slice();
       const [moved] = next.splice(from, 1);
-      next.splice(index > from ? index - 1 : index, 0, moved);
+      next.splice(Math.max(0, Math.min(index, next.length)), 0, moved);
       setTiles(next);
     },
   });

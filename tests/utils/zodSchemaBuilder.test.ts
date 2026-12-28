@@ -228,3 +228,24 @@ describe("zodSchemaBuilder / generateZodSchemaCode (compile-time)", () => {
     expect(code).toContain("doc: z.instanceof(File).optional(),");
   });
 });
+
+describe("zodSchemaBuilder / date constraints", () => {
+  const schemaFor = (field: Partial<FormFieldConfig>) =>
+    buildZodSchema([{ name: "d", label: "Date", type: "date", ...field } as FormFieldConfig]);
+
+  it("rejects a date before minDateFixed and accepts one on/after it", () => {
+    const s = schemaFor({ minDateFixed: "2030-01-10" } as Partial<FormFieldConfig>);
+    expect(s.safeParse({ d: "2030-01-09T12:00:00" }).success).toBe(false);
+    expect(s.safeParse({ d: "2030-01-10T12:00:00" }).success).toBe(true);
+  });
+
+  it("applies dateConstraint presets (noWeekends)", () => {
+    const s = schemaFor({ dateConstraint: "noWeekends" } as Partial<FormFieldConfig>);
+    expect(s.safeParse({ d: "2030-01-05T12:00:00" }).success).toBe(false); // Saturday
+    expect(s.safeParse({ d: "2030-01-07T12:00:00" }).success).toBe(true); // Monday
+  });
+
+  it("leaves an empty optional date alone", () => {
+    expect(schemaFor({ dateConstraint: "futureOnly" } as Partial<FormFieldConfig>).safeParse({ d: "" }).success).toBe(true);
+  });
+});

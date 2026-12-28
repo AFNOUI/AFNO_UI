@@ -19,17 +19,20 @@
 ### R-00 — Single source of truth
 The registry JSONs under `public/registry/` are the wire contract. If you change a file
 the CLI ships to consumers (`app/components/ui/*`, `app/components/ui/dnd/*`,
-`app/forms/*`, `app/kanban/*`, `app/utils/cellJsRunner.ts`, `app/utils/rowDialogTemplate.ts`,
-`app/components/lab/dnd/variants/*`, `app/registry/**`), you MUST rebuild the matching
-registry generator(s) in the same commit:
+`app/forms/*`, `app/kanban/*`, `app/trees/*`, `app/tables/*`, `app/table-builder/TablePreview.tsx`,
+`app/utils/cellJsRunner.ts`, `app/utils/rowDialogTemplate.ts`,
+`app/components/lab/dnd/variants/*`, `app/registry/**`), or the code that GENERATES
+variant files (`app/*-builder/utils/codegen/**`, `*/variantBundle.ts`, `*CodeGenerator.ts`),
+you MUST rebuild the matching registry generator(s) in the same commit:
 
 | Touched | Run |
 |---|---|
-| `app/forms/**` | `pnpm run generate:registry` |
-| `app/components/tables/**`, `app/tables/types/**` | `pnpm run build:tables-registry` |
+| `app/forms/**` | `pnpm run build:forms-registry` (alias: `generate:forms-registry` — there is no `generate:registry`) |
+| `app/tables/**`, `app/table-builder/TablePreview.tsx`, `app/table-builder/hooks/useTablePreview.ts` | `pnpm run build:tables-registry` |
 | `app/kanban/**` | `pnpm run build:kanban-registry` |
+| `app/trees/**`, `app/components/ui/graph/**` | `pnpm run build:tree-registry` |
 | `app/components/ui/dnd/**` | `pnpm run build:dnd-registry` (AND tables + kanban because both also embed DnD) |
-| `app/components/lab/dnd/variants/**`, `app/kanban-builder/data/kanbanBuilderTemplates.ts`, `app/table-builder/data/*Templates.ts`, chart variant configs | `pnpm run build:variants-registry` |
+| `app/components/lab/dnd/variants/**`, `app/registry/forms/*.tsx`, any `app/*-builder/data/*Templates.ts(x)`, chart variant configs, form/table/kanban/tree **codegen** (`app/*-builder/utils/**`) | `pnpm run build:variants-registry` (forms: compare `stacks` before/after — config-mode output should only move when you meant it to) |
 | `app/components/ui/charts/**`, `app/components/ui/chart-primitives.tsx` | `pnpm run build:registry` (each chart is its own `charts-<name>` entry, not one bundle; `verify:charts-registry` fails on drift, on a new chart that was never registered, and on an orphan entry) |
 | `app/components/lab/<primitive>/*`, `app/registry/<primitive>/<variant>.tsx` | `pnpm run build:registry` |
 | `app/utils/themeExport.ts`, theme tokens | `pnpm run verify:theme-export-sync` (auto-fail if not regenerated) |
@@ -55,15 +58,18 @@ build script outputs, or contradicts an existing decision: update
 ### R-03 — `0 errors, no commits` floor for lint, tests, CLI
 ```
 pnpm lint                       # floor: 0 errors (warnings OK)
-pnpm test                       # 213/213 must pass
-pnpm run build:cli              # afnoui-cli tsc + its 105 tests
+pnpm test                       # every test passes (391 on 2026-12-25)
+pnpm run build:cli              # afnoui-cli tsc only
+(cd afnoui-cli && npm test)     # CLI unit tests (151 on 2026-12-25) — build:cli does NOT run them
 ```
 Plus `pnpm run verify:quick`. If your edit is structural enough to touch the variant
 registries, also run:
 ```
-pnpm run validate:variants
+VALIDATE_STRICT_TSC=1 pnpm run validate:variants   # without the env var, installed code is NOT typechecked
 cd test && pnpm build           # MUST succeed cleanly
 ```
+Run them with `afnoui-cli` on the branch that matches the main repo's (see
+ARCHITECTURE_OVERVIEW §6 "Branch pairing").
 
 ### R-04 — Forbidden dependencies
 - `@dnd-kit/*` — use `app/components/ui/dnd` (DECISION 1.5).
@@ -375,16 +381,24 @@ choices compose:
 
 The registry therefore ships **overrides, not bundles**: a variant's `transport`
 block carries only the files each flag actually changes (`axios` → `services.ts`;
-`tanstack` → hook + `constants.ts`). There is no combined key — passing both
-flags applies both override sets.
+`tanstack` → hook + `constants.ts`). Passing both flags applies both override
+sets — **unless** the two axes rewrite the same file, in which case the block
+also carries `combined` and that is used instead (form page components mount
+both the axios transport and the query adapter; DECISION 1.21). Form variants
+carry these blocks per stack and per `--static` (`stackTransport` /
+`staticStackTransport`), because their page differs per bundle. Never pick or
+apply overrides by hand — use `afnoui-cli/src/lib/helpers/variantBundle.ts`.
 
 This only stays cheap while the **hook's name, arguments and return shape are
 identical** across the local-state and react-query implementations — that is
 what keeps the component file byte-identical across all four combos and out of
-every override set. Check it the blunt way after changing a generator:
+every override set. This holds for table / kanban / tree components — not for
+form pages (or tables' `--axios` `DataTable.tsx`), which own the transport
+wiring and differ per combo by design. Check it the blunt way after changing a
+generator:
 
 ```
-# install a variant four ways; the component must hash the same every time
+# install a non-form variant four ways; the component must hash the same every time
 shasum <installed>/<Component>.tsx
 ```
 
@@ -439,6 +453,22 @@ never a hand-written list. The static command cards this replaced shipped
 `charts/bar/charts-bar-grouped` and `button/variants`, neither of which exists;
 both 404'd for anyone who copied them. See DECISION 1.19.
 
+### R-59 — Every CLI prompt goes through `shouldPrompt` and states its unattended answer
+Never call `inquirer.prompt` directly on a code path that CI can reach. Gate it with
+`helpers/fileProvenance.ts::shouldPrompt(options)` (a TTY **and** no `--yes`) and
+write down what happens otherwise:
+- a confirmation to **go ahead** → `--yes` proceeds; with no TTY and no `--yes`,
+  refuse with a hint (`transport`, `clean`) rather than guess;
+- a question that would **replace user work** → keep their version, hint `--force`.
+
+`--yes` must never be more destructive than answering every prompt with its
+default; only `--force` replaces edited files (DECISION 1.20). The pre-2026-12
+`globals.css` prompt broke this — it fired on every `add`, defaulted to
+"overwrite", and crashed CI (past mistake 3.20).
+
+**Verify**: `grep -rnF "inquirer.prompt" afnoui-cli/src` — every hit sits under a
+`shouldPrompt` / `canPromptInteractively` / `options.yes` guard.
+
 ---
 
 ## 5. Test / verify rules
@@ -455,13 +485,24 @@ same commit. The verifier's `TARGET_TO_SOURCE` map is the canonical list of file
 the engine ships.
 
 ### R-52 — Production-equivalent gate: `validate:variants` + `next build` in `test/`
-Wave-7 baseline. Run before any release-shaped PR:
+Run before any release-shaped PR:
 ```
-npm run validate:variants
+VALIDATE_STRICT_TSC=1 npm run validate:variants
 cd test && pnpm build
 ```
-Must produce: lint 0 errors, tests 213/213, CLI 105/105, validate 319/319 variants
-installed, `pnpm build` in `test/` cleanly emits all static pages.
+Must produce: lint 0 errors, every vitest test passing (repo and `afnoui-cli`), every
+variant in `variants/index.json` installed with the strict typecheck passing, and
+`pnpm build` in `test/` cleanly emitting all static pages. Last green baseline
+(2026-12-25): repo 391/391, CLI 151/151, 358/358 variants. `validate:variants`
+serves its own registry (`next start` on `VALIDATE_REGISTRY_PORT`, default 3105)
+and uses the local CLI build — no dev server needed.
+
+For CLI install-path changes, also prove the flag combinations end to end: install
+each combination into a scratch project with the local CLI and `tsc --noEmit` it
+(the 2026-12 matrix: 3 form stacks × config/static × 4 transports, plus
+`transport` switch chains compared byte-for-byte against fresh installs). A
+generation mode that never had an installed-and-typechecked combination is how
+past mistake 3.21 shipped.
 
 ---
 

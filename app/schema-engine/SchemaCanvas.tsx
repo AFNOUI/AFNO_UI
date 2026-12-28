@@ -178,6 +178,9 @@ function SchemaCanvasInner({ schema, direction = "LR", onSelectTable }: Props) {
       onInit={onInit}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
+      // Read-only view of `schema`: Backspace would drop a node/edge from the
+      // canvas only, leaving the inspector and summary describing it.
+      deleteKeyCode={null}
       onNodeMouseEnter={onNodeMouseEnter}
       onNodeMouseLeave={onNodeMouseLeave}
       onNodeClick={onNodeClick}

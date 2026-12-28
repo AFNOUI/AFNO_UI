@@ -19,10 +19,13 @@ export function runTableRequest(request: TableRequest): Promise<RowActionResult>
     headers: request.headers,
     body: request.body,
   })
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return { ok: true, status: res.status, label };
-    })
+    .then((res) =>
+      // Keep the real HTTP status (the axios transport does); 0 means "no
+      // response at all" and is reserved for the network failure below.
+      res.ok
+        ? { ok: true, status: res.status, label }
+        : { ok: false, status: res.status, error: new Error(`HTTP ${res.status}`), label },
+    )
     .catch((e: unknown) => ({
       ok: false,
       status: 0,

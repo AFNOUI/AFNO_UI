@@ -58,28 +58,30 @@ const Combobox = ({
     )
 }
 
-const ComboboxTrigger = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<"div">>(
+// A real <button>: focusable and opened with Enter / Space. Radix's
+// PopoverTrigger supplies aria-controls for the content it opens.
+const ComboboxTrigger = React.forwardRef<HTMLButtonElement, React.ComponentPropsWithoutRef<"button">>(
     ({ className, children, ...props }, ref) => {
         const context = React.useContext(ComboboxContext)
         if (!context) throw new Error("ComboboxTrigger must be used within a Combobox")
 
         return (
             <PopoverTrigger asChild>
-                <div
+                <button
                     ref={ref}
+                    type="button"
                     role="combobox"
                     aria-haspopup="listbox"
                     aria-expanded={context.open}
-                    aria-controls="combobox-list"
                     className={cn(
-                        "flex min-h-10 w-[200px] items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+                        "flex min-h-10 w-[200px] items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-start text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
                         className
                     )}
                     {...props}
                 >
                     {children}
                     <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </div>
+                </button>
             </PopoverTrigger>
         )
     }
@@ -94,7 +96,9 @@ const ComboboxContent = ({ children, className }: { children: React.ReactNode, c
 
 const ComboboxItem = React.forwardRef<
     React.ElementRef<typeof CommandItem>,
-    React.ComponentPropsWithoutRef<typeof CommandItem> & { shouldCloseOnSelect?: boolean }
+    // `value` is required: without it cmdk derives one from the item text, and
+    // the checkmark (which compares against `value`) never shows.
+    Omit<React.ComponentPropsWithoutRef<typeof CommandItem>, "value"> & { value: string; shouldCloseOnSelect?: boolean }
 >(({ className, children, value: itemValue, onSelect, shouldCloseOnSelect = true, ...props }, ref) => {
     const context = React.useContext(ComboboxContext)
 

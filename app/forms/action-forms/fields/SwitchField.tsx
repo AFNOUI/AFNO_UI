@@ -4,10 +4,11 @@ import type { SwitchFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SwitchField({ config }: { config: SwitchFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div
       className={cn(
@@ -17,7 +18,7 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
     >
       <div className="space-y-0.5">
         {(config.switchLabel || config.label) && (
-          <Label className="text-base">
+          <Label htmlFor={a11y.controlId} className="text-base">
             {config.switchLabel || config.label}
           </Label>
         )}
@@ -26,11 +27,12 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
         )}
       </div>
       <Switch
+        {...a11y.controlProps}
         checked={values[config.name] as boolean}
         onCheckedChange={(v) => setValue(config.name, v)}
         disabled={config.disabled}
       />
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

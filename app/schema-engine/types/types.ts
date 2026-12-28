@@ -45,11 +45,18 @@ export interface VirtualColumn {
   type: SqlBaseType;
   nullable: boolean;
   isPrimaryKey?: boolean;
+  /** Part of a multi-column primary key — unique only together, not alone. */
+  isCompositeKeyPart?: boolean;
   isUnique?: boolean;
   isIndexed?: boolean;
   defaultValue?: string;
-  /** Resolved foreign key target — `<table>.<column>`. */
-  references?: { table: string; column: string };
+  /** Resolved foreign key target — `<table>.<column>`. Actions only from DDL. */
+  references?: { table: string; column: string; onDelete?: string; onUpdate?: string };
+}
+
+/** Values in this column are unique on their own (single-column PK or UNIQUE). */
+export function isUniqueColumn(c: VirtualColumn): boolean {
+  return (!!c.isPrimaryKey && !c.isCompositeKeyPart) || !!c.isUnique;
 }
 
 export interface VirtualTable {

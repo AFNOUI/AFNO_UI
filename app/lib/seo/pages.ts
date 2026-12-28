@@ -124,14 +124,14 @@ export const pageSeo = {
   "/schema-engine": {
     title: "Schema Engine",
     description:
-      "Drive forms and validation from a single JSON schema. AfnoUI's Schema Engine supports runtime or compile-time Zod, dependent options, conditional visibility, and backend hydration — the core that powers the visual form builder.",
+      "Visualise a database schema as an interactive ER diagram. Paste SQL DDL, JSON or CSV and AfnoUI's Schema Engine infers tables, keys and relationships, lays them out automatically and exports DDL.",
     keywords: [
-      "JSON schema forms React",
-      "schema-driven forms",
-      "Zod schema engine",
-      "runtime validation React",
-      "dependent options forms",
-      "form hydration React",
+      "ER diagram React",
+      "database schema visualizer",
+      "SQL DDL to diagram",
+      "entity relationship diagram",
+      "database modeling tool",
+      "schema designer React",
     ],
   },
   "/tables": {

@@ -46,7 +46,7 @@ import {
   type BuilderDiffEntry,
 } from "@/components/shared/builder-diff";
 import { getTableInsights } from "@/table-builder/utils/tableInsights";
-import { isTableDraft, type TableDraft } from "@/table-builder/utils/tableDraft";
+import { isTableDraft, withTemplateFunctions, type TableDraft } from "@/table-builder/utils/tableDraft";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PageBreadcrumb } from "@/components/shared/PageBreadcrumb";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -112,7 +112,9 @@ export default function DataTableBuilder() {
     validate: isTableDraft,
     onRestore: (saved, source) => {
       setSelectedTemplateKey(saved.templateKey);
-      resetHistory(saved.config);
+      resetHistory(
+        withTemplateFunctions(saved.config, saved.templateKey ? tableTemplates[saved.templateKey]?.config : undefined),
+      );
       setSampleData(saved.sampleData);
       setRendererSources(saved.rendererSources);
       // Reopening the last build is how the page loads now — only a click in
@@ -272,10 +274,10 @@ export default function DataTableBuilder() {
 
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "builder" | "preview" | "code" | "guide")} className="space-y-4">
             <TabsList className="h-10">
-              <TabsTrigger value="builder" className="gap-2 px-3 sm:px-4"><TextCursorInput className="h-4 w-4" /><span className="hidden sm:inline">Builder</span></TabsTrigger>
-              <TabsTrigger value="preview" className="gap-2 px-3 sm:px-4"><Eye className="h-4 w-4" /><span className="hidden sm:inline">Preview</span></TabsTrigger>
-              <TabsTrigger value="code" className="gap-2 px-3 sm:px-4"><Code2 className="h-4 w-4" /><span className="hidden sm:inline">Export</span></TabsTrigger>
-              <TabsTrigger value="guide" className="gap-2 px-3 sm:px-4"><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">Guide</span></TabsTrigger>
+              <TabsTrigger value="builder" className="gap-2 px-3 sm:px-4"><TextCursorInput className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Builder</span></TabsTrigger>
+              <TabsTrigger value="preview" className="gap-2 px-3 sm:px-4"><Eye className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Preview</span></TabsTrigger>
+              <TabsTrigger value="code" className="gap-2 px-3 sm:px-4"><Code2 className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Export</span></TabsTrigger>
+              <TabsTrigger value="guide" className="gap-2 px-3 sm:px-4"><BookOpen className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Guide</span></TabsTrigger>
             </TabsList>
 
             {/* BUILDER TAB — Settings sidebar (sticky) on left, Preview + Columns stacked on right */}

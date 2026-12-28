@@ -49,10 +49,13 @@ const FILE_TO_COMMAND_IDS: Record<string, string[]> = {
     "system.ts": ["table-init", "kanban-init", "tree-init", "dnd-init", "chart-init"],
 };
 
-/** Every `--flag` that appears as the first argument of a `.option(...)` call. */
+/**
+ * Every `--flag` that appears as the first argument of a `.option(...)` call,
+ * including after a short alias (`"-y, --yes"`).
+ */
 function declaredFlags(source: string): Set<string> {
     const flags = new Set<string>();
-    const pattern = /\.option\(\s*["'`](--[\w-]+)/g;
+    const pattern = /\.option\(\s*["'`](?:-\w,\s*)?(--[\w-]+)/g;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(source)) !== null) flags.add(match[1]);
     return flags;

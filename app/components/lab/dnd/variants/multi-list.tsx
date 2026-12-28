@@ -176,7 +176,8 @@ export function MultiListDemo() {
         const from = sourceArr.findIndex((i) => i.id === itemId);
         const next = sourceArr.slice();
         const [m] = next.splice(from, 1);
-        const insertAt = index > from ? index - 1 : index;
+        // `index` is already counted without the dragged item.
+        const insertAt = Math.max(0, Math.min(index, next.length));
         next.splice(insertAt, 0, m);
         setters[toList](next);
       } else {
@@ -266,7 +267,7 @@ export default function MultiList() {
       const fromIdx = lists[from].findIndex((i) => i.id === id);
       const next = lists[from].slice();
       const [m] = next.splice(fromIdx, 1);
-      next.splice(index > fromIdx ? index - 1 : index, 0, m);
+      next.splice(Math.max(0, Math.min(index, next.length)), 0, m);
       setters[toList](next);
     } else {
       setters[from](lists[from].filter((i) => i.id !== id));

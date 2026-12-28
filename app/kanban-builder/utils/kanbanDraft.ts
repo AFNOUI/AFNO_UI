@@ -35,3 +35,29 @@ export function isKanbanDraft(value: unknown): value is KanbanDraft {
   if (!Array.isArray(draft.config.columns)) return false;
   return Array.isArray(draft.cards);
 }
+
+/**
+ * Puts the template's renderer functions back on a draft restored from JSON
+ * (functions don't survive it): `renderCard`, the click dialog's
+ * `renderDialog`, and each card's own `render`, matched by card id.
+ */
+export function withTemplateRenderers(
+  draft: Pick<KanbanDraft, "config" | "cards">,
+  template: { config: KanbanBuilderConfig; cards: KanbanCardData[] } | undefined,
+): Pick<KanbanDraft, "config" | "cards"> {
+  if (!template) return draft;
+  const { renderCard } = template.config;
+  const renderDialog = template.config.cardClickAction?.renderDialog;
+  const config: KanbanBuilderConfig = {
+    ...draft.config,
+    ...(renderCard && !draft.config.renderCard ? { renderCard } : {}),
+    ...(renderDialog && draft.config.cardClickAction && !draft.config.cardClickAction.renderDialog
+      ? { cardClickAction: { ...draft.config.cardClickAction, renderDialog } }
+      : {}),
+  };
+  const cardRenderers = new Map(template.cards.filter((c) => c.render).map((c) => [c.id, c.render]));
+  const cards = cardRenderers.size
+    ? draft.cards.map((c) => (!c.render && cardRenderers.has(c.id) ? { ...c, render: cardRenderers.get(c.id) } : c))
+    : draft.cards;
+  return { config, cards };
+}

@@ -43,6 +43,8 @@ export const SwitchField = React.forwardRef<HTMLDivElement, SwitchFieldProps>(
             </div>
             <FormControl>
               <Switch
+                ref={field.ref}
+                aria-required={config.required || undefined}
                 checked={field.value}
                 onCheckedChange={field.onChange}
                 disabled={config.disabled}

@@ -18,10 +18,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function MultiComboboxField({
   config,
@@ -31,6 +30,8 @@ export function MultiComboboxField({
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
   const selected: string[] = (values[config.name] as string[]) || [];
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = `${a11y.controlId}-list`;
   const toggle = (v: string) => {
     const nv = selected.includes(v)
       ? selected.filter((x) => x !== v)
@@ -46,50 +47,74 @@ export function MultiComboboxField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !config.disabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={config.disabled || undefined}
+            tabIndex={config.disabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (config.disabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              config.disabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selected.length > 0 ? (
-                selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {config.options.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))
+                selected.map((v) => {
+                  const label = config.options.find((o) => o.value === v)?.label || v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${label}`}
+                        disabled={config.disabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!config.disabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
               ) : (
                 <span>{config.placeholder || "Select options"}</span>
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <Command>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}
@@ -103,6 +128,7 @@ export function MultiComboboxField({
                   <CommandItem
                     key={o.value}
                     value={o.value}
+                    keywords={[o.label]}
                     onSelect={() => toggle(o.value)}
                     disabled={o.disabled}
                   >
@@ -125,7 +151,7 @@ export function MultiComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

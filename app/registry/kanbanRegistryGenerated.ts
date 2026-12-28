@@ -11,7 +11,7 @@ export interface KanbanRegistryFile {
   description: string;
 }
 
-export const kanbanRegistryGeneratedAt = "2026-09-07T08:16:19.542Z";
+export const kanbanRegistryGeneratedAt = "2026-12-28T13:22:30.042Z";
 
 export const kanbanInstall = {
   "npmDependencies": [
@@ -679,6 +679,9 @@ function Zone({
   const zoneId = getZoneId(columnId, lane);
   const zoneData = useMemo<ZoneData>(() => ({ columnId, lane }), [columnId, lane]);
   const loadMoreLockRef = useRef(0);
+  // One request per column at a time: the time lock alone let a slow request
+  // plus another scroll send a second request for the same cursor.
+  const loadMoreInFlightRef = useRef(false);
   const { zoneProps, hoverIndex, isOver, slotSize, animationsEnabled } = useDropZone<ZoneData, CardDragData>({
     id: zoneId,
     data: zoneData,
@@ -695,10 +698,14 @@ function Zone({
     const threshold = infiniteScroll.thresholdPx ?? 96;
     if (el.scrollHeight - el.scrollTop - el.clientHeight > threshold) return;
     if (infiniteScroll.hasMoreByColumn?.[columnId] === false) return;
+    if (loadMoreInFlightRef.current) return;
     const now = Date.now();
     if (now - loadMoreLockRef.current < 900) return;
     loadMoreLockRef.current = now;
-    void onLoadMore({ columnId, lane, cursor: infiniteScroll.cursorByColumn?.[columnId] });
+    loadMoreInFlightRef.current = true;
+    void Promise.resolve(onLoadMore({ columnId, lane, cursor: infiniteScroll.cursorByColumn?.[columnId] })).finally(() => {
+      loadMoreInFlightRef.current = false;
+    });
   }, [columnId, infiniteScroll, lane, onLoadMore]);
 
   // Render an inline drop indicator at the active hover index. Because the
@@ -1241,7 +1248,7 @@ export function KanbanCard({ card, visibleFields, compact }: Props) {
 const components_kanban_KanbanCardDialogRaw = `/**
  * Generic, user-templated dialog for kanban cards. Mirrors the row-detail
  * dialog used by the Table Builder: the user supplies an HTML/Tailwind
- * template with {{card.field}} mustache tokens, plus optional sandboxed JS
+ * template with {{row.field}} mustache tokens, plus optional sandboxed JS
  * that runs after the template mounts.
  */
 import { useEffect, useRef } from "react";
@@ -1679,7 +1686,7 @@ export interface KanbanBuilderConfig {
   };
   /**
    * Generic card click dialog. When set, clicking a card opens a dialog
-   * rendered from \`dialogTemplate\` (HTML/Tailwind w/ {{card.field}} mustache
+   * rendered from \`dialogTemplate\` (HTML/Tailwind w/ {{row.field}} mustache
    * substitution). Optional \`dialogJs\` runs after mount, sandboxed.
    */
   cardClickAction?: {
@@ -2852,6 +2859,7 @@ const components_dnd_useDropZoneRaw = `"use client";
  *   - The zone callback fires AT MOST ONCE per drop and never on cancels.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
+
 import { useDndContext } from "./DndContext";
 import type { DragData, DropResult, UseDropZoneOptions } from "./types";
 
@@ -2922,11 +2930,16 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   const getItemSlotStyle = useCallback(
     (itemIndex: number): React.CSSProperties => {
       if (!isOver || hoverIndex == null || !active) return {};
-      // The drag source collapses to height 0 (handled by the caller), so we
-      // can treat every drop the same way: shift every sibling at-or-after
-      // hoverIndex by exactly one slot. This eliminates the "two cards in the
-      // same row" overlap that happened with sourceIndex-based shifting.
-      if (itemIndex < hoverIndex) return {};
+      // \`hoverIndex\` counts siblings WITHOUT the dragged item, while callers
+      // pass the item's array index. When the source is in this zone (the zone
+      // passed \`getItemIndex\`), map into the same space: the source itself never
+      // shifts, and items after it move down one. Then every sibling at-or-after
+      // hoverIndex shifts by exactly one slot.
+      const sourceIndex = hover?.sourceIndex;
+      if (sourceIndex != null && sourceIndex >= 0 && itemIndex === sourceIndex) return {};
+      const visibleIndex =
+        sourceIndex != null && sourceIndex >= 0 && itemIndex > sourceIndex ? itemIndex - 1 : itemIndex;
+      if (visibleIndex < hoverIndex) return {};
       const gap = 8;
       const transition = animationsEnabled
         ? "transform 200ms cubic-bezier(0.2, 0, 0, 1)"
@@ -2958,13 +2971,13 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
   );
 
   return {
-    zoneProps,
     isOver,
-    hoverIndex,
-    isDragging: !!active,
-    getItemSlotStyle,
     slotSize,
+    zoneProps,
+    hoverIndex,
+    getItemSlotStyle,
     animationsEnabled,
+    isDragging: !!active,
   };
 }`;
 const components_dnd_DropIndicatorRaw = `/**

@@ -1,12 +1,13 @@
+import { useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { useEffect, useState, useMemo } from "react";
 
+import { cn } from "@/lib/utils";
 import type { InfiniteComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionForSingle } from "@/forms/utils/watchPopulate";
-import { cn } from "@/lib/utils";
+
+import { useActionFormContext } from "../ActionFormContext";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
-import { useActionFormContext } from "../ActionFormContext";
 
 import {
   Command,
@@ -21,9 +22,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteComboboxField({
   config,
@@ -32,8 +32,9 @@ export function InfiniteComboboxField({
 }) {
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const v = values[config.name] as string;
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   const {
     options,
@@ -52,28 +53,27 @@ export function InfiniteComboboxField({
     [options, v],
   );
 
-  useEffect(() => {
-    if (!v) {
-      setSelectedLabel("");
-      return;
-    }
-    const option = options.find((o) => o.value === v);
-    setSelectedLabel(option?.label ?? String(v));
-  }, [v, options]);
+  const selectedLabel = v
+    ? options.find((o) => o.value === v)?.label ??
+      (picked?.value === v ? picked.label : String(v))
+    : "";
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -108,7 +108,7 @@ export function InfiniteComboboxField({
                     value={o.value}
                     onSelect={() => {
                       setValue(config.name, o.value);
-                      setSelectedLabel(o.label);
+                      setPicked({ value: o.value, label: o.label });
                       const extras = getExtraKeyValues(config.name, o);
                       Object.entries(extras).forEach(([k, val]) => setValue(k, val));
                       setOpen(false);
@@ -140,7 +140,7 @@ export function InfiniteComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

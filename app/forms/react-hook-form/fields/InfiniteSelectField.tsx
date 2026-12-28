@@ -62,7 +62,11 @@ export function InfiniteSelectField({ config }: InfiniteSelectFieldProps) {
               disabled={config.disabled}
             >
               <FormControl>
-                <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+                <SelectTrigger
+                  ref={field.ref}
+                  aria-required={config.required || undefined}
+                  className={cn("w-full", !value && "text-muted-foreground")}
+                >
                   <SelectValue placeholder={config.placeholder || "Select an option"}>
                     {value ? displayLabel : (config.placeholder || "Select an option")}
                   </SelectValue>

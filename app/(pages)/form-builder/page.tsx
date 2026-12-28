@@ -43,13 +43,16 @@ import { JsonImportDialog } from "@/form-builder/JsonImportDialog";
 import { LayoutPicker, FormLayoutType, createLayoutConfig } from "@/form-builder/LayoutPicker";
 
 export default function FormBuilder() {
-  const [selectedSectionIndex, setSelectedSectionIndex] = useState<number>(0);
+  const [rawSelectedSectionIndex, setSelectedSectionIndex] = useState<number>(0);
   const [currentLayout, setCurrentLayout] = useState<FormLayoutType>("single");
   const [selectedFieldIndex, setSelectedFieldIndex] = useState<number | null>(null);
   const [submittedData, setSubmittedData] = useState<Record<string, unknown> | null>(null);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<"builder" | "preview" | "code" | "guide">("builder");
   const { state: formConfig, set: setFormConfig, reset: resetHistory, history } = useBuilderHistory<FormConfig>(initialConfig);
+  // Undo can remove the selected section; derive a valid index instead of
+  // letting every section operation silently miss.
+  const selectedSectionIndex = Math.min(rawSelectedSectionIndex, Math.max(0, formConfig.sections.length - 1));
   const templateOptions = useTemplateOptions(formTemplates);
 
   const activeTemplate = selectedTemplateKey ? formTemplates[selectedTemplateKey] : undefined;
@@ -122,6 +125,10 @@ export default function FormBuilder() {
 
   // ─── Field CRUD ───
   const addField = useCallback((type: string) => {
+    if (!currentSection) {
+      toast({ title: "Add a section first", variant: "destructive" });
+      return;
+    }
     setFormConfig(prev => {
       const newConfig = { ...prev };
       const section = newConfig.sections[selectedSectionIndex];
@@ -132,7 +139,7 @@ export default function FormBuilder() {
       return { ...newConfig };
     });
     toast({ title: "Field added", description: `Added ${type} field` });
-  }, [selectedSectionIndex, setFormConfig]);
+  }, [currentSection, selectedSectionIndex, setFormConfig]);
 
   const removeField = useCallback((index: number) => {
     setFormConfig(prev => {
@@ -239,6 +246,14 @@ export default function FormBuilder() {
         newConfig.sections[selectedSectionIndex] = section;
       }
       return newConfig;
+    });
+    // Keep the same field selected after the move.
+    setSelectedFieldIndex((sel) => {
+      if (sel === null) return null;
+      if (sel === fromIndex) return toIndex;
+      if (fromIndex < sel && sel <= toIndex) return sel - 1;
+      if (toIndex <= sel && sel < fromIndex) return sel + 1;
+      return sel;
     });
   }, [selectedSectionIndex, setFormConfig]);
 

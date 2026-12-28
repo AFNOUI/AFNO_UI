@@ -76,16 +76,29 @@ type VariantRegistryItem = {
   /**
    * CLI-gated transport opt-ins (AI_AGENT_RULES § R-56).
    *
-   * The two axes are INDEPENDENT: `--axios` swaps only `services.ts`, and
-   * `--tanstack` swaps only `hooks` + `constants.ts`. So there is no combined
-   * key — passing both flags applies both override sets. Files listed here
-   * REPLACE the same paths in `files` when the flag is present.
+   * The two axes are usually INDEPENDENT: `--axios` swaps only `services.ts`,
+   * and `--tanstack` swaps only `hooks` + `constants.ts`, so passing both
+   * flags applies both override sets. Files listed here REPLACE the same paths
+   * in `files` when the flag is present.
+   *
+   * `combined` exists only when the two axes override the SAME file (forms:
+   * the page component wires both the axios transport and the query adapter).
+   * Applying one axis over the other would drop half the wiring, so when both
+   * flags are on the CLI uses `combined` instead of the union.
    */
-  transport?: {
-    axios?: { files: VariantRegistryItemFile[]; npmDependencies: string[] };
-    tanstack?: { files: VariantRegistryItemFile[]; npmDependencies: string[] };
-  };
+  transport?: TransportBlock;
+  /**
+   * Forms only: the `transport` block per stack, diffed against that stack's
+   * own bundle. The page component differs per stack, so one shared override
+   * would put an RHF component into a TanStack / action install.
+   */
+  stackTransport?: Record<string, TransportBlock>;
+  /** Forms only: same as `stackTransport`, diffed against `staticStacks`. */
+  staticStackTransport?: Record<string, TransportBlock>;
 };
+
+type TransportGroup = { files: VariantRegistryItemFile[]; npmDependencies: string[] };
+type TransportBlock = { axios?: TransportGroup; tanstack?: TransportGroup; combined?: TransportGroup };
 
 /**
  * Generic `transport` override builder.
@@ -105,10 +118,20 @@ function buildTransportBlock(
   const axiosFiles = diff({ http: "axios", query: "local" });
   const tanstackFiles = diff({ http: "fetch", query: "tanstack" });
 
-  const block: NonNullable<VariantRegistryItem["transport"]> = {};
+  const block: TransportBlock = {};
   if (axiosFiles.length > 0) block.axios = { files: axiosFiles, npmDependencies: ["axios"] };
   if (tanstackFiles.length > 0) {
     block.tanstack = { files: tanstackFiles, npmDependencies: ["@tanstack/react-query"] };
+  }
+
+  // Only emitted when the axes collide on a path — otherwise the union of the
+  // two groups already IS the combined output, and repeating it is dead weight.
+  const axiosPaths = new Set(axiosFiles.map((f) => f.path));
+  if (tanstackFiles.some((f) => axiosPaths.has(f.path))) {
+    block.combined = {
+      files: diff({ http: "axios", query: "tanstack" }),
+      npmDependencies: ["axios", "@tanstack/react-query"],
+    };
   }
   return Object.keys(block).length > 0 ? block : undefined;
 }
@@ -356,15 +379,34 @@ async function buildVariantsRegistry() {
             content: f.content,
           }));
         }
-        // `constants.ts` / `hooks.ts` / `services.ts` are stack-independent, so
-        // one override set covers all three stacks (the CLI matches by path).
-        const formTransport = buildTransportBlock(stacks.rhf, (choice) =>
-          buildFormVariantStackFiles(mod.formConfig, "rhf", variantSlug, choice).map((f) => ({
-            path: f.path,
-            type: "registry:form-variant" as const,
-            content: f.content,
-          })),
-        );
+        // `constants.ts` / `hooks.ts` / `services.ts` are stack-independent, but
+        // the page component is not: it wires the transport provider AND
+        // renders a stack-specific engine (`ReactHookForm` / `TanstackForm` /
+        // `ActionForm`, or unrolled JSX under --static). So overrides are
+        // diffed per stack and per mode, against that exact bundle.
+        const formTransportFor = (
+          lib: FormLibrary,
+          mode: "config" | "static",
+          base: VariantRegistryItemFile[],
+        ) =>
+          buildTransportBlock(base, (choice) =>
+            buildFormVariantStackFiles(mod.formConfig, lib, variantSlug, choice, mode).map((f) => ({
+              path: f.path,
+              type: "registry:form-variant" as const,
+              content: f.content,
+            })),
+          );
+        const stackTransport: Record<string, TransportBlock> = {};
+        const staticStackTransport: Record<string, TransportBlock> = {};
+        for (const lib of ["rhf", "tanstack", "action"] as FormLibrary[]) {
+          const block = formTransportFor(lib, "config", stacks[lib]);
+          if (block) stackTransport[lib] = block;
+          const staticBlock = formTransportFor(lib, "static", staticStacks[lib]);
+          if (staticBlock) staticStackTransport[lib] = staticBlock;
+        }
+        // Top-level `transport` stays the RHF/config block: CLIs older than
+        // `stackTransport` read only this key, and RHF/config is their default.
+        const formTransport = stackTransport.rhf;
         item = {
           name: variantName,
           category,
@@ -373,6 +415,8 @@ async function buildVariantsRegistry() {
           stacks,
           staticStacks,
           ...(formTransport ? { transport: formTransport } : {}),
+          ...(Object.keys(stackTransport).length > 0 ? { stackTransport } : {}),
+          ...(Object.keys(staticStackTransport).length > 0 ? { staticStackTransport } : {}),
         };
       } catch (err) {
         errors.push(

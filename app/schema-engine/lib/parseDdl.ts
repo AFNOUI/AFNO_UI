@@ -52,7 +52,7 @@ function parseTable(stmt: string): VirtualTable | null {
 
   const columns: VirtualColumn[] = [];
   const tablePks: string[] = [];
-  const tableFks: Array<{ from: string; toTable: string; toCol: string }> = [];
+  const tableFks: Array<{ from: string; toTable: string; toCol: string; onDelete?: string; onUpdate?: string }> = [];
 
   for (const part of parts) {
     const upper = part.toUpperCase();
@@ -63,7 +63,7 @@ function parseTable(stmt: string): VirtualTable | null {
     }
     if (upper.startsWith("FOREIGN KEY")) {
       const fk = /FOREIGN\s+KEY\s*\(\s*["`]?(\w+)["`]?\s*\)\s+REFERENCES\s+["`]?(\w+)["`]?\s*\(\s*["`]?(\w+)["`]?\s*\)/i.exec(part);
-      if (fk) tableFks.push({ from: fk[1], toTable: fk[2], toCol: fk[3] });
+      if (fk) tableFks.push({ from: fk[1], toTable: fk[2], toCol: fk[3], ...fkActions(part) });
       continue;
     }
     if (upper.startsWith("UNIQUE") || upper.startsWith("CONSTRAINT") || upper.startsWith("CHECK")) continue;
@@ -86,17 +86,22 @@ function parseTable(stmt: string): VirtualTable | null {
       isPrimaryKey,
       isUnique,
       defaultValue: defaultMatch?.[1],
-      references: refMatch ? { table: refMatch[1], column: refMatch[2] } : undefined,
+      references: refMatch ? { table: refMatch[1], column: refMatch[2], ...fkActions(colMatch[3]) } : undefined,
     });
   }
 
   for (const pk of tablePks) {
     const c = columns.find(c => c.name === pk);
-    if (c) { c.isPrimaryKey = true; c.nullable = false; }
+    if (c) {
+      c.isPrimaryKey = true;
+      c.nullable = false;
+      // PRIMARY KEY (a, b): each column is unique only together with the other.
+      if (tablePks.length > 1) c.isCompositeKeyPart = true;
+    }
   }
   for (const fk of tableFks) {
     const c = columns.find(c => c.name === fk.from);
-    if (c) c.references = { table: fk.toTable, column: fk.toCol };
+    if (c) c.references = { table: fk.toTable, column: fk.toCol, onDelete: fk.onDelete, onUpdate: fk.onUpdate };
   }
 
   return { name: tableName, columns, source: "ddl" };
@@ -112,4 +117,16 @@ export function parseDdl(input: string): VirtualSchema {
   }
   if (tables.length === 0) throw new Error("No CREATE TABLE statements found");
   return { tables };
+}
+
+/** `ON DELETE …` / `ON UPDATE …` from a REFERENCES clause; absent means the DB default. */
+function fkActions(clause: string): { onDelete?: string; onUpdate?: string } {
+  const action = (kind: "DELETE" | "UPDATE") =>
+    new RegExp(`\\bON\\s+${kind}\\s+(CASCADE|SET\\s+NULL|SET\\s+DEFAULT|RESTRICT|NO\\s+ACTION)`, "i")
+      .exec(clause)?.[1]
+      .toUpperCase()
+      .replace(/\s+/g, " ");
+  const onDelete = action("DELETE");
+  const onUpdate = action("UPDATE");
+  return { ...(onDelete ? { onDelete } : {}), ...(onUpdate ? { onUpdate } : {}) };
 }

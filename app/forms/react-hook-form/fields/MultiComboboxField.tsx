@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -36,6 +36,7 @@ interface MultiComboboxFieldProps {
 export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
 
   return (
     <FormField
@@ -63,32 +64,52 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls below are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
                     className={cn(
-                      "w-full min-h-10 h-auto justify-between",
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                       !selectedValues.length && "text-muted-foreground"
                     )}
-                    disabled={config.disabled}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
                         selectedValues.map((value) => {
                           const option = config.options.find((o) => o.value === value);
+                          const label = option?.label || value;
                           return (
                             <Badge
                               key={value}
                               variant="secondary"
                               className="mr-1"
                             >
-                              {option?.label || value}
+                              {label}
                               <button
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                                type="button"
+                                aria-label={`Remove ${label}`}
+                                disabled={config.disabled}
+                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -96,6 +117,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
+                                  if (config.disabled) return;
                                   removeValue(value);
                                 }}
                               >
@@ -109,10 +131,10 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <Command>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} />
                   <CommandList>
@@ -122,6 +144,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                         <CommandItem
                           key={option.value}
                           value={option.value}
+                          keywords={[option.label]}
                           onSelect={() => toggleOption(option.value)}
                           disabled={option.disabled}
                         >

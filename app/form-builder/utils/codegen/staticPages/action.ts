@@ -1,5 +1,7 @@
 import type { FormConfig } from "@/forms/types/types";
+import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
+import { formTransportProviderWiring } from "../transportProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -8,10 +10,11 @@ import {
 } from "../sectionRendering";
 
 /** Generate the complete static page code for useActionState */
-export function generateStaticAction(config: FormConfig): string {
+export function generateStaticAction(config: FormConfig, transport: TransportChoice = DEFAULT_TRANSPORT): string {
   const fieldImports = getFieldImports(config);
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
+  const provider = formTransportProviderWiring(transport, "    ");
 
   const imports = [
     `import { useState, useCallback } from "react";`,
@@ -22,6 +25,7 @@ export function generateStaticAction(config: FormConfig): string {
     `import { ActionFormProvider } from "@/components/forms/action-forms/ActionFormContext";`,
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/action-forms/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
+    ...provider.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -53,16 +57,23 @@ ${fieldsJSX}
 export default function MyFormPage() {
   const SUBMIT_EXCLUDED = ${submitExcluded};
   const { submit } = useFormSubmit();
-  const [values, setValues] = useState<Record<string, unknown>>(${JSON.stringify(defaults, null, 4).split('\n').map((l, i) => i === 0 ? l : '  ' + l).join('\n')});
+  const [values, setValuesState] = useState<Record<string, unknown>>(${JSON.stringify(defaults, null, 4).split('\n').map((l, i) => i === 0 ? l : '  ' + l).join('\n')});
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
   const setValue = useCallback((name: string, value: unknown) => {
-    setValues((prev) => ({ ...prev, [name]: value }));
+    setValuesState((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => { const next = { ...prev }; delete next[name]; return next; });
     if (globalError) setGlobalError(null);
   }, [globalError]);
+
+  // The rest of ActionFormContextValue — fields that populate siblings
+  // (watch-populate) or read other values call these.
+  const setValues = useCallback((next: Record<string, unknown>) => {
+    setValuesState((prev) => ({ ...prev, ...next }));
+  }, []);
+  const watch = useCallback((name: string) => values[name], [values]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,8 +106,8 @@ export default function MyFormPage() {
   };
 
   return (
-    <div className="container mx-auto py-8 max-w-3xl">
-      <ActionFormProvider value={{ values, setValue, errors, isPending }}>
+    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
+      <ActionFormProvider value={{ values, errors, setValue, setValues, watch }}>
         <form onSubmit={handleSubmit} className="space-y-6">
           {globalError && (
             <Alert variant="destructive">
@@ -115,7 +126,7 @@ ${sectionsJSX}
             </Button>
         </form>
       </ActionFormProvider>
-    </div>
+    </div>${provider.close}
   );
 }
 `;

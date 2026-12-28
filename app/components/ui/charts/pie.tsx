@@ -13,7 +13,10 @@ export function PieChart({
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
-  const total = data.reduce((s, d) => s + d.value, 0) || 1;
+  // Slices are shares of a whole, so only non-negative values take up angle.
+  // `sum` is what the centre shows; `total` only ever divides (0 → no NaN).
+  const sum = data.reduce((s, d) => s + Math.max(0, d.value), 0);
+  const total = sum || 1;
   const max = Math.max(...data.map(d => d.value), 1);
   const cx = 110, cy = 110, baseR = 85;
   const innerR = variant === "donut" || variant === "nested" ? 50 : 0;
@@ -34,7 +37,9 @@ export function PieChart({
       midAngle: number;
     }>;
   }>((acc, d, i) => {
-    const angle = (d.value / total) * maxAngle;
+    // An arc whose start and end coincide renders nothing, so a single slice
+    // covering the full circle stops a hair short of 2π.
+    const angle = Math.min((Math.max(0, d.value) / total) * maxAngle, Math.PI * 2 - 1e-4);
     const startAngle = acc.cursor;
     const r = variant === "rose" ? 40 + (d.value / max) * 50 : baseR;
     const endAngle = startAngle + angle;
@@ -63,7 +68,7 @@ export function PieChart({
       color: MULTI_COLORS[i % MULTI_COLORS.length],
       label: d.label,
       value: d.value,
-      pct: Math.round((d.value / total) * 100),
+      pct: Math.round((Math.max(0, d.value) / total) * 100),
       labelX,
       labelY,
       midAngle,
@@ -89,7 +94,7 @@ export function PieChart({
           {(variant === "donut" || variant === "nested") && (
             <g className="pointer-events-none">
               <text x={cx} y={cy - 6} textAnchor="middle" className="text-[14px] fill-foreground font-bold">
-                {hovered !== null ? `${slices[hovered].pct}%` : total.toLocaleString()}
+                {hovered !== null ? `${slices[hovered].pct}%` : sum.toLocaleString()}
               </text>
               <text x={cx} y={cy + 10} textAnchor="middle" className="text-[9px] fill-muted-foreground">
                 {hovered !== null ? slices[hovered].label : "Total"}

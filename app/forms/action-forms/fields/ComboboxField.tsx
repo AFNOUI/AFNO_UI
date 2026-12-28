@@ -18,29 +18,32 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const v = values[config.name] as string;
 
   const [open, setOpen] = useState(false);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -67,6 +70,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
                   <CommandItem
                     key={o.value}
                     value={o.value}
+                    keywords={[o.label]}
                     onSelect={() => {
                       setValue(config.name, o.value);
                       setOpen(false);
@@ -90,7 +94,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

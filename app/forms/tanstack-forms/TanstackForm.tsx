@@ -62,7 +62,7 @@ export function TanstackForm({ config, onSubmit, className, schema, initialValue
         <AlertTitle>Server Error</AlertTitle>
         <AlertDescription className="flex items-center justify-between">
           <span>{globalError}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setGlobalError(null)}>
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Dismiss error" onClick={() => setGlobalError(null)}>
             <X className="h-3 w-3" />
           </Button>
         </AlertDescription>

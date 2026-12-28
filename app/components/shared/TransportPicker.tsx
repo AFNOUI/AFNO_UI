@@ -27,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
     isDefaultTransport,
     transportFlags,
+    transportSwitchFlags,
     transportNpmDependencies,
     type HttpClient,
     type QueryStrategy,
@@ -174,7 +175,7 @@ export function TransportPicker({
                     )}
                     <p className="text-[11px] text-muted-foreground">
                         Already installed? Switch without reinstalling:{" "}
-                        <code className="bg-muted px-1 rounded">afnoui transport &lt;variant&gt; {flags.join(" ") || "--fetch --local-state"}</code>
+                        <code className="bg-muted px-1 rounded">afnoui transport &lt;variant&gt; {transportSwitchFlags(value).join(" ")}</code>
                     </p>
                 </div>
             </div>

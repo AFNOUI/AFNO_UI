@@ -251,7 +251,7 @@ export function CliPlayground({
             {/* Full mode only. A scoped surface keeps its controls in the
                 command card's header instead, because the page around it
                 already owns most of them. */}
-            {!scope && hasOptions && (
+            {!scope && (
                 <section className="space-y-3.5">
                     <StepLabel step={2} icon={Settings2}>
                         Or build it yourself
@@ -376,6 +376,15 @@ function StepLabel({
     );
 }
 
+/**
+ * A panel that flips above its trigger must fit the space that is actually
+ * there: a fixed 75vh ran off the top of the viewport and under the sticky
+ * site header. Radix measures the room left after `collisionPadding`, and the
+ * top padding keeps the panel clear of that header.
+ */
+const PANEL_COLLISION_PADDING = { top: 72, right: 16, bottom: 16, left: 16 };
+const PANEL_SIZE_CLASS = "max-h-[min(75vh,var(--radix-popover-content-available-height))]";
+
 function Dropdown({
     open,
     onOpenChange,
@@ -412,8 +421,8 @@ function Dropdown({
                 </PopoverTrigger>
                 <PopoverContent
                     align="end"
-                    collisionPadding={16}
-                    className={cn("max-h-[75vh] overflow-y-auto p-4", panelClassName)}
+                    collisionPadding={PANEL_COLLISION_PADDING}
+                    className={cn(PANEL_SIZE_CLASS, "overflow-y-auto p-4", panelClassName)}
                 >
                     {children}
                 </PopoverContent>
@@ -448,8 +457,8 @@ function Dropdown({
                 `collisionPadding` keeps them inside it either way. */}
             <PopoverContent
                 align="center"
-                collisionPadding={16}
-                className={cn("max-h-[75vh] overflow-y-auto p-4", panelClassName)}
+                collisionPadding={PANEL_COLLISION_PADDING}
+                className={cn(PANEL_SIZE_CLASS, "overflow-y-auto p-4", panelClassName)}
             >
                 {children}
             </PopoverContent>

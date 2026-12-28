@@ -37,3 +37,31 @@ export function isTableDraft(value: unknown): value is TableDraft {
   if (!Array.isArray(draft.config.columns)) return false;
   return Array.isArray(draft.sampleData);
 }
+
+/**
+ * Puts the template's renderer functions (renderCell, renderDialog,
+ * renderExpandedRow, renderPagination…) back on a config restored from JSON,
+ * which drops functions. Walks both objects in step; arrays of `{ id }`
+ * objects (columns) are matched by id. Values the user set are never replaced.
+ */
+export function withTemplateFunctions<T>(restored: T, template: unknown): T {
+  if (!template || typeof template !== "object" || !restored || typeof restored !== "object") return restored;
+  if (Array.isArray(restored)) {
+    if (!Array.isArray(template)) return restored;
+    const byId = new Map(
+      template.filter((t) => t && typeof t === "object" && "id" in t).map((t) => [(t as { id: unknown }).id, t]),
+    );
+    return restored.map((item) =>
+      item && typeof item === "object" && "id" in item ? withTemplateFunctions(item, byId.get(item.id)) : item,
+    ) as T;
+  }
+  const out: Record<string, unknown> = { ...(restored as Record<string, unknown>) };
+  for (const [key, tplValue] of Object.entries(template as Record<string, unknown>)) {
+    if (typeof tplValue === "function") {
+      if (out[key] === undefined) out[key] = tplValue;
+    } else if (tplValue && typeof tplValue === "object" && out[key] && typeof out[key] === "object") {
+      out[key] = withTemplateFunctions(out[key], tplValue);
+    }
+  }
+  return out as T;
+}

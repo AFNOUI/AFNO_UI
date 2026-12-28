@@ -41,7 +41,7 @@ export function DefaultPaginationBar({
     <div className="flex items-center gap-1.5">
       <span className="text-xs text-muted-foreground hidden sm:inline">Rows:</span>
       <Select value={String(pageSize)} onValueChange={v => { setPageSize(Number(v)); setPage(0); }}>
-        <SelectTrigger className="h-7 text-xs w-[70px]"><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="Rows per page" className="h-7 text-xs w-[70px]"><SelectValue /></SelectTrigger>
         <SelectContent>
           {sizeOptions.map(n => <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>)}
         </SelectContent>
@@ -61,10 +61,10 @@ export function DefaultPaginationBar({
         {info}
         <div className="flex items-center gap-2">
           {sizer}
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
             <ChevronLeft className="h-3 w-3 rtl:rotate-180" /> Prev
           </Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
             Next <ChevronRight className="h-3 w-3 rtl:rotate-180" />
           </Button>
         </div>
@@ -91,19 +91,19 @@ export function DefaultPaginationBar({
         <div className="flex items-center gap-1.5 flex-wrap">
           {sizer}
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+            <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
             {pages.map((p, i) =>
               p === "..." ? (
                 <span key={`e-${i}`} className="px-1.5 text-xs text-muted-foreground">…</span>
               ) : (
-                <Button key={p} variant={p === page ? "default" : "outline"} size="icon" className="h-7 w-7 text-xs tabular-nums" onClick={() => setPage(p)}>
+                <Button type="button" key={p} aria-label={`Page ${p + 1}`} aria-current={p === page ? "page" : undefined} variant={p === page ? "default" : "outline"} size="icon" className="h-7 w-7 text-xs tabular-nums" onClick={() => setPage(p)}>
                   {p + 1}
                 </Button>
               ),
             )}
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+            <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
               <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
           </div>
@@ -120,10 +120,10 @@ export function DefaultPaginationBar({
           {sizer}
           <span className="text-xs tabular-nums">{page + 1}/{totalPages}</span>
           <div className="flex">
-            <Button variant="outline" size="icon" className="h-7 w-7 rounded-e-none" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+            <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7 rounded-e-none" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
-            <Button variant="outline" size="icon" className="h-7 w-7 rounded-s-none -ms-px" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+            <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7 rounded-s-none -ms-px" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
               <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
           </div>
@@ -138,19 +138,19 @@ export function DefaultPaginationBar({
       <div className="flex items-center gap-3 flex-wrap">{info}{sizer}</div>
       <div className="flex items-center gap-1">
         {showFirstLast && (
-          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(0)}>
+          <Button type="button" aria-label="First page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(0)}>
             <ChevronsLeft className="h-3.5 w-3.5 rtl:rotate-180" />
           </Button>
         )}
-        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+        <Button type="button" aria-label="Previous page" variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
           <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
         </Button>
         <span className="text-xs px-2 tabular-nums">{page + 1} / {totalPages}</span>
-        <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+        <Button type="button" aria-label="Next page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
           <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Button>
         {showFirstLast && (
-          <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>
+          <Button type="button" aria-label="Last page" variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>
             <ChevronsRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </Button>
         )}

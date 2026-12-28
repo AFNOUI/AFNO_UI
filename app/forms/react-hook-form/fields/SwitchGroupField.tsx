@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -19,6 +20,7 @@ interface SwitchGroupFieldProps {
 
 export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
   const form = useFormContext();
+  const labelId = `${useId()}-label`;
 
   return (
     <FormField
@@ -27,20 +29,25 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
           {config.label && (
-            <FormLabel>
+            <FormLabel id={labelId}>
               {config.label}
               {config.required && <span className="text-destructive ml-1">*</span>}
             </FormLabel>
           )}
           {config.description && <FormDescription>{config.description}</FormDescription>}
-          <div className="space-y-3">
-            {config.options.map((option) => {
+          <div
+            role="group"
+            aria-labelledby={config.label ? labelId : undefined}
+            className="space-y-3"
+          >
+            {config.options.map((option, index) => {
               const values = field.value || {};
               const isChecked = values[option.value] || false;
+              // Each option is its own FormItem so label ↔ switch ids are unique per option.
               return (
-                <div
+                <FormItem
                   key={option.value}
-                  className="flex flex-row items-center justify-between rounded-lg border border-border p-3"
+                  className="flex flex-row items-center justify-between space-y-0 rounded-lg border border-border p-3"
                 >
                   <div className="space-y-0.5">
                     <FormLabel className="font-normal cursor-pointer">
@@ -52,6 +59,8 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
                   </div>
                   <FormControl>
                     <Switch
+                      // RHF focus-on-error targets the first switch
+                      ref={index === 0 ? field.ref : undefined}
                       checked={isChecked}
                       disabled={config.disabled || option.disabled}
                       onCheckedChange={(checked) => {
@@ -59,7 +68,7 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
                       }}
                     />
                   </FormControl>
-                </div>
+                </FormItem>
               );
             })}
           </div>

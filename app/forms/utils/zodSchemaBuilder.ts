@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { buildDateDisabler } from "./dateFieldHelpers";
 import type {
   FormConfig,
+  DateFieldConfig,
   FileFieldConfig,
   TextFieldConfig,
   FormFieldConfig,
@@ -207,12 +209,27 @@ export function buildZodSchema(
         break;
       }
 
-      case "date":
-        fieldSchema = z.string();
+      case "date": {
+        let dateSchema = z.string();
         if (field.required && !isConditionalRequired) {
-          fieldSchema = (fieldSchema as z.ZodString).min(1, `${field.label || field.name} is required`);
+          dateSchema = dateSchema.min(1, `${field.label || field.name} is required`);
         }
+        // The calendar greys out disallowed days, but the time picker or a
+        // hydrated value can still produce one — validate with the same rules.
+        // (Sibling-field limits, `minDateField`, stay a UI-only constraint.)
+        const dateField = field as DateFieldConfig;
+        const toDate = (v: unknown) => (v ? new Date(v as string | Date) : undefined);
+        const isDisabled = buildDateDisabler(
+          dateField,
+          toDate(dateField.minDate ?? dateField.minDateFixed),
+          toDate(dateField.maxDate ?? dateField.maxDateFixed),
+        );
+        fieldSchema = dateSchema.refine(
+          (v) => !v || Number.isNaN(Date.parse(v)) || !isDisabled(new Date(v)),
+          { message: `${field.label || field.name} must be an allowed date` },
+        );
         break;
+      }
 
       case "hidden":
         fieldSchema = z.string();

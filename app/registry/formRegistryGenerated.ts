@@ -13,7 +13,7 @@ export interface RegistryFile {
   category: 'core' | 'hook' | 'util' | 'field';
 }
 
-export const formRegistryGeneratedAt = '2026-09-07T08:16:19.145Z';
+export const formRegistryGeneratedAt = '2026-12-28T13:22:24.323Z';
 
 /**
  * Single source of truth for per-stack install metadata.
@@ -135,8 +135,35 @@ function FieldLabel({ children, required, htmlFor, className }: { children: Reac
   );
 }
 
-function FieldDescription({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn("text-sm text-muted-foreground", className)}>{children}</p>;
+function FieldDescription({ children, className, id }: { children: React.ReactNode; className?: string; id?: string }) {
+  return <p id={id} className={cn("text-sm text-muted-foreground", className)}>{children}</p>;
+}
+
+/**
+ * Ids + ARIA wiring for one field, so its label, error and description are
+ * announced with the control:
+ *
+ *   const a11y = useFieldA11y({ invalid: !!error, required: config.required });
+ *   <FieldLabel htmlFor={a11y.controlId} …/>
+ *   <Input {...a11y.controlProps} …/>
+ *   <FieldError id={a11y.errorId} error={error} />
+ *
+ * \`aria-required\` (not native \`required\`) so the browser adds no validation popups.
+ */
+function useFieldA11y({ invalid, required }: { invalid: boolean; required?: boolean }) {
+  const base = React.useId();
+  const controlId = \`\${base}-control\`;
+  const errorId = \`\${base}-error\`;
+  return {
+    errorId,
+    controlId,
+    controlProps: {
+      id: controlId,
+      "aria-invalid": invalid || undefined,
+      "aria-required": required || undefined,
+      "aria-describedby": invalid ? errorId : undefined,
+    },
+  };
 }
 
 /**
@@ -160,7 +187,11 @@ function normalizeFieldErrors(error?: unknown): string[] {
   if (typeof error === "object") {
     const obj = error as Record<string, unknown>;
 
-    // Standard Schema issue / Zod error: { message: string, path?: ... }
+    // A ZodError's \`message\` is its JSON-serialised issue list, so read the
+    // issues before falling back to \`message\`.
+    if (Array.isArray(obj.issues)) return normalizeFieldErrors(obj.issues);
+
+    // Standard Schema issue: { message: string, path?: ... }
     if (typeof obj.message === "string" && obj.message) return [obj.message];
     if (Array.isArray(obj.message)) return normalizeFieldErrors(obj.message);
 
@@ -186,14 +217,14 @@ function normalizeFieldErrors(error?: unknown): string[] {
   return str && str !== "[object Object]" ? [str] : [];
 }
 
-function FieldError({ error, className }: { error?: unknown; className?: string }) {
+function FieldError({ error, className, id }: { error?: unknown; className?: string; id?: string }) {
   const messages = normalizeFieldErrors(error);
   if (!messages.length) return null;
 
-  return <p className={cn("text-sm font-medium text-destructive", className)}>{messages.join(", ")}</p>;
+  return <p id={id} className={cn("text-sm font-medium text-destructive", className)}>{messages.join(", ")}</p>;
 }
 
-export { FieldItem, FieldLabel, FieldDescription, FieldError, normalizeFieldErrors };
+export { FieldItem, FieldLabel, FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y };
 `;
 export const app_components_ui_formRaw = `import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
@@ -402,7 +433,7 @@ export function ActionForm({ config, onSubmit, className, schema, initialValues 
         <AlertTitle>Server Error</AlertTitle>
         <AlertDescription className="flex items-center justify-between">
           <span>{globalError}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setGlobalError(null)}><X className="h-3 w-3" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Dismiss error" onClick={() => setGlobalError(null)}><X className="h-3 w-3" /></Button>
         </AlertDescription>
       </Alert>
     );
@@ -604,7 +635,7 @@ export function useActionFormContext() {
   return ctx;
 }
 `;
-export const action_forms_ActionFormFieldRaw = `import { useEffect, useMemo } from "react";
+export const action_forms_ActionFormFieldRaw = `import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -645,25 +676,67 @@ export function ActionFormField({ config }: { config: FormFieldConfig }) {
     : undefined;
   const depApiWatchValue = depApiWatchField ? values[depApiWatchField] : undefined;
 
+  const visible = (() => {
+    if (!config.condition || !conditionFieldName) return true;
+    const { operator, value } = config.condition;
+    switch (operator) {
+      case "equals": return String(conditionValue) === String(value);
+      case "notEquals": return String(conditionValue) !== String(value);
+      case "contains": return String(conditionValue || "").includes(value || "");
+      case "notEmpty": return !!conditionValue && conditionValue !== "";
+      case "empty": return !conditionValue || conditionValue === "";
+      case "in": return (value || "").split(",").map((v: string) => v.trim()).includes(String(conditionValue));
+      case "isTrue": return conditionValue === true || conditionValue === "true";
+      case "isFalse": return conditionValue === false || conditionValue === "false" || !conditionValue;
+      default: return true;
+    }
+  })();
+
+  // Latest config without making the effects depend on its identity.
+  const configRef = useRef(config);
   useEffect(() => {
+    configRef.current = config;
+  });
+
+  /** Reset the value and every \`\${name}__\${extraKey}\` the API mapping writes. */
+  const resetField = useCallback(() => {
+    const cfg = configRef.current;
+    setValue(cfg.name, resetFieldValueForConfig(cfg));
+    const mapping = hasDependentApiConfig(cfg)
+      ? (cfg.apiConfig ?? cfg.dependentApiConfig)?.responseMapping
+      : undefined;
+    for (const key of mapping?.extraKeys ?? []) setValue(\`\${cfg.name}__\${key}\`, "");
+  }, [setValue]);
+
+  useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
-    const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
+    const next = resolveWatchPopulateValue(configRef.current, watchedValue, config.watchConfig);
     setValue(config.name, next);
-  }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, setValue]);
+  }, [visible, watchedValue, watchFieldName, config.name, config.type, config.watchConfig, setValue]);
 
+  // Reset only when the watched value actually changes — not on mount or on a
+  // remount (wizard step / tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    setValue(config.name, resetFieldValueForConfig(config));
-  }, [depValue, depFieldName, config.dependentOptions, config.name, setValue]);
+    resetField();
+  }, [depValue, depFieldName, config.dependentOptions, resetField]);
 
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
-    if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    setValue(config.name, resetFieldValueForConfig(config));
-  }, [depApiWatchValue, depApiWatchField, config, setValue]);
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
+    const cfg = configRef.current;
+    if (!hasDependentApiConfig(cfg) || !cfg.dependentApiConfig || !depApiWatchField) return;
+    resetField();
+  }, [depApiWatchValue, depApiWatchField, resetField]);
 
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] = cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) cfg = { ...cfg, options: matchedOptions };
     }
@@ -683,27 +756,9 @@ export function ActionFormField({ config }: { config: FormFieldConfig }) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals": return String(conditionValue) === String(value);
-      case "notEquals": return String(conditionValue) !== String(value);
-      case "contains": return String(conditionValue || "").includes(value || "");
-      case "notEmpty": return !!conditionValue && conditionValue !== "";
-      case "empty": return !conditionValue || conditionValue === "";
-      case "in": return (value || "").split(",").map((v: string) => v.trim()).includes(String(conditionValue));
-      case "isTrue": return conditionValue === true || conditionValue === "true";
-      case "isFalse": return conditionValue === false || conditionValue === "false" || !conditionValue;
-      default: return true;
-    }
-  })();
-
   useEffect(() => {
-    if (!visible && config.condition) {
-      setValue(config.name, resetFieldValueForConfig(config));
-    }
-  }, [visible, config.condition, config.defaultValue, config.name, setValue]);
+    if (!visible && config.condition) resetField();
+  }, [visible, config.condition, resetField]);
 
   if (!visible) return null;
 
@@ -814,9 +869,8 @@ import {
   CommandGroup,
   CommandInput,
 } from "@/components/ui/command";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncComboboxField({
   config,
@@ -828,6 +882,7 @@ export function AsyncComboboxField({
 
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const { options, isLoading: loading } = useAsyncOptions({
     apiConfig: config.apiConfig,
     initialOptions: config.options,
@@ -850,16 +905,19 @@ export function AsyncComboboxField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -899,6 +957,12 @@ export function AsyncComboboxField({
                       setValue(config.name, o.value);
                       const extras = getExtraKeyValues(config.name, o);
                       Object.entries(extras).forEach(([k, val]) => setValue(k, val));
+                      // Clear configured extras the chosen option doesn't carry
+                      // (a static option has no \`_raw\`), so none go stale.
+                      for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                        const synthetic = \`\${config.name}__\${key}\`;
+                        if (!(synthetic in extras)) setValue(synthetic, "");
+                      }
                       setOpen(false);
                     }}
                     disabled={o.disabled}
@@ -920,7 +984,7 @@ export function AsyncComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -948,10 +1012,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncMultiComboboxField({
   config,
@@ -966,6 +1029,9 @@ export function AsyncMultiComboboxField({
     initialOptions: config.options,
   });
   const selected: string[] = (values[config.name] as string[]) || [];
+  const isDisabled = !!(config.disabled || loading);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
   const optionsWithGhosts = useMemo(
     () => mergeGhostOptionsForMultiValues(options, selected),
     [options, selected],
@@ -1008,20 +1074,34 @@ export function AsyncMultiComboboxField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled || loading}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {loading ? (
@@ -1030,33 +1110,43 @@ export function AsyncMultiComboboxField({
                   Loading...
                 </>
               ) : selected.length > 0 ? (
-                selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {optionsWithGhosts.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))
+                selected.map((v) => {
+                  const label = optionsWithGhosts.find((o) => o.value === v)?.label || v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={\`Remove \${label}\`}
+                        disabled={isDisabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!isDisabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
               ) : (
                 <span>{config.placeholder || "Select options"}</span>
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}
@@ -1094,7 +1184,7 @@ export function AsyncMultiComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1110,10 +1200,9 @@ import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOpt
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 
 export function AsyncMultiSelectField({
   config,
@@ -1128,6 +1217,9 @@ export function AsyncMultiSelectField({
     apiConfig: config.apiConfig,
     initialOptions: config.options,
   });
+  const isDisabled = !!(config.disabled || isLoading);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
   const filtered = useMemo(() => filterOptions(searchTerm), [filterOptions, searchTerm]);
 
   const syncExtras = (newValues: string[]) => {
@@ -1159,20 +1251,34 @@ export function AsyncMultiSelectField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled || isLoading}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {isLoading ? (
@@ -1184,10 +1290,15 @@ export function AsyncMultiSelectField({
                 selected.map((v) => (
                   <Badge key={v} variant="secondary" className="me-1">
                     {getLabel(v)}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="ms-1 rounded-full"
+                    <button
+                      type="button"
+                      aria-label={\`Remove \${getLabel(v)}\`}
+                      disabled={isDisabled}
+                      className="ms-1 rounded-full disabled:pointer-events-none"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -1195,18 +1306,11 @@ export function AsyncMultiSelectField({
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        removeValue(v);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          removeValue(v);
-                        }
+                        if (!isDisabled) removeValue(v);
                       }}
                     >
                       <X className="h-3 w-3" />
-                    </span>
+                    </button>
                   </Badge>
                 ))
               ) : (
@@ -1214,9 +1318,9 @@ export function AsyncMultiSelectField({
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <div className="p-2 border-b border-border">
             <Input
               placeholder="Search..."
@@ -1233,9 +1337,9 @@ export function AsyncMultiSelectField({
             ) : (
               filtered.map((o) => (
                 <button
-                key={o.value}
+                  key={o.value}
                   type="button"
-                className={cn(
+                  className={cn(
                     "w-full flex items-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent",
                     o.disabled && "opacity-50 cursor-not-allowed",
                   )}
@@ -1258,7 +1362,7 @@ export function AsyncMultiSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1283,8 +1387,7 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncSelectField({
   config,
@@ -1302,14 +1405,14 @@ export function AsyncSelectField({
     : undefined;
   const displayLabel = matchedOption?.label ?? value;
   const optionsForSelect = mergeGhostOptionForSingle(options, value);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <div className="relative">
         <Select
@@ -1325,7 +1428,7 @@ export function AsyncSelectField({
             }
           }}
         >
-          <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+          <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
             <SelectValue placeholder={config.placeholder || "Select an option"}>
               {value ? displayLabel : (config.placeholder || "Select an option")}
             </SelectValue>
@@ -1345,7 +1448,7 @@ export function AsyncSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1356,10 +1459,11 @@ import type { CheckboxFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div
       className={cn(
@@ -1368,13 +1472,14 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
       )}
     >
       <Checkbox
+        {...a11y.controlProps}
         checked={values[config.name] as boolean}
         onCheckedChange={(v) => setValue(config.name, v)}
         disabled={config.disabled}
       />
       <div className="space-y-1 leading-none">
         {(config.checkboxLabel || config.label) && (
-          <Label className="cursor-pointer">
+          <Label htmlFor={a11y.controlId} className="cursor-pointer">
             {config.checkboxLabel || config.label}
             {config.required && (
               <span className="text-destructive ms-1">*</span>
@@ -1385,7 +1490,7 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
           <FieldDescription>{config.description}</FieldDescription>
         )}
       </div>
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1396,7 +1501,7 @@ import type { CheckboxGroupFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function CheckboxGroupField({
   config,
@@ -1405,10 +1510,12 @@ export function CheckboxGroupField({
 }) {
   const { values, errors, setValue } = useActionFormContext();
   const selected: string[] = (values[config.name] as string[]) || [];
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   return (
     <div className={cn("space-y-3", config.className)}>
       {config.label && (
-        <Label>
+        <Label id={labelId}>
           {config.label}
           {config.required && <span className="text-destructive ms-1">*</span>}
         </Label>
@@ -1417,18 +1524,23 @@ export function CheckboxGroupField({
         <FieldDescription>{config.description}</FieldDescription>
       )}
       <div
+        id={a11y.controlId}
+        role="group"
+        aria-labelledby={config.label ? labelId : undefined}
+        aria-describedby={a11y.controlProps["aria-describedby"]}
         className={cn(
           "space-y-2",
           config.orientation === "horizontal" &&
             "flex flex-wrap gap-4 space-y-0",
         )}
       >
-        {config.options.map((o) => (
+        {config.options.map((o, i) => (
           <div
             key={o.value}
             className="flex flex-row items-start space-x-3 space-y-0"
           >
             <Checkbox
+              id={\`\${a11y.controlId}-\${i}\`}
               checked={selected.includes(o.value)}
               disabled={config.disabled || o.disabled}
               onCheckedChange={(c) =>
@@ -1441,7 +1553,7 @@ export function CheckboxGroupField({
               }
             />
             <div className="space-y-0.5 leading-none">
-              <Label className="font-normal cursor-pointer">{o.label}</Label>
+              <Label htmlFor={\`\${a11y.controlId}-\${i}\`} className="font-normal cursor-pointer">{o.label}</Label>
               {o.description && (
                 <p className="text-xs text-muted-foreground">{o.description}</p>
               )}
@@ -1449,7 +1561,7 @@ export function CheckboxGroupField({
           </div>
         ))}
       </div>
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1474,29 +1586,32 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const v = values[config.name] as string;
 
   const [open, setOpen] = useState(false);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -1523,6 +1638,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
                   <CommandItem
                     key={o.value}
                     value={o.value}
+                    keywords={[o.label]}
                     onSelect={() => {
                       setValue(config.name, o.value);
                       setOpen(false);
@@ -1546,7 +1662,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1584,11 +1700,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 function TimeScroller({
   value,
@@ -1671,19 +1786,24 @@ export function DateField({ config }: { config: DateFieldConfig }) {
   const setTime = (h: number, m: number, s: number) => {
     const n = new Date(cur ?? new Date());
     n.setHours(h, m, s, 0);
+    // With no day picked yet this falls back to today, which may be disabled
+    // (e.g. minDate tomorrow) — never store a day the calendar wouldn't allow.
+    if (dis(n)) return;
     setValue(config.name, n.toISOString());
   };
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             className={cn(
               "w-full ps-3 text-start font-normal",
@@ -1711,6 +1831,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   size="icon"
                   className="h-8 w-8"
                   type="button"
+                  aria-label="Previous month"
                   onClick={() =>
                     setCalMonth(
                       (p) => new Date(p.getFullYear(), p.getMonth() - 1),
@@ -1770,6 +1891,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   size="icon"
                   className="h-8 w-8"
                   type="button"
+                  aria-label="Next month"
                   onClick={() =>
                     setCalMonth(
                       (p) => new Date(p.getFullYear(), p.getMonth() + 1),
@@ -1856,7 +1978,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -1873,21 +1995,25 @@ export function EmptyField({ config }: { config: EmptyFieldConfig }) {
   );
 }
 `;
-export const action_forms_fields_FileFieldRaw = `import { useCallback, useState } from "react";
+export const action_forms_fields_FileFieldRaw = `import { useCallback, useRef, useState } from "react";
 import { Upload, X, File as FileIcon, Image as ImageIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { FileFieldConfig } from "@/forms/types/types";
 import { useActionFormContext } from "../ActionFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 import { formatFileSize } from "@/forms/utils/fileFieldHelpers";
 
 export function FileField({ config }: { config: FileFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const [dragActive, setDragActive] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const openPicker = () => {
+    if (!config.disabled) inputRef.current?.click();
+  };
   const validate = useCallback(
     (f: File): string | null => {
       if (config.validation?.maxSize && f.size > config.validation.maxSize)
@@ -1925,12 +2051,22 @@ export function FileField({ config }: { config: FileFieldConfig }) {
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
+      {/* The real <input> is hidden, so the drop zone is the keyboard target. */}
       <div
+        role="button"
+        tabIndex={config.disabled ? -1 : 0}
+        aria-disabled={config.disabled || undefined}
+        aria-describedby={a11y.controlProps["aria-describedby"]}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openPicker();
+          }
+        }}
         className={cn(
           "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
           dragActive
@@ -1952,13 +2088,11 @@ export function FileField({ config }: { config: FileFieldConfig }) {
           setDragActive(false);
           handleFiles(Array.from(e.dataTransfer.files));
         }}
-        onClick={() =>
-          !config.disabled &&
-          document.getElementById(\`af-\${config.name}\`)?.click()
-        }
+        onClick={openPicker}
       >
         <input
-          id={\`af-\${config.name}\`}
+          {...a11y.controlProps}
+          ref={inputRef}
           type="file"
           className="hidden"
           accept={config.accept}
@@ -1997,6 +2131,8 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={\`Remove \${f.name}\`}
+                disabled={config.disabled}
                 onClick={() => removeFile(i)}
               >
                 <X className="h-4 w-4" />
@@ -2008,7 +2144,7 @@ export function FileField({ config }: { config: FileFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2040,15 +2176,16 @@ export { InfiniteComboboxField } from "./InfiniteComboboxField";
 export { InfiniteMultiSelectField } from "./InfiniteMultiSelectField";
 export { InfiniteMultiComboboxField } from "./InfiniteMultiComboboxField";
 `;
-export const action_forms_fields_InfiniteComboboxFieldRaw = `import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { useEffect, useState, useMemo } from "react";
+export const action_forms_fields_InfiniteComboboxFieldRaw = `import { useState, useMemo } from "react";
+import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import type { InfiniteComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionForSingle } from "@/forms/utils/watchPopulate";
-import { cn } from "@/lib/utils";
+
+import { useActionFormContext } from "../ActionFormContext";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
-import { useActionFormContext } from "../ActionFormContext";
 
 import {
   Command,
@@ -2063,9 +2200,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteComboboxField({
   config,
@@ -2074,8 +2210,9 @@ export function InfiniteComboboxField({
 }) {
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const v = values[config.name] as string;
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   const {
     options,
@@ -2094,28 +2231,27 @@ export function InfiniteComboboxField({
     [options, v],
   );
 
-  useEffect(() => {
-    if (!v) {
-      setSelectedLabel("");
-      return;
-    }
-    const option = options.find((o) => o.value === v);
-    setSelectedLabel(option?.label ?? String(v));
-  }, [v, options]);
+  const selectedLabel = v
+    ? options.find((o) => o.value === v)?.label ??
+      (picked?.value === v ? picked.label : String(v))
+    : "";
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -2150,7 +2286,7 @@ export function InfiniteComboboxField({
                     value={o.value}
                     onSelect={() => {
                       setValue(config.name, o.value);
-                      setSelectedLabel(o.label);
+                      setPicked({ value: o.value, label: o.label });
                       const extras = getExtraKeyValues(config.name, o);
                       Object.entries(extras).forEach(([k, val]) => setValue(k, val));
                       setOpen(false);
@@ -2182,7 +2318,7 @@ export function InfiniteComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2194,7 +2330,7 @@ import type { InfiniteMultiComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionsForMultiValues } from "@/forms/utils/watchPopulate";
 import { cn } from "@/lib/utils";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
-import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
+import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 import { useActionFormContext } from "../ActionFormContext";
 
 import {
@@ -2210,10 +2346,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiComboboxField({
   config,
@@ -2238,10 +2373,32 @@ export function InfiniteMultiComboboxField({
     () => mergeGhostOptionsForMultiValues(options, selected),
     [options, selected],
   );
-  const applyExtrasFromValues = (nextValues: string[]) => {
-    const selectedOptions = mergeGhostOptionsForMultiValues(options, nextValues).filter(
-      (o) => nextValues.includes(o.value),
-    );
+  const isDisabled = !!config.disabled;
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
+
+  // value → full option (incl. \`_raw\`) for every selected item, so extras
+  // survive a search that drops them from the current page of options.
+  const [known, setKnown] = useState<Map<string, InfiniteOption>>(() => new Map());
+  // Seed the map from each loaded page (e.g. initial values arriving with data).
+  const [seededFrom, setSeededFrom] = useState(options);
+  if (seededFrom !== options) {
+    setSeededFrom(options);
+    const found = options.filter((o) => selected.includes(o.value));
+    if (found.length) {
+      setKnown((prev) => {
+        const next = new Map(prev);
+        for (const o of found) next.set(o.value, o);
+        return next;
+      });
+    }
+  }
+
+  const applyExtrasFromValues = (nextValues: string[], nextKnown: Map<string, InfiniteOption>) => {
+    const ghosts = mergeGhostOptionsForMultiValues(options, nextValues);
+    const selectedOptions = nextValues
+      .map((v) => nextKnown.get(v) ?? ghosts.find((o) => o.value === v))
+      .filter((o): o is InfiniteOption => !!o);
     const extras = getExtraKeyValuesFromOptions(config.name, selectedOptions);
     const prefix = \`\${config.name}__\`;
     Object.keys(values).forEach((k) => {
@@ -2250,67 +2407,103 @@ export function InfiniteMultiComboboxField({
     Object.entries(extras).forEach(([k, val]) => setValue(k, val));
   };
 
-  const toggle = (v: string) => {
+  const toggle = (option: InfiniteOption) => {
+    const v = option.value;
     const nv = selected.includes(v)
       ? selected.filter((x) => x !== v)
       : [...selected, v];
     if (config.maxItems && nv.length > config.maxItems) return;
+    const nextKnown = new Map(known);
+    if (selected.includes(v)) nextKnown.delete(v);
+    // A ghost option (no \`_raw\`) must not replace a remembered full one.
+    else if (!nextKnown.has(v) || "_raw" in option) nextKnown.set(v, option);
+    setKnown(nextKnown);
     setValue(config.name, nv);
-    applyExtrasFromValues(nv);
+    applyExtrasFromValues(nv, nextKnown);
   };
   const remove = (v: string) => {
     const nv = selected.filter((x) => x !== v);
+    const nextKnown = new Map(known);
+    nextKnown.delete(v);
+    setKnown(nextKnown);
     setValue(config.name, nv);
-    applyExtrasFromValues(nv);
+    applyExtrasFromValues(nv, nextKnown);
   };
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selected.length > 0 ? (
-                selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {optionsForList.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))
+                selected.map((v) => {
+                  const label =
+                    known.get(v)?.label ||
+                    optionsForList.find((o) => o.value === v)?.label ||
+                    v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={\`Remove \${label}\`}
+                        disabled={isDisabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!isDisabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
               ) : (
                 <span>{config.placeholder || "Select options"}</span>
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}
@@ -2330,7 +2523,7 @@ export function InfiniteMultiComboboxField({
                   <CommandItem
                     key={o.value}
                     value={o.value}
-                    onSelect={() => toggle(o.value)}
+                    onSelect={() => toggle(o)}
                     disabled={o.disabled}
                   >
                     <Check
@@ -2360,7 +2553,7 @@ export function InfiniteMultiComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2381,9 +2574,8 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiSelectField({
   config,
@@ -2392,8 +2584,13 @@ export function InfiniteMultiSelectField({
 }) {
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedOptions, setSelectedOptions] = useState<Map<string, string>>(new Map());
+  // value → full option (incl. \`_raw\`) for every selected item, so labels and
+  // extras survive a search that drops them from the current page of options.
+  const [selectedOptions, setSelectedOptions] = useState<Map<string, InfiniteOption>>(() => new Map());
   const selected: string[] = (values[config.name] as string[]) || [];
+  const isDisabled = !!config.disabled;
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
   const {
     options,
     isLoading,
@@ -2407,8 +2604,24 @@ export function InfiniteMultiSelectField({
     pageSize: config.apiConfig?.pageSize,
   });
 
-  const syncExtras = (newValues: string[]) => {
-    const selectedOpts = options.filter((o) => newValues.includes(o.value));
+  // Seed the map from each loaded page (e.g. initial values arriving with data).
+  const [seededFrom, setSeededFrom] = useState(options);
+  if (seededFrom !== options) {
+    setSeededFrom(options);
+    const found = options.filter((o) => selected.includes(o.value));
+    if (found.length) {
+      setSelectedOptions((prev) => {
+        const next = new Map(prev);
+        for (const o of found) next.set(o.value, o);
+        return next;
+      });
+    }
+  }
+
+  const syncExtras = (newValues: string[], known: Map<string, InfiniteOption>) => {
+    const selectedOpts = newValues
+      .map((v) => known.get(v) ?? options.find((o) => o.value === v))
+      .filter((o): o is InfiniteOption => !!o);
     const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
     Object.entries(extras).forEach(([k, val]) => setValue(k, val));
     for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
@@ -2422,51 +2635,70 @@ export function InfiniteMultiSelectField({
       ? selected.filter((x) => x !== option.value)
       : [...selected, option.value];
     if (config.maxItems && nv.length > config.maxItems) return;
-    setValue(config.name, nv);
-    syncExtras(nv);
     const newSelected = new Map(selectedOptions);
     if (selected.includes(option.value)) newSelected.delete(option.value);
-    else newSelected.set(option.value, option.label);
+    else newSelected.set(option.value, option);
     setSelectedOptions(newSelected);
+    setValue(config.name, nv);
+    syncExtras(nv, newSelected);
   };
   const removeValue = (value: string) => {
     const nv = selected.filter((x) => x !== value);
-    setValue(config.name, nv);
-    syncExtras(nv);
     const newSelected = new Map(selectedOptions);
     newSelected.delete(value);
     setSelectedOptions(newSelected);
+    setValue(config.name, nv);
+    syncExtras(nv, newSelected);
   };
   const getLabel = (value: string) =>
-    selectedOptions.get(value) || options.find((o) => o.value === value)?.label || value;
+    selectedOptions.get(value)?.label || options.find((o) => o.value === value)?.label || value;
 
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !isDisabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={isDisabled || undefined}
+            tabIndex={isDisabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (isDisabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              isDisabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selected.length > 0 ? (
                 selected.map((v) => (
                   <Badge key={v} variant="secondary" className="me-1">
                     {getLabel(v)}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="ms-1 rounded-full"
+                    <button
+                      type="button"
+                      aria-label={\`Remove \${getLabel(v)}\`}
+                      disabled={isDisabled}
+                      className="ms-1 rounded-full disabled:pointer-events-none"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -2474,18 +2706,11 @@ export function InfiniteMultiSelectField({
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        removeValue(v);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          removeValue(v);
-                        }
+                        if (!isDisabled) removeValue(v);
                       }}
                     >
                       <X className="h-3 w-3" />
-                    </span>
+                    </button>
                   </Badge>
                 ))
               ) : (
@@ -2493,9 +2718,9 @@ export function InfiniteMultiSelectField({
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <div className="p-2 border-b border-border">
             <Input
               placeholder="Search..."
@@ -2549,7 +2774,7 @@ export function InfiniteMultiSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2577,8 +2802,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteSelectField({
   config,
@@ -2605,14 +2829,14 @@ export function InfiniteSelectField({
     : undefined;
   const displayLabel = matchedOption?.label ?? value;
   const optionsForSelect = mergeGhostOptionForSingle(options, value);
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Select
         value={value}
@@ -2626,7 +2850,7 @@ export function InfiniteSelectField({
           }
         }}
       >
-        <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+        <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
           <SelectValue placeholder={config.placeholder || "Select an option"}>
             {value ? displayLabel : (config.placeholder || "Select an option")}
           </SelectValue>
@@ -2673,7 +2897,7 @@ export function InfiniteSelectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2698,10 +2922,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function MultiComboboxField({
   config,
@@ -2711,6 +2934,8 @@ export function MultiComboboxField({
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
   const selected: string[] = (values[config.name] as string[]) || [];
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
   const toggle = (v: string) => {
     const nv = selected.includes(v)
       ? selected.filter((x) => x !== v)
@@ -2726,50 +2951,74 @@ export function MultiComboboxField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !config.disabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={config.disabled || undefined}
+            tabIndex={config.disabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (config.disabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-between",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-between cursor-pointer",
               !selected.length && "text-muted-foreground",
+              config.disabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selected.length > 0 ? (
-                selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {config.options.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))
+                selected.map((v) => {
+                  const label = config.options.find((o) => o.value === v)?.label || v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={\`Remove \${label}\`}
+                        disabled={config.disabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!config.disabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
               ) : (
                 <span>{config.placeholder || "Select options"}</span>
               )}
             </div>
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent id={listId} className="w-full p-0" align="start">
           <Command>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}
@@ -2783,6 +3032,7 @@ export function MultiComboboxField({
                   <CommandItem
                     key={o.value}
                     value={o.value}
+                    keywords={[o.label]}
                     onSelect={() => toggle(o.value)}
                     disabled={o.disabled}
                   >
@@ -2805,7 +3055,7 @@ export function MultiComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -2822,11 +3072,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
+
 export function MultiselectField({
   config,
 }: {
@@ -2835,6 +3085,8 @@ export function MultiselectField({
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
   const selected: string[] = (values[config.name] as string[]) || [];
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const listId = \`\${a11y.controlId}-list\`;
   const toggle = (v: string) => {
     const nv = selected.includes(v)
       ? selected.filter((x) => x !== v)
@@ -2850,49 +3102,73 @@ export function MultiselectField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(o) => setOpen(o && !config.disabled)}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <div
+            {...a11y.controlProps}
+            role="combobox"
+            aria-controls={listId}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-disabled={config.disabled || undefined}
+            tabIndex={config.disabled ? -1 : 0}
+            onKeyDown={(e) => {
+              // Ignore keys bubbling up from the remove buttons inside.
+              if (config.disabled || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
             className={cn(
-              "w-full min-h-10 h-auto justify-start",
+              buttonVariants({ variant: "outline" }),
+              "w-full min-h-10 h-auto justify-start cursor-pointer",
               !selected.length && "text-muted-foreground",
+              config.disabled && "pointer-events-none opacity-50",
             )}
-            disabled={config.disabled}
           >
             {selected.length > 0 ? (
               <div className="flex flex-wrap gap-1">
-                {selected.map((v) => (
-                  <Badge key={v} variant="secondary" className="me-1">
-                    {config.options.find((o) => o.value === v)?.label || v}
-                    <button
-                      className="ms-1 rounded-full"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        remove(v);
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))}
+                {selected.map((v) => {
+                  const label = config.options.find((o) => o.value === v)?.label || v;
+                  return (
+                    <Badge key={v} variant="secondary" className="me-1">
+                      {label}
+                      <button
+                        type="button"
+                        aria-label={\`Remove \${label}\`}
+                        disabled={config.disabled}
+                        className="ms-1 rounded-full disabled:pointer-events-none"
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!config.disabled) remove(v);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })}
               </div>
             ) : (
               config.placeholder || "Select options"
             )}
-          </Button>
+          </div>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-2" align="start">
+        <PopoverContent id={listId} className="w-full p-2" align="start">
           <div className="space-y-2">
             {config.options.map((o) => (
               <div
@@ -2917,7 +3193,7 @@ export function MultiselectField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3058,34 +3334,38 @@ import type { RadioFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function RadioField({ config }: { config: RadioFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
   const isH = config.orientation === "horizontal";
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   return (
     <div className={cn("space-y-3", config.className)}>
       {config.label && (
-        <Label>
+        <Label id={labelId}>
           {config.label}
           {config.required && <span className="text-destructive ms-1">*</span>}
         </Label>
       )}
       <RadioGroup
+        {...a11y.controlProps}
+        aria-labelledby={config.label ? labelId : undefined}
         onValueChange={(v) => setValue(config.name, v)}
         value={values[config.name] as string}
         className={cn(isH ? "flex flex-wrap gap-4" : "flex flex-col space-y-2")}
         disabled={config.disabled}
       >
-        {config.options.map((o) => (
+        {config.options.map((o, i) => (
           <div key={o.value} className="flex items-center space-x-2">
             <RadioGroupItem
               value={o.value}
-              id={\`a-\${config.name}-\${o.value}\`}
+              id={\`\${a11y.controlId}-\${i}\`}
               disabled={o.disabled}
             />
             <Label
-              htmlFor={\`a-\${config.name}-\${o.value}\`}
+              htmlFor={\`\${a11y.controlId}-\${i}\`}
               className={cn(
                 "font-normal cursor-pointer",
                 o.disabled && "opacity-50",
@@ -3104,7 +3384,7 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3120,25 +3400,24 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Select
         onValueChange={(v) => setValue(config.name, v)}
         value={values[config.name] as string}
         disabled={config.disabled}
       >
-        <SelectTrigger>
+        <SelectTrigger {...a11y.controlProps}>
           <SelectValue placeholder={config.placeholder || "Select an option"} />
         </SelectTrigger>
         <SelectContent>
@@ -3152,7 +3431,7 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3163,10 +3442,11 @@ import type { SwitchFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SwitchField({ config }: { config: SwitchFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div
       className={cn(
@@ -3176,7 +3456,7 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
     >
       <div className="space-y-0.5">
         {(config.switchLabel || config.label) && (
-          <Label className="text-base">
+          <Label htmlFor={a11y.controlId} className="text-base">
             {config.switchLabel || config.label}
           </Label>
         )}
@@ -3185,11 +3465,12 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
         )}
       </div>
       <Switch
+        {...a11y.controlProps}
         checked={values[config.name] as boolean}
         onCheckedChange={(v) => setValue(config.name, v)}
         disabled={config.disabled}
       />
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3200,7 +3481,7 @@ import type { SwitchGroupFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SwitchGroupField({
   config,
@@ -3209,10 +3490,12 @@ export function SwitchGroupField({
 }) {
   const { values, errors, setValue } = useActionFormContext();
   const vals = (values[config.name] as Record<string, boolean>) || {};
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   return (
     <div className={cn("space-y-3", config.className)}>
       {config.label && (
-        <Label>
+        <Label id={labelId}>
           {config.label}
           {config.required && <span className="text-destructive ms-1">*</span>}
         </Label>
@@ -3220,19 +3503,26 @@ export function SwitchGroupField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <div className="space-y-3">
-        {config.options.map((o) => (
+      <div
+        id={a11y.controlId}
+        role="group"
+        aria-labelledby={config.label ? labelId : undefined}
+        aria-describedby={a11y.controlProps["aria-describedby"]}
+        className="space-y-3"
+      >
+        {config.options.map((o, i) => (
           <div
             key={o.value}
             className="flex flex-row items-center justify-between rounded-lg border border-border p-3"
           >
             <div className="space-y-0.5">
-              <Label className="font-normal cursor-pointer">{o.label}</Label>
+              <Label htmlFor={\`\${a11y.controlId}-\${i}\`} className="font-normal cursor-pointer">{o.label}</Label>
               {o.description && (
                 <p className="text-xs text-muted-foreground">{o.description}</p>
               )}
             </div>
             <Switch
+              id={\`\${a11y.controlId}-\${i}\`}
               checked={vals[o.value] || false}
               disabled={config.disabled || o.disabled}
               onCheckedChange={(c) =>
@@ -3242,7 +3532,7 @@ export function SwitchGroupField({
           </div>
         ))}
       </div>
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3251,21 +3541,21 @@ export const action_forms_fields_TextareaFieldRaw = `import { cn } from "@/lib/u
 import { useActionFormContext } from "../ActionFormContext";
 import type { TextareaFieldConfig } from "@/forms/types/types";
 
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function TextareaField({ config }: { config: TextareaFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Textarea
+        {...a11y.controlProps}
         placeholder={config.placeholder}
         disabled={config.disabled}
         rows={config.rows || 4}
@@ -3275,7 +3565,7 @@ export function TextareaField({ config }: { config: TextareaFieldConfig }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }
@@ -3288,8 +3578,7 @@ import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 type Config = TextFieldConfig | NumberFieldConfig;
 
@@ -3300,15 +3589,16 @@ export function TextField({ config }: { config: Config }) {
   const isNum = config.type === "number";
   const min = isNum ? (config as NumberFieldConfig).min : undefined;
   const max = isNum ? (config as NumberFieldConfig).max : undefined;
+  const a11y = useFieldA11y({ invalid: !!e?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Input
+        {...a11y.controlProps}
         type={config.type}
         placeholder={config.placeholder}
         disabled={config.disabled}
@@ -3333,7 +3623,7 @@ export function TextField({ config }: { config: Config }) {
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      {e?.[0] && <p className="text-sm font-medium text-destructive">{e[0]}</p>}
+      <FieldError id={a11y.errorId} error={e?.[0]} />
     </div>
   );
 }
@@ -3627,6 +3917,9 @@ export class FormFieldErrorBoundary extends Component<Props, State> {
 export function validateFieldConfig(config: any): string | null {
   if (!config) return "Field config is undefined";
   if (!config.name || typeof config.name !== "string") return "Field name is missing or invalid";
+  // Names are flat keys throughout the engine (defaults, zod shape, submit
+  // values); RHF would store "a.b" nested and validation would silently miss it.
+  if (config.name.includes(".")) return \`Field name "\${config.name}" can't contain "." — use a flat name like "\${config.name.replace(/\\./g, "_")}"\`;
   if (!config.type || typeof config.type !== "string") return "Field type is missing or invalid";
 
   // Validate that option-based fields have an options array
@@ -3710,7 +4003,7 @@ export const hooks_useInfiniteOptionsRaw = `"use client";
  * \`hooks.ts\` through \`FormTransportProvider\` — do not edit this file.
  * See AI_AGENT_RULES § R-53 / § R-54.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { AsyncApiConfig, FieldOption } from "../types/types";
 import { useFormTransport } from "../transport/context";
@@ -3790,6 +4083,26 @@ export interface UseAsyncOptionsProps {
 /**
  * Fetches a flat list of options once when the component mounts (or when the source changes).
  */
+/**
+ * What identifies an options source in the query cache. The URL alone is not
+ * enough: two fields can hit the same endpoint with different methods, params
+ * or response mappings and would read each other's mapped options. An API
+ * source is keyed by its whole request + mapping description; a custom
+ * \`fetchOptions\` (a function, not serialisable) by this hook instance.
+ */
+function useOptionsSourceKey(fetchOptions: unknown, apiConfig: { _watchValue?: unknown } | undefined): string {
+  const instance = useId();
+  return useMemo(() => {
+    if (fetchOptions || !apiConfig) return \`custom:\${instance}\`;
+    try {
+      const { _watchValue: _ignored, ...request } = apiConfig;
+      return \`api:\${JSON.stringify(request)}\`;
+    } catch {
+      return \`custom:\${instance}\`;
+    }
+  }, [fetchOptions, apiConfig, instance]);
+}
+
 export function useAsyncOptions({
   fetchOptions,
   apiConfig,
@@ -3798,6 +4111,7 @@ export function useAsyncOptions({
   const { transport, adapter } = useFormTransport();
   const watchValue = apiConfig?._watchValue;
   const hasSource = !!fetchOptions || !!apiConfig?.url;
+  const sourceKey = useOptionsSourceKey(fetchOptions, apiConfig);
 
   const run = useCallback(
     async (signal?: AbortSignal): Promise<InfiniteOption[]> => {
@@ -3816,7 +4130,7 @@ export function useAsyncOptions({
   );
 
   const { data, isLoading, error } = adapter.useAsyncQuery({
-    key: ["async-options", apiConfig?.url ?? "custom", watchValue ?? ""],
+    key: ["async-options", sourceKey, watchValue ?? ""],
     enabled: hasSource,
     run,
   });
@@ -3869,6 +4183,7 @@ export function useInfiniteOptions({
   enabled = true,
 }: UseInfiniteOptionsProps) {
   const { transport, adapter } = useFormTransport();
+  const sourceKey = useOptionsSourceKey(fetchOptions, apiConfig);
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedTerm, setDebouncedTerm] = useState("");
 
@@ -3923,7 +4238,7 @@ export function useInfiniteOptions({
 
   const { pages, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
     adapter.useInfiniteQuery({
-      key: ["infinite-options", apiConfig?.url ?? "custom", watchValue ?? "", cacheKey],
+      key: ["infinite-options", sourceKey, watchValue ?? "", cacheKey],
       enabled: enabled && !!resolvedFetch,
       run,
     });
@@ -4060,9 +4375,12 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
+                    ref={field.ref}
+                    type="button"
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
+                    aria-required={config.required || undefined}
                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                     disabled={config.disabled || isLoading}
                   >
@@ -4095,11 +4413,17 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
                           key={option.value}
                           value={option.value}
                           onSelect={() => {
-                            form.setValue(config.name, option.value);
+                            field.onChange(option.value);
                             const extras = getExtraKeyValues(config.name, option);
                             Object.entries(extras).forEach(([k, v]) =>
                               form.setValue(k, v, { shouldDirty: false }),
                             );
+                            // Configured keys the chosen option doesn't carry (e.g. a static
+                            // option without \`_raw\`) are cleared, so no stale extras survive.
+                            for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                              const synthetic = \`\${config.name}__\${key}\`;
+                              if (!(synthetic in extras)) form.setValue(synthetic, "", { shouldDirty: false });
+                            }
                             setOpen(false);
                           }}
                           disabled={option.disabled}
@@ -4124,7 +4448,7 @@ export function AsyncComboboxField({ config }: AsyncComboboxFieldProps) {
 `;
 export const react_hook_form_fields_AsyncMultiComboboxFieldRaw = `"use client";
 
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -4135,7 +4459,7 @@ import { mergeGhostOptionsForMultiValues } from "../../utils/watchPopulate";
 import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
@@ -4151,6 +4475,7 @@ interface AsyncMultiComboboxFieldProps {
 export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
   const selectedValues = (form.watch(config.name) as string[]) || [];
 
@@ -4214,6 +4539,8 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
         const getLabel = (value: string) =>
           optionsWithGhosts.find((o) => o.value === value)?.label || value;
 
+        const disabled = config.disabled || isLoading;
+
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && (
@@ -4222,15 +4549,33 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled || isLoading}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={disabled || undefined}
+                    tabIndex={disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {isLoading ? (
@@ -4243,9 +4588,18 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
                             <button
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                              type="button"
+                              aria-label={\`Remove \${getLabel(value)}\`}
+                              disabled={disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (disabled) return;
+                                removeValue(value);
+                              }}
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -4256,10 +4610,10 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} value={searchTerm} onValueChange={setSearchTerm} />
                   <CommandList className="max-h-[300px]">
@@ -4292,7 +4646,7 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
 `;
 export const react_hook_form_fields_AsyncMultiSelectFieldRaw = `"use client";
 
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -4303,7 +4657,7 @@ import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOpt
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
@@ -4316,6 +4670,7 @@ interface AsyncMultiSelectFieldProps {
 export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
 
   const { options, isLoading, filterOptions } = useAsyncOptions({
@@ -4361,6 +4716,8 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
 
         const getLabel = (value: string) => options.find((o) => o.value === value)?.label || value;
 
+        const disabled = config.disabled || isLoading;
+
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && (
@@ -4369,15 +4726,33 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled || isLoading}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={disabled || undefined}
+                    tabIndex={disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {isLoading ? (
@@ -4389,22 +4764,22 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                         selectedValues.map((value) => (
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                            <button
+                              type="button"
+                              aria-label={\`Remove \${getLabel(value)}\`}
+                              disabled={disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  removeValue(value);
-                                }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (disabled) return;
+                                removeValue(value);
                               }}
                             >
                               <X className="h-3 w-3" />
-                            </span>
+                            </button>
                           </Badge>
                         ))
                       ) : (
@@ -4412,10 +4787,10 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border">
                   <Input placeholder="Search..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-8" />
                 </div>
@@ -4530,7 +4905,11 @@ export function AsyncSelectField({ config }: AsyncSelectFieldProps) {
                 }}
               >
                 <FormControl>
-                  <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+                  <SelectTrigger
+                    ref={field.ref}
+                    aria-required={config.required || undefined}
+                    className={cn("w-full", !value && "text-muted-foreground")}
+                  >
                     <SelectValue placeholder={config.placeholder || "Select an option"}>
                       {value ? displayLabel : (config.placeholder || "Select an option")}
                     </SelectValue>
@@ -4593,6 +4972,8 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
         <FormItem className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <FormControl>
             <Checkbox
+              ref={field.ref}
+              aria-required={config.required || undefined}
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={config.disabled}
@@ -4616,6 +4997,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
 `;
 export const react_hook_form_fields_CheckboxGroupFieldRaw = `"use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -4635,6 +5017,7 @@ interface CheckboxGroupFieldProps {
 
 export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
   const form = useFormContext();
+  const labelId = \`\${useId()}-label\`;
 
   return (
     <FormField
@@ -4643,17 +5026,21 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
           {config.label && (
-            <FormLabel>
+            <FormLabel id={labelId}>
               {config.label}
               {config.required && <span className="text-destructive ml-1">*</span>}
             </FormLabel>
           )}
           {config.description && <FormDescription>{config.description}</FormDescription>}
-          <div className={cn(
-            "space-y-2",
-            config.orientation === "horizontal" && "flex flex-wrap gap-4 space-y-0"
-          )}>
-            {config.options.map((option) => {
+          <div
+            role="group"
+            aria-labelledby={config.label ? labelId : undefined}
+            className={cn(
+              "space-y-2",
+              config.orientation === "horizontal" && "flex flex-wrap gap-4 space-y-0"
+            )}
+          >
+            {config.options.map((option, index) => {
               const isChecked = (field.value || []).includes(option.value);
               return (
                 <FormItem
@@ -4662,6 +5049,8 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
                 >
                   <FormControl>
                     <Checkbox
+                      // RHF focus-on-error targets the first checkbox
+                      ref={index === 0 ? field.ref : undefined}
                       checked={isChecked}
                       disabled={config.disabled || option.disabled}
                       onCheckedChange={(checked) => {
@@ -4742,9 +5131,12 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
             <PopoverTrigger asChild>
               <FormControl>
                 <Button
+                  ref={field.ref}
+                  type="button"
                   variant="outline"
                   role="combobox"
                   aria-expanded={open}
+                  aria-required={config.required || undefined}
                   className={cn(
                     "w-full justify-between",
                     !field.value && "text-muted-foreground"
@@ -4768,8 +5160,9 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
                       <CommandItem
                         key={option.value}
                         value={option.value}
+                        keywords={[option.label]}
                         onSelect={() => {
-                          form.setValue(config.name, option.value);
+                          field.onChange(option.value);
                           setOpen(false);
                         }}
                         disabled={option.disabled}
@@ -4982,6 +5375,8 @@ export function DateField({ config }: DateFieldProps) {
         const setTime = (h: number, m: number, s: number) => {
           const d = new Date(currentDate ?? new Date());
           d.setHours(h, m, s, 0);
+          // No day picked yet and today is disabled (e.g. minDate tomorrow) — don't store it.
+          if (disabler(d)) return;
           field.onChange(d.toISOString());
         };
 
@@ -5002,7 +5397,10 @@ export function DateField({ config }: DateFieldProps) {
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
+                    ref={field.ref}
+                    type="button"
                     variant="outline"
+                    aria-required={config.required || undefined}
                     className={cn(
                       "w-full pl-3 text-left font-normal",
                       !field.value && "text-muted-foreground"
@@ -5028,6 +5426,7 @@ export function DateField({ config }: DateFieldProps) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Previous month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
                       >
                         <ChevronLeft className="h-4 w-4" />
@@ -5067,6 +5466,7 @@ export function DateField({ config }: DateFieldProps) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Next month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
                       >
                         <ChevronRight className="h-4 w-4" />
@@ -5261,7 +5661,18 @@ export function FileField({ config }: FileFieldProps) {
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
             <FormControl>
               <div className="space-y-4">
+                {/* The real <input> is hidden, so the drop zone is the keyboard
+                    target (and where RHF moves focus on a validation error). */}
                 <div
+                  ref={field.ref}
+                  role="button"
+                  tabIndex={config.disabled ? -1 : 0}
+                  aria-disabled={config.disabled || undefined}
+                  onKeyDown={(e) => {
+                    if (config.disabled || (e.key !== "Enter" && e.key !== " ")) return;
+                    e.preventDefault();
+                    document.getElementById(\`file-input-\${config.name}\`)?.click();
+                  }}
                   className={cn(
                     "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
                     dragActive
@@ -5324,6 +5735,8 @@ export function FileField({ config }: FileFieldProps) {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={\`Remove \${file.name}\`}
+                          disabled={config.disabled}
                           onClick={() => removeFile(index)}
                         >
                           <X className="h-4 w-4" />
@@ -5417,7 +5830,9 @@ interface InfiniteComboboxFieldProps {
 export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  // \`{ value, label }\` remembered at selection time: after a search the current page no
+  // longer holds the selected row, and the trigger must not fall back to the raw value.
+  const [remembered, setRemembered] = useState<{ value: string; label: string } | null>(null);
   const currentValue = form.watch(config.name) as string | undefined;
 
   const {
@@ -5438,14 +5853,22 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
     [options, currentValue],
   );
 
+  // Remember the label whenever the selected row is on the loaded page (covers initial values).
   useEffect(() => {
-    if (!currentValue) {
-      setSelectedLabel("");
-      return;
-    }
+    if (!currentValue) return;
     const option = options.find((opt) => opt.value === currentValue);
-    setSelectedLabel(option?.label ?? String(currentValue));
+    if (!option) return;
+    setRemembered((prev) =>
+      prev?.value === option.value && prev.label === option.label
+        ? prev
+        : { value: option.value, label: option.label },
+    );
   }, [currentValue, options]);
+
+  const selectedLabel = currentValue
+    ? options.find((opt) => opt.value === currentValue)?.label ??
+      (remembered?.value === currentValue ? remembered.label : "")
+    : "";
 
   return (
     <FormField
@@ -5465,9 +5888,12 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
             <PopoverTrigger asChild>
               <FormControl>
                 <Button
+                  ref={field.ref}
+                  type="button"
                   variant="outline"
                   role="combobox"
                   aria-expanded={open}
+                  aria-required={config.required || undefined}
                   className={cn(
                     "w-full justify-between",
                     !field.value && "text-muted-foreground",
@@ -5504,8 +5930,8 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
                         key={option.value}
                         value={option.value}
                         onSelect={() => {
-                          form.setValue(config.name, option.value);
-                          setSelectedLabel(option.label);
+                          field.onChange(option.value);
+                          setRemembered({ value: option.value, label: option.label });
                           setOpen(false);
                           const extras = getExtraKeyValues(config.name, option);
                           Object.entries(extras).forEach(([k, v]) =>
@@ -5556,7 +5982,7 @@ export function InfiniteComboboxField({ config }: InfiniteComboboxFieldProps) {
 `;
 export const react_hook_form_fields_InfiniteMultiComboboxFieldRaw = `"use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -5567,7 +5993,7 @@ import { mergeGhostOptionsForMultiValues } from "../../utils/watchPopulate";
 import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
   
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
@@ -5583,7 +6009,10 @@ interface InfiniteMultiComboboxFieldProps {
 export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedOptions, setSelectedOptions] = useState<Map<string, string>>(new Map());
+  const listId = useId();
+  // value → full option (incl. \`_raw\`) for every selected item. The current page only
+  // holds the latest search's results, so extras and labels are built from this map.
+  const [selectedOptions, setSelectedOptions] = useState<Map<string, InfiniteOption>>(() => new Map());
 
   const {
     options, isLoading, isFetchingNextPage, hasMore, searchTerm, setSearchTerm, sentinelRef,
@@ -5592,11 +6021,28 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
     pageSize: config.apiConfig?.pageSize,
   });
 
-  const currentSelection = (form.watch(config.name) as string[]) || [];
+  const watchedSelection = form.watch(config.name) as string[] | undefined;
+  const currentSelection = useMemo(() => watchedSelection || [], [watchedSelection]);
   const optionsForList = useMemo(
     () => mergeGhostOptionsForMultiValues(options, currentSelection),
     [options, currentSelection],
   );
+
+  // Seed the map as pages load, so values selected before mount / before a search keep their extras.
+  useEffect(() => {
+    setSelectedOptions((prev) => {
+      let next: Map<string, InfiniteOption> | null = null;
+      for (const o of options) {
+        if (!currentSelection.includes(o.value)) continue;
+        // Keep what we have unless it's a ghost (no \`_raw\`) and the loaded row is real.
+        const known = prev.get(o.value);
+        if (known === o || (known && "_raw" in known)) continue;
+        next ??= new Map(prev);
+        next.set(o.value, o);
+      }
+      return next ?? prev;
+    });
+  }, [options, currentSelection]);
 
   return (
     <FormField
@@ -5604,11 +6050,11 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
       name={config.name}
       render={({ field }) => {
         const selectedValues = (field.value as string[]) || [];
-        const applyExtrasFromValues = (values: string[]) => {
-          const selectedOptions = mergeGhostOptionsForMultiValues(options, values).filter(
-            (o) => values.includes(o.value),
-          );
-          const extras = getExtraKeyValuesFromOptions(config.name, selectedOptions);
+        const applyExtrasFromValues = (values: string[], known: Map<string, InfiniteOption>) => {
+          const selectedOpts = values
+            .map((v) => known.get(v) ?? options.find((o) => o.value === v))
+            .filter((o): o is InfiniteOption => !!o);
+          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
           const current = form.getValues() as Record<string, unknown>;
           const prefix = \`\${config.name}__\`;
           Object.keys(current).forEach((k) => {
@@ -5626,25 +6072,25 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
             ? selectedValues.filter((v) => v !== option.value)
             : [...selectedValues, option.value];
           if (config.maxItems && newValues.length > config.maxItems) return;
-          field.onChange(newValues);
-          applyExtrasFromValues(newValues);
           const newSelected = new Map(selectedOptions);
           if (selectedValues.includes(option.value)) newSelected.delete(option.value);
-          else newSelected.set(option.value, option.label);
+          else newSelected.set(option.value, option);
+          field.onChange(newValues);
+          applyExtrasFromValues(newValues, newSelected);
           setSelectedOptions(newSelected);
         };
 
         const removeValue = (value: string) => {
           const newValues = selectedValues.filter((v) => v !== value);
-          field.onChange(newValues);
-          applyExtrasFromValues(newValues);
           const newSelected = new Map(selectedOptions);
           newSelected.delete(value);
+          field.onChange(newValues);
+          applyExtrasFromValues(newValues, newSelected);
           setSelectedOptions(newSelected);
         };
 
         const getLabel = (value: string) =>
-          selectedOptions.get(value) ||
+          selectedOptions.get(value)?.label ||
           optionsForList.find((o) => o.value === value)?.label ||
           value;
 
@@ -5656,15 +6102,33 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
@@ -5672,9 +6136,18 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
                             <button
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                              type="button"
+                              aria-label={\`Remove \${getLabel(value)}\`}
+                              disabled={config.disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (config.disabled) return;
+                                removeValue(value);
+                              }}
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -5685,10 +6158,10 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} value={searchTerm} onValueChange={setSearchTerm} />
                   <CommandList className="max-h-[300px] overflow-y-auto">
@@ -5730,7 +6203,7 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
   );
 }
 `;
-export const react_hook_form_fields_InfiniteMultiSelectFieldRaw = `import { useState } from "react";
+export const react_hook_form_fields_InfiniteMultiSelectFieldRaw = `import { useEffect, useId, useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -5741,7 +6214,7 @@ import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfinite
 
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -5752,7 +6225,10 @@ interface InfiniteMultiSelectFieldProps {
 export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedOptions, setSelectedOptions] = useState<Map<string, string>>(new Map());
+  const listId = useId();
+  // value → full option (incl. \`_raw\`) for every selected item. The current page only
+  // holds the latest search's results, so extras and labels are built from this map.
+  const [selectedOptions, setSelectedOptions] = useState<Map<string, InfiniteOption>>(() => new Map());
 
   const {
     options, isLoading, isFetchingNextPage, hasMore, searchTerm, setSearchTerm, sentinelRef,
@@ -5761,6 +6237,25 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
     pageSize: config.apiConfig?.pageSize,
   });
 
+  const watchedSelection = form.watch(config.name) as string[] | undefined;
+  const currentSelection = useMemo(() => watchedSelection || [], [watchedSelection]);
+
+  // Seed the map as pages load, so values selected before mount / before a search keep their extras.
+  useEffect(() => {
+    setSelectedOptions((prev) => {
+      let next: Map<string, InfiniteOption> | null = null;
+      for (const o of options) {
+        if (!currentSelection.includes(o.value)) continue;
+        // Keep what we have unless it's a ghost (no \`_raw\`) and the loaded row is real.
+        const known = prev.get(o.value);
+        if (known === o || (known && "_raw" in known)) continue;
+        next ??= new Map(prev);
+        next.set(o.value, o);
+      }
+      return next ?? prev;
+    });
+  }, [options, currentSelection]);
+
   return (
     <FormField
       control={form.control}
@@ -5768,42 +6263,42 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
       render={({ field }) => {
         const selectedValues = (field.value as string[]) || [];
 
+        const applyExtras = (newValues: string[], known: Map<string, InfiniteOption>) => {
+          const selectedOpts = newValues
+            .map((v) => known.get(v) ?? options.find((o) => o.value === v))
+            .filter((o): o is InfiniteOption => !!o);
+          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
+          Object.entries(extras).forEach(([k, v]) => form.setValue(k, v, { shouldDirty: false }));
+          for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+            const synthetic = \`\${config.name}__\${key}\`;
+            if (!(synthetic in extras)) form.setValue(synthetic, "", { shouldDirty: false });
+          }
+        };
+
         const toggleOption = (option: InfiniteOption) => {
           const newValues = selectedValues.includes(option.value)
             ? selectedValues.filter((v) => v !== option.value)
             : [...selectedValues, option.value];
           if (config.maxItems && newValues.length > config.maxItems) return;
-          field.onChange(newValues);
-          const selectedOpts = options.filter((o) => newValues.includes(o.value));
-          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
-          Object.entries(extras).forEach(([k, v]) => form.setValue(k, v, { shouldDirty: false }));
-          for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
-            const synthetic = \`\${config.name}__\${key}\`;
-            if (!(synthetic in extras)) form.setValue(synthetic, "", { shouldDirty: false });
-          }
           const newSelected = new Map(selectedOptions);
           if (selectedValues.includes(option.value)) newSelected.delete(option.value);
-          else newSelected.set(option.value, option.label);
+          else newSelected.set(option.value, option);
+          field.onChange(newValues);
+          applyExtras(newValues, newSelected);
           setSelectedOptions(newSelected);
         };
 
         const removeValue = (value: string) => {
           const newValues = selectedValues.filter((v) => v !== value);
-          field.onChange(newValues);
-          const selectedOpts = options.filter((o) => newValues.includes(o.value));
-          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
-          Object.entries(extras).forEach(([k, v]) => form.setValue(k, v, { shouldDirty: false }));
-          for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
-            const synthetic = \`\${config.name}__\${key}\`;
-            if (!(synthetic in extras)) form.setValue(synthetic, "", { shouldDirty: false });
-          }
           const newSelected = new Map(selectedOptions);
           newSelected.delete(value);
+          field.onChange(newValues);
+          applyExtras(newValues, newSelected);
           setSelectedOptions(newSelected);
         };
 
         const getLabel = (value: string) =>
-          selectedOptions.get(value) || options.find((o) => o.value === value)?.label || value;
+          selectedOptions.get(value)?.label || options.find((o) => o.value === value)?.label || value;
 
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
@@ -5813,37 +6308,55 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
                         selectedValues.map((value) => (
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                            <button
+                              type="button"
+                              aria-label={\`Remove \${getLabel(value)}\`}
+                              disabled={config.disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  removeValue(value);
-                                }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (config.disabled) return;
+                                removeValue(value);
                               }}
                             >
                               <X className="h-3 w-3" />
-                            </span>
+                            </button>
                           </Badge>
                         ))
                       ) : (
@@ -5851,10 +6364,10 @@ export function InfiniteMultiSelectField({ config }: InfiniteMultiSelectFieldPro
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border" onPointerDown={(e) => e.stopPropagation()}>
                   <Input
                     autoFocus
@@ -5967,7 +6480,11 @@ export function InfiniteSelectField({ config }: InfiniteSelectFieldProps) {
               disabled={config.disabled}
             >
               <FormControl>
-                <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+                <SelectTrigger
+                  ref={field.ref}
+                  aria-required={config.required || undefined}
+                  className={cn("w-full", !value && "text-muted-foreground")}
+                >
                   <SelectValue placeholder={config.placeholder || "Select an option"}>
                     {value ? displayLabel : (config.placeholder || "Select an option")}
                   </SelectValue>
@@ -6023,12 +6540,12 @@ export function InfiniteSelectField({ config }: InfiniteSelectFieldProps) {
 `;
 export const react_hook_form_fields_MultiComboboxFieldRaw = `"use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -6059,6 +6576,7 @@ interface MultiComboboxFieldProps {
 export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
 
   return (
     <FormField
@@ -6086,32 +6604,52 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls below are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
                     className={cn(
-                      "w-full min-h-10 h-auto justify-between",
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                       !selectedValues.length && "text-muted-foreground"
                     )}
-                    disabled={config.disabled}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
                         selectedValues.map((value) => {
                           const option = config.options.find((o) => o.value === value);
+                          const label = option?.label || value;
                           return (
                             <Badge
                               key={value}
                               variant="secondary"
                               className="mr-1"
                             >
-                              {option?.label || value}
+                              {label}
                               <button
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                                type="button"
+                                aria-label={\`Remove \${label}\`}
+                                disabled={config.disabled}
+                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -6119,6 +6657,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
+                                  if (config.disabled) return;
                                   removeValue(value);
                                 }}
                               >
@@ -6132,10 +6671,10 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <Command>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} />
                   <CommandList>
@@ -6145,6 +6684,7 @@ export function MultiComboboxField({ config }: MultiComboboxFieldProps) {
                         <CommandItem
                           key={option.value}
                           value={option.value}
+                          keywords={[option.label]}
                           onSelect={() => toggleOption(option.value)}
                           disabled={option.disabled}
                         >
@@ -6177,7 +6717,7 @@ import { useFormContext } from "react-hook-form";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
@@ -6193,7 +6733,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { MultiselectFieldConfig } from "../../types/types";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 interface MultiselectFieldProps {
   config: MultiselectFieldConfig;
@@ -6202,6 +6742,7 @@ interface MultiselectFieldProps {
 export function MultiselectField({ config }: MultiselectFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
 
   return (
     <FormField
@@ -6229,31 +6770,52 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls below are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
+                    aria-expanded={open}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={config.disabled || undefined}
+                    tabIndex={config.disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || config.disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
                     className={cn(
-                      "w-full min-h-10 h-auto justify-start",
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-start cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                       !selectedValues.length && "text-muted-foreground"
                     )}
-                    disabled={config.disabled}
                   >
                     {selectedValues.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {selectedValues.map((value) => {
                           const option = config.options.find((o) => o.value === value);
+                          const label = option?.label || value;
                           return (
                             <Badge
                               key={value}
                               variant="secondary"
                               className="mr-1"
                             >
-                              {option?.label || value}
+                              {label}
                               <button
-                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                                type="button"
+                                aria-label={\`Remove \${label}\`}
+                                disabled={config.disabled}
+                                className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -6261,6 +6823,7 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
+                                  if (config.disabled) return;
                                   removeValue(value);
                                 }}
                               >
@@ -6273,10 +6836,10 @@ export function MultiselectField({ config }: MultiselectFieldProps) {
                     ) : (
                       config.placeholder || "Select options"
                     )}
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-2" align="start">
+              <PopoverContent id={listId} className="w-full p-2" align="start">
                 <div className="space-y-2">
                   {config.options.map((option) => (
                     <div
@@ -6493,6 +7056,7 @@ export function PreviewField({ config }: PreviewFieldProps) {
 `;
 export const react_hook_form_fields_RadioFieldRaw = `"use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -6513,6 +7077,7 @@ interface RadioFieldProps {
 
 export function RadioField({ config }: RadioFieldProps) {
   const form = useFormContext();
+  const labelId = \`\${useId()}-label\`;
   const isHorizontal = config.orientation === "horizontal";
 
   return (
@@ -6521,19 +7086,23 @@ export function RadioField({ config }: RadioFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
-          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel id={labelId}>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
           <FormControl>
             <RadioGroup
               onValueChange={field.onChange}
               defaultValue={field.value}
+              aria-labelledby={config.label ? labelId : undefined}
+              aria-required={config.required || undefined}
               className={cn(
                 isHorizontal ? "flex flex-wrap gap-4" : "flex flex-col space-y-2"
               )}
               disabled={config.disabled}
             >
-              {config.options.map((option) => (
+              {config.options.map((option, index) => (
                 <div key={option.value} className="flex items-center space-x-2">
                   <RadioGroupItem
+                    // RHF focus-on-error targets the first radio
+                    ref={index === 0 ? field.ref : undefined}
                     value={option.value}
                     id={\`\${config.name}-\${option.value}\`}
                     disabled={option.disabled}
@@ -6604,7 +7173,7 @@ export function SelectField({ config }: SelectFieldProps) {
             disabled={config.disabled}
           >
             <FormControl>
-              <SelectTrigger>
+              <SelectTrigger ref={field.ref} aria-required={config.required || undefined}>
                 <SelectValue placeholder={config.placeholder || "Select an option"} />
               </SelectTrigger>
             </FormControl>
@@ -6673,6 +7242,8 @@ export const SwitchField = React.forwardRef<HTMLDivElement, SwitchFieldProps>(
             </div>
             <FormControl>
               <Switch
+                ref={field.ref}
+                aria-required={config.required || undefined}
                 checked={field.value}
                 onCheckedChange={field.onChange}
                 disabled={config.disabled}
@@ -6690,6 +7261,7 @@ SwitchField.displayName = "SwitchField";
 `;
 export const react_hook_form_fields_SwitchGroupFieldRaw = `"use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -6709,6 +7281,7 @@ interface SwitchGroupFieldProps {
 
 export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
   const form = useFormContext();
+  const labelId = \`\${useId()}-label\`;
 
   return (
     <FormField
@@ -6717,20 +7290,25 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
           {config.label && (
-            <FormLabel>
+            <FormLabel id={labelId}>
               {config.label}
               {config.required && <span className="text-destructive ml-1">*</span>}
             </FormLabel>
           )}
           {config.description && <FormDescription>{config.description}</FormDescription>}
-          <div className="space-y-3">
-            {config.options.map((option) => {
+          <div
+            role="group"
+            aria-labelledby={config.label ? labelId : undefined}
+            className="space-y-3"
+          >
+            {config.options.map((option, index) => {
               const values = field.value || {};
               const isChecked = values[option.value] || false;
+              // Each option is its own FormItem so label ↔ switch ids are unique per option.
               return (
-                <div
+                <FormItem
                   key={option.value}
-                  className="flex flex-row items-center justify-between rounded-lg border border-border p-3"
+                  className="flex flex-row items-center justify-between space-y-0 rounded-lg border border-border p-3"
                 >
                   <div className="space-y-0.5">
                     <FormLabel className="font-normal cursor-pointer">
@@ -6742,6 +7320,8 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
                   </div>
                   <FormControl>
                     <Switch
+                      // RHF focus-on-error targets the first switch
+                      ref={index === 0 ? field.ref : undefined}
                       checked={isChecked}
                       disabled={config.disabled || option.disabled}
                       onCheckedChange={(checked) => {
@@ -6749,7 +7329,7 @@ export function SwitchGroupField({ config }: SwitchGroupFieldProps) {
                       }}
                     />
                   </FormControl>
-                </div>
+                </FormItem>
               );
             })}
           </div>
@@ -6792,6 +7372,7 @@ export function TextareaField({ config }: TextareaFieldProps) {
             <Textarea
               placeholder={config.placeholder}
               disabled={config.disabled}
+              aria-required={config.required || undefined}
               rows={config.rows || 4}
               minLength={config.minLength}
               maxLength={config.maxLength}
@@ -6847,6 +7428,7 @@ export function TextField({ config }: TextFieldProps) {
               type={inputType}
               placeholder={config.placeholder}
               disabled={config.disabled}
+              aria-required={config.required || undefined}
               min={min}
               max={max}
               minLength={minLength}
@@ -6964,7 +7546,7 @@ export function ReactHookForm({ config, onSubmit, className, schema, initialValu
         <AlertTitle>Server Error</AlertTitle>
         <AlertDescription className="flex items-center justify-between">
           <span>{globalError}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setGlobalError(null)}>
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Dismiss error" onClick={() => setGlobalError(null)}>
             <X className="h-3 w-3" />
           </Button>
         </AlertDescription>
@@ -7219,7 +7801,7 @@ export function ReactHookForm({ config, onSubmit, className, schema, initialValu
 `;
 export const react_hook_form_ReactHookFormFieldRaw = `"use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 
@@ -7293,31 +7875,56 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
     ? form.watch(depApiWatchField)
     : undefined;
 
+  // Evaluate condition — computed before the effects so auto-populate can skip hidden fields
+  const visible = isConditionMet(config, conditionFieldName, conditionValue);
+
+  // Programmatic reset: the field value plus every \`\${name}__\${extraKey}\` companion
+  const resetFieldAndExtras = () => {
+    form.setValue(config.name, resetFieldValueForConfig(config), {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+    const extraKeys =
+      ("apiConfig" in config ? config.apiConfig?.responseMapping?.extraKeys : undefined) ?? [];
+    for (const key of extraKeys) {
+      form.setValue(\`\${config.name}__\${key}\`, "", { shouldDirty: false });
+    }
+  };
+
   useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
     const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
     form.setValue(config.name, next, { shouldDirty: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedValue, watchFieldName, config.name, config.type]);
+  }, [watchedValue, watchFieldName, config.name, config.type, visible]);
 
-  // Clear dependent field when parent changes
+  // Clear dependent field when parent changes — only on a real change, never on
+  // mount / remount (wizard step or tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
+    resetFieldAndExtras();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [depValue]);
 
-  // Clear field when dependent API watch field changes
+  // Clear field when dependent API watch field changes (same change-only guard)
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
     if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
+    resetFieldAndExtras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [depApiWatchValue]);
 
   // Resolve dependent options
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
     // Static dependent options
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] =
         cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) {
@@ -7340,46 +7947,10 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  // Evaluate condition
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals":
-        return String(conditionValue) === String(value);
-      case "notEquals":
-        return String(conditionValue) !== String(value);
-      case "contains":
-        return String(conditionValue || "").includes(value || "");
-      case "notEmpty":
-        return !!conditionValue && conditionValue !== "";
-      case "empty":
-        return !conditionValue || conditionValue === "";
-      case "in":
-        return (value || "")
-          .split(",")
-          .map((v: string) => v.trim())
-          .includes(String(conditionValue));
-      case "isTrue":
-        return conditionValue === true || conditionValue === "true";
-      case "isFalse":
-        return (
-          conditionValue === false ||
-          conditionValue === "false" ||
-          !conditionValue
-        );
-      default:
-        return true;
-    }
-  })();
-
   // Clear field value when conditionally hidden
   useEffect(() => {
     if (!visible && config.condition) {
-      form.setValue(config.name, resetFieldValueForConfig(config), {
-        shouldDirty: false,
-        shouldValidate: false,
-      });
+      resetFieldAndExtras();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -7470,9 +8041,46 @@ export function ReactHookFormField({ config }: ReactHookFormFieldProps) {
     </FormFieldErrorBoundary>
   );
 }
+
+/** Evaluate \`config.condition\` against the watched condition-field value. */
+function isConditionMet(
+  config: FormFieldConfig,
+  conditionFieldName: string | undefined,
+  conditionValue: unknown,
+): boolean {
+  if (!config.condition || !conditionFieldName) return true;
+  const { operator, value } = config.condition;
+  switch (operator) {
+    case "equals":
+      return String(conditionValue) === String(value);
+    case "notEquals":
+      return String(conditionValue) !== String(value);
+    case "contains":
+      return String(conditionValue || "").includes(value || "");
+    case "notEmpty":
+      return !!conditionValue && conditionValue !== "";
+    case "empty":
+      return !conditionValue || conditionValue === "";
+    case "in":
+      return (value || "")
+        .split(",")
+        .map((v: string) => v.trim())
+        .includes(String(conditionValue));
+    case "isTrue":
+      return conditionValue === true || conditionValue === "true";
+    case "isFalse":
+      return (
+        conditionValue === false ||
+        conditionValue === "false" ||
+        !conditionValue
+      );
+    default:
+      return true;
+  }
+}
 `;
 export const react_hook_form_useReactHookFormRaw = `import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, UseFormReturn } from "react-hook-form";
+import { useForm, useWatch, UseFormReturn } from "react-hook-form";
 import { useState, useEffect, useCallback } from "react";
 
 import { applyBackendErrors } from "./applyBackendErrors";
@@ -7528,6 +8136,11 @@ export function useReactHookForm({
     resolver: zodResolver(schema),
   });
 
+  // Subscribes this hook to every value change: progress and the tab / step
+  // check marks are computed from current values, and \`getValues\` alone
+  // doesn't re-render the form when the user types.
+  const watchedValues = useWatch({ control: form.control });
+
   // Clear global error when user edits
   useEffect(() => {
     const subscription = form.watch(() => {
@@ -7552,13 +8165,13 @@ export function useReactHookForm({
       const requiredFields = section.fields.filter((f) => f.required);
       if (requiredFields.length === 0) return true;
       return requiredFields.every((f) => {
-        const value = form.getValues(f.name);
+        const value = watchedValues[f.name];
         if (value === undefined || value === null || value === "") return false;
         if (Array.isArray(value) && value.length === 0) return false;
         return !form.formState.errors[f.name];
       });
     },
-    [config.sections, form]
+    [config.sections, form.formState.errors, watchedValues]
   );
 
   const getOverallProgress = useCallback(() => {
@@ -7567,13 +8180,13 @@ export function useReactHookForm({
     );
     if (allRequired.length === 0) return 100;
     const filled = allRequired.filter((f) => {
-      const value = form.getValues(f.name);
+      const value = watchedValues[f.name];
       if (value === undefined || value === null || value === "") return false;
       if (Array.isArray(value) && value.length === 0) return false;
       return true;
     }).length;
     return Math.round((filled / allRequired.length) * 100);
-  }, [config.sections, form]);
+  }, [config.sections, watchedValues]);
 
   const validateSection = useCallback(
     async (sectionIndex: number) => {
@@ -7632,7 +8245,14 @@ export function useReactHookForm({
       }
     },
     (errors) => {
-      console.warn("[ReactHookForm] Validation errors:", errors);
+      // Show the section holding the first error, as the TanStack and Action
+      // stacks do — otherwise an error on a hidden tab / step is just a badge.
+      const firstErrorSection = config.sections.findIndex((s) => s.fields.some((f) => errors[f.name]));
+      const layout = config.layout || "single";
+      if (firstErrorSection !== -1) {
+        if (layout === "multi-tab") setActiveTab(config.sections[firstErrorSection].id);
+        else if (layout === "wizard") setCurrentStep(firstErrorSection);
+      }
     }
   );
 
@@ -7672,12 +8292,21 @@ export function applyBackendErrors(
 
   for (const err of backendErrors) {
     if (typeof formApi.setFieldMeta === "function") {
+      // TanStack derives \`errors\` from \`errorMap\`, so writing \`errors\` is lost.
+      // The \`onSubmit\` slot shows the message, clears it as soon as the user
+      // edits the field, and is recomputed on the next submit (\`onServer\`
+      // would stick until replaced).
       formApi.setFieldMeta(err.field, (prev) => {
-        const prevErrors = Array.isArray(prev?.errors) ? (prev.errors as string[]) : [];
+        const errorMap = (prev?.errorMap ?? {}) as Record<string, unknown>;
+        const existing = errorMap.onSubmit;
+        const messages = [
+          ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
+          err.message,
+        ];
         return {
           ...prev,
-          errors: [...prevErrors, err.message],
           isTouched: true,
+          errorMap: { ...errorMap, onSubmit: messages.length === 1 ? messages[0] : messages.join(", ") },
         };
       });
     }
@@ -7693,8 +8322,7 @@ export function applyBackendErrors(
   return firstErrorSectionIndex;
 }
 `;
-export const tanstack_forms_fields_AsyncComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
+export const tanstack_forms_fields_AsyncComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
@@ -7718,9 +8346,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncComboboxField({
   config,
@@ -7730,6 +8357,8 @@ export function AsyncComboboxField({
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const fieldValue = useStore(form.store, (s) => s.values[config.name]) as
     | string
     | undefined;
@@ -7757,18 +8386,18 @@ export function AsyncComboboxField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  {...a11y.controlProps}
+                  type="button"
                   variant="outline"
                   role="combobox"
+                  aria-expanded={open}
                   className={cn(
                     "w-full justify-between",
                     !field.state.value && "text-muted-foreground",
@@ -7810,6 +8439,12 @@ export function AsyncComboboxField({
                             Object.entries(extras).forEach(([k, v]) => {
                               form.setFieldValue(k, v);
                             });
+                            // Configured keys the chosen option lacks (a static
+                            // option has no \`_raw\`) are cleared, not left stale.
+                            for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                              const synthetic = \`\${config.name}__\${key}\`;
+                              if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
+                            }
                             setOpen(false);
                           }}
                           disabled={o.disabled}
@@ -7833,7 +8468,7 @@ export function AsyncComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -7841,8 +8476,7 @@ export function AsyncComboboxField({
   );
 }
 `;
-export const tanstack_forms_fields_AsyncMultiComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
+export const tanstack_forms_fields_AsyncMultiComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -7869,10 +8503,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 
 export function AsyncMultiComboboxField({
@@ -7882,6 +8515,8 @@ export function AsyncMultiComboboxField({
 }) {
   const { form, values } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const [searchTerm, setSearchTerm] = useState("");
   const selectedValues = useStore(form.store, (s) => (s.values[config.name] as string[]) || []);
   const { options, isLoading } = useAsyncOptions({
@@ -7901,6 +8536,7 @@ export function AsyncMultiComboboxField({
         o.value.toLowerCase().includes(term),
     );
   }, [optionsWithGhosts, searchTerm]);
+  const isDisabled = config.disabled || isLoading;
 
   return (
     <form.Field name={config.name}>
@@ -7940,22 +8576,35 @@ export function AsyncMultiComboboxField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(isDisabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={isDisabled || undefined}
+                  tabIndex={isDisabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || isDisabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled || isLoading}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {isLoading ? (
@@ -7968,7 +8617,11 @@ export function AsyncMultiComboboxField({
                         <Badge key={v} variant="secondary" className="me-1">
                           {getLabel(v)}
                           <button
-                            className="ms-1 rounded-full"
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -7976,6 +8629,7 @@ export function AsyncMultiComboboxField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
                             }}
                           >
@@ -7988,9 +8642,9 @@ export function AsyncMultiComboboxField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}
@@ -8028,7 +8682,7 @@ export function AsyncMultiComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -8036,7 +8690,7 @@ export function AsyncMultiComboboxField({
   );
 }
 `;
-export const tanstack_forms_fields_AsyncMultiSelectFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_AsyncMultiSelectFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -8054,11 +8708,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncMultiSelectField({
   config,
@@ -8067,6 +8720,8 @@ export function AsyncMultiSelectField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const [searchTerm, setSearchTerm] = useState("");
   const { options, isLoading, filterOptions } = useAsyncOptions({
     apiConfig: config.apiConfig,
@@ -8076,6 +8731,7 @@ export function AsyncMultiSelectField({
     () => filterOptions(searchTerm),
     [filterOptions, searchTerm],
   );
+  const isDisabled = config.disabled || isLoading;
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
@@ -8110,22 +8766,35 @@ export function AsyncMultiSelectField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(isDisabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={isDisabled || undefined}
+                  tabIndex={isDisabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || isDisabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled || isLoading}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {isLoading ? (
@@ -8137,10 +8806,12 @@ export function AsyncMultiSelectField({
                       selected.map((v) => (
                         <Badge key={v} variant="secondary" className="me-1">
                           {getLabel(v)}
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            className="ms-1 rounded-full"
+                          <button
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -8148,18 +8819,12 @@ export function AsyncMultiSelectField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                remove(v);
-                              }
                             }}
                           >
                             <X className="h-3 w-3" />
-                          </span>
+                          </button>
                         </Badge>
                       ))
                     ) : (
@@ -8167,9 +8832,9 @@ export function AsyncMultiSelectField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border">
                   <Input
                     placeholder="Search..."
@@ -8213,7 +8878,7 @@ export function AsyncMultiSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -8222,7 +8887,7 @@ export function AsyncMultiSelectField({
 }
 `;
 export const tanstack_forms_fields_AsyncSelectFieldRaw = `import { Loader2 } from "lucide-react";
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 
 import { cn } from "@/lib/utils";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
@@ -8242,8 +8907,7 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncSelectField({
   config,
@@ -8251,6 +8915,8 @@ export function AsyncSelectField({
   config: AsyncSelectFieldConfig;
 }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const { options, isLoading } = useAsyncOptions({
     apiConfig: config.apiConfig,
     initialOptions: config.options,
@@ -8269,12 +8935,9 @@ export function AsyncSelectField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <div className="relative">
               <Select
@@ -8292,7 +8955,7 @@ export function AsyncSelectField({
                   }
                 }}
               >
-                <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+                <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
                   <SelectValue placeholder={config.placeholder || "Select an option"}>
                     {value ? displayLabel : (config.placeholder || "Select an option")}
                   </SelectValue>
@@ -8312,7 +8975,7 @@ export function AsyncSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -8320,41 +8983,43 @@ export function AsyncSelectField({
   );
 }
 `;
-export const tanstack_forms_fields_CheckboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_CheckboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { CheckboxFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
-          <Checkbox checked={field.state.value} onCheckedChange={(v) => field.handleChange(v)} disabled={config.disabled} />
+          <Checkbox {...a11y.controlProps} checked={field.state.value} onCheckedChange={(v) => field.handleChange(v)} disabled={config.disabled} />
           <div className="space-y-1 leading-none">
-            {(config.checkboxLabel || config.label) && <Label className="cursor-pointer">{config.checkboxLabel || config.label}{config.required && <span className="text-destructive ms-1">*</span>}</Label>}
+            {(config.checkboxLabel || config.label) && <Label htmlFor={a11y.controlId} className="cursor-pointer">{config.checkboxLabel || config.label}{config.required && <span className="text-destructive ms-1">*</span>}</Label>}
             {config.description && <FieldDescription>{config.description}</FieldDescription>}
           </div>
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
   );
 }
 `;
-export const tanstack_forms_fields_CheckboxGroupFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_CheckboxGroupFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
 import type { CheckboxGroupFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function CheckboxGroupField({
   config,
@@ -8362,6 +9027,9 @@ export function CheckboxGroupField({
   config: CheckboxGroupFieldConfig;
 }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
@@ -8369,7 +9037,7 @@ export function CheckboxGroupField({
         return (
           <div className={cn("space-y-3", config.className)}>
             {config.label && (
-              <Label>
+              <Label id={labelId}>
                 {config.label}
                 {config.required && (
                   <span className="text-destructive ms-1">*</span>
@@ -8380,18 +9048,23 @@ export function CheckboxGroupField({
               <FieldDescription>{config.description}</FieldDescription>
             )}
             <div
+              id={a11y.controlId}
+              role="group"
+              aria-labelledby={config.label ? labelId : undefined}
+              aria-describedby={a11y.controlProps["aria-describedby"]}
               className={cn(
                 "space-y-2",
                 config.orientation === "horizontal" &&
                   "flex flex-wrap gap-4 space-y-0",
               )}
             >
-              {config.options.map((o) => (
+              {config.options.map((o, i) => (
                 <div
                   key={o.value}
                   className="flex flex-row items-start space-x-3 space-y-0"
                 >
                   <Checkbox
+                    id={\`\${a11y.controlId}-\${i}\`}
                     checked={selected.includes(o.value)}
                     disabled={config.disabled || o.disabled}
                     onCheckedChange={(checked) => {
@@ -8403,7 +9076,7 @@ export function CheckboxGroupField({
                     }}
                   />
                   <div className="space-y-0.5 leading-none">
-                    <Label className="font-normal cursor-pointer">
+                    <Label htmlFor={\`\${a11y.controlId}-\${i}\`} className="font-normal cursor-pointer">
                       {o.label}
                     </Label>
                     {o.description && (
@@ -8415,7 +9088,7 @@ export function CheckboxGroupField({
                 </div>
               ))}
             </div>
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -8423,7 +9096,7 @@ export function CheckboxGroupField({
   );
 }
 `;
-export const tanstack_forms_fields_ComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_ComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 
@@ -8431,23 +9104,24 @@ import { cn } from "@/lib/utils";
 import type { ComboboxFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("flex flex-col space-y-2", config.className)}>
-          {config.label && <Label>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</Label>}
+          {config.label && <FieldLabel htmlFor={a11y.controlId} required={config.required}>{config.label}</FieldLabel>}
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" role="combobox" aria-expanded={open}
+              <Button {...a11y.controlProps} type="button" variant="outline" role="combobox" aria-expanded={open}
                 className={cn("w-full justify-between", !field.state.value && "text-muted-foreground")} disabled={config.disabled}>
                 {field.state.value ? config.options.find((o) => o.value === field.state.value)?.label : config.placeholder || "Select an option"}
                 <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
@@ -8460,7 +9134,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
                   <CommandEmpty>{config.emptyMessage || "No option found."}</CommandEmpty>
                   <CommandGroup>
                     {config.options.map((o) => (
-                      <CommandItem key={o.value} value={o.value} onSelect={() => { field.handleChange(o.value); setOpen(false); }} disabled={o.disabled}>
+                      <CommandItem key={o.value} value={o.value} keywords={[o.label]} onSelect={() => { field.handleChange(o.value); setOpen(false); }} disabled={o.disabled}>
                         <Check className={cn("me-2 h-4 w-4", field.state.value === o.value ? "opacity-100" : "opacity-0")} />
                         {o.label}
                       </CommandItem>
@@ -8471,7 +9145,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
             </PopoverContent>
           </Popover>
           {config.description && <FieldDescription>{config.description}</FieldDescription>}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
@@ -8513,11 +9187,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 function TimeScroller({
   value,
@@ -8567,6 +9240,8 @@ function TimeScroller({
 
 export function DateField({ config }: { config: DateFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const showTime = config.showTime ?? false;
   const showSeconds = showTime && (config.showSeconds ?? false);
   const timeFormat = config.timeFormat ?? "24h";
@@ -8610,21 +9285,23 @@ export function DateField({ config }: { config: DateFieldConfig }) {
         const setTime = (h: number, m: number, s: number) => {
           const n = new Date(cur ?? new Date());
           n.setHours(h, m, s, 0);
+          // No day picked yet → the base is today, which may be outside
+          // min/max or otherwise disabled; never store a disabled day.
+          if (disabler(n)) return;
           field.handleChange(n.toISOString());
         };
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  {...a11y.controlProps}
+                  type="button"
                   variant="outline"
                   className={cn(
                     "w-full ps-3 text-start font-normal",
@@ -8652,6 +9329,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Previous month"
                         onClick={() =>
                           setCalMonth(
                             (p) => new Date(p.getFullYear(), p.getMonth() - 1),
@@ -8715,6 +9393,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                         size="icon"
                         className="h-8 w-8"
                         type="button"
+                        aria-label="Next month"
                         onClick={() =>
                           setCalMonth(
                             (p) => new Date(p.getFullYear(), p.getMonth() + 1),
@@ -8801,7 +9480,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -8821,7 +9500,7 @@ export function EmptyField({ config }: { config: EmptyFieldConfig }) {
   );
 }
 `;
-export const tanstack_forms_fields_FileFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_FileFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useCallback, useState } from "react";
 import { Upload, X, File as FileIcon, Image as ImageIcon } from "lucide-react";
 
@@ -8829,14 +9508,15 @@ import { cn } from "@/lib/utils";
 import type { FileFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 import { formatFileSize, matchesAcceptedType } from "@/forms/utils/fileFieldHelpers";
 
 export function FileField({ config }: { config: FileFieldConfig }) {
   const { form } = useTanstackFormContext();
   const [dragActive, setDragActive] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
 
   const validateFile = useCallback(
     (file: File): string | null => {
@@ -8889,15 +9569,22 @@ export function FileField({ config }: { config: FileFieldConfig }) {
         return (
           <div className={cn("space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <div className="space-y-4">
+              {/* The real <input> is hidden, so the drop zone is the keyboard target. */}
               <div
+                role="button"
+                tabIndex={config.disabled ? -1 : 0}
+                aria-disabled={config.disabled || undefined}
+                aria-describedby={a11y.controlProps["aria-describedby"]}
+                onKeyDown={(e) => {
+                  if (config.disabled || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  document.getElementById(a11y.controlId)?.click();
+                }}
                 className={cn(
                   "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
                   dragActive
@@ -8921,11 +9608,11 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                 }}
                 onClick={() =>
                   !config.disabled &&
-                  document.getElementById(\`ts-file-\${config.name}\`)?.click()
+                  document.getElementById(a11y.controlId)?.click()
                 }
               >
                 <input
-                  id={\`ts-file-\${config.name}\`}
+                  {...a11y.controlProps}
                   type="file"
                   className="hidden"
                   accept={config.accept}
@@ -8966,6 +9653,8 @@ export function FileField({ config }: { config: FileFieldConfig }) {
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={\`Remove \${f.name}\`}
+                        disabled={config.disabled}
                         onClick={() => removeFile(i)}
                       >
                         <X className="h-4 w-4" />
@@ -8978,7 +9667,7 @@ export function FileField({ config }: { config: FileFieldConfig }) {
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9012,8 +9701,7 @@ export { InfiniteComboboxField } from "./InfiniteComboboxField";
 export { InfiniteMultiSelectField } from "./InfiniteMultiSelectField";
 export { InfiniteMultiComboboxField } from "./InfiniteMultiComboboxField";
 `;
-export const tanstack_forms_fields_InfiniteComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
+export const tanstack_forms_fields_InfiniteComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
@@ -9037,9 +9725,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteComboboxField({
   config,
@@ -9048,7 +9735,12 @@ export function InfiniteComboboxField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState("");
+  // \`{ value, label }\` of the selection, remembered at pick time (and whenever
+  // the value shows up in a loaded page), so a search that drops the option
+  // from \`options\` doesn't fall back to the raw value.
+  const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const currentValue = useStore(form.store, (s) => s.values[config.name]) as
     | string
     | undefined;
@@ -9069,30 +9761,31 @@ export function InfiniteComboboxField({
     [options, currentValue],
   );
   useEffect(() => {
-    if (!currentValue) {
-      setSelectedLabel("");
-      return;
-    }
-    const option = options.find((o) => o.value === currentValue);
-    setSelectedLabel(option?.label ?? String(currentValue));
+    const option = currentValue
+      ? options.find((o) => o.value === currentValue)
+      : undefined;
+    if (option) setPicked({ value: option.value, label: option.label });
   }, [currentValue, options]);
+  const selectedLabel =
+    currentValue && picked?.value === currentValue ? picked.label : "";
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  {...a11y.controlProps}
+                  type="button"
                   variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
                   className={cn(
                     "w-full justify-between",
                     !field.state.value && "text-muted-foreground",
@@ -9127,7 +9820,7 @@ export function InfiniteComboboxField({
                           value={o.value}
                           onSelect={() => {
                             field.handleChange(o.value);
-                            setSelectedLabel(o.label);
+                            setPicked({ value: o.value, label: o.label });
                             const extras = getExtraKeyValues(config.name, o);
                             Object.entries(extras).forEach(([k, v]) => {
                               form.setFieldValue(k, v);
@@ -9169,7 +9862,7 @@ export function InfiniteComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9177,9 +9870,8 @@ export function InfiniteComboboxField({
   );
 }
 `;
-export const tanstack_forms_fields_InfiniteMultiComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
-import { useMemo, useState } from "react";
+export const tanstack_forms_fields_InfiniteMultiComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -9205,10 +9897,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiComboboxField({
   config,
@@ -9217,7 +9908,9 @@ export function InfiniteMultiComboboxField({
 }) {
   const { form, values } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
-  const [selMap, setSelMap] = useState<Map<string, string>>(new Map());
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const [selMap, setSelMap] = useState<Map<string, InfiniteOption>>(new Map());
   const {
     options,
     isLoading,
@@ -9231,6 +9924,20 @@ export function InfiniteMultiComboboxField({
     pageSize: config.apiConfig?.pageSize,
   });
   const selectedValues = useStore(form.store, (s) => (s.values[config.name] as string[]) || []);
+  // value → full option (incl. \`_raw\`) for every selected item, so labels and
+  // \`\${name}__\${key}\` extras survive a search that drops it from the page.
+  // Seeded from each loaded page; updated on select / remove.
+  useEffect(() => {
+    setSelMap((prev) => {
+      let next: Map<string, InfiniteOption> | null = null;
+      for (const o of options) {
+        if (!selectedValues.includes(o.value) || prev.has(o.value)) continue;
+        next ??= new Map(prev);
+        next.set(o.value, o);
+      }
+      return next ?? prev;
+    });
+  }, [options, selectedValues]);
   const optionsForList = useMemo(
     () => mergeGhostOptionsForMultiValues(options, selectedValues),
     [options, selectedValues],
@@ -9239,17 +9946,23 @@ export function InfiniteMultiComboboxField({
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
         const selected: string[] = field.state.value || [];
-        const applyExtrasFromValues = (nextValues: string[]) => {
-          const selectedOptions = mergeGhostOptionsForMultiValues(
-            options,
-            nextValues,
-          ).filter((o) => nextValues.includes(o.value));
+        // Extras come from the remembered full options, not the current page
+        // (a ghost option carries no \`_raw\`).
+        const applyExtrasFromValues = (
+          nextValues: string[],
+          nm: Map<string, InfiniteOption>,
+        ) => {
+          const selectedOptions = nextValues
+            .map((v) => nm.get(v) ?? options.find((o) => o.value === v))
+            .filter((o): o is InfiniteOption => !!o);
           const extras = getExtraKeyValuesFromOptions(config.name, selectedOptions);
           const prefix = \`\${config.name}__\`;
-          Object.keys(values).forEach((k) => {
-            if (k.startsWith(prefix) && !(k in extras)) {
-              form.setFieldValue(k, "");
-            }
+          const stale = new Set([
+            ...Object.keys(values).filter((k) => k.startsWith(prefix)),
+            ...(config.apiConfig?.responseMapping?.extraKeys || []).map((k) => prefix + k),
+          ]);
+          stale.forEach((k) => {
+            if (!(k in extras)) form.setFieldValue(k, "");
           });
           Object.entries(extras).forEach(([k, v]) => {
             form.setFieldValue(k, v);
@@ -9261,41 +9974,54 @@ export function InfiniteMultiComboboxField({
             : [...selected, o.value];
           if (config.maxItems && nv.length > config.maxItems) return;
           field.handleChange(nv);
-          applyExtrasFromValues(nv);
           const nm = new Map(selMap);
           if (selected.includes(o.value)) nm.delete(o.value);
-          else nm.set(o.value, o.label);
+          else nm.set(o.value, o);
           setSelMap(nm);
+          applyExtrasFromValues(nv, nm);
         };
         const remove = (v: string) => {
           const nv = selected.filter((x) => x !== v);
           field.handleChange(nv);
-          applyExtrasFromValues(nv);
           const nm = new Map(selMap);
           nm.delete(v);
           setSelMap(nm);
+          applyExtrasFromValues(nv, nm);
         };
         const getLabel = (v: string) =>
-          selMap.get(v) || optionsForList.find((o) => o.value === v)?.label || v;
+          selMap.get(v)?.label || optionsForList.find((o) => o.value === v)?.label || v;
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={config.disabled || undefined}
+                  tabIndex={config.disabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || config.disabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {selected.length > 0 ? (
@@ -9303,7 +10029,11 @@ export function InfiniteMultiComboboxField({
                         <Badge key={v} variant="secondary" className="me-1">
                           {getLabel(v)}
                           <button
-                            className="ms-1 rounded-full"
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -9311,6 +10041,7 @@ export function InfiniteMultiComboboxField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
                             }}
                           >
@@ -9323,9 +10054,9 @@ export function InfiniteMultiComboboxField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}
@@ -9381,7 +10112,7 @@ export function InfiniteMultiComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9389,8 +10120,8 @@ export function InfiniteMultiComboboxField({
   );
 }
 `;
-export const tanstack_forms_fields_InfiniteMultiSelectFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
-import { useState } from "react";
+export const tanstack_forms_fields_InfiniteMultiSelectFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
+import { useEffect, useState } from "react";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -9407,11 +10138,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteMultiSelectField({
   config,
@@ -9420,7 +10150,9 @@ export function InfiniteMultiSelectField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
-  const [selMap, setSelMap] = useState<Map<string, string>>(new Map());
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const [selMap, setSelMap] = useState<Map<string, InfiniteOption>>(new Map());
   const {
     options,
     isLoading,
@@ -9433,73 +10165,103 @@ export function InfiniteMultiSelectField({
     apiConfig: config.apiConfig,
     pageSize: config.apiConfig?.pageSize,
   });
+  const selectedValues = useStore(form.store, (s) => (s.values[config.name] as string[]) || []);
+  // value → full option (incl. \`_raw\`) for every selected item, so labels and
+  // \`\${name}__\${key}\` extras survive a search that drops it from the page.
+  // Seeded from each loaded page; updated on select / remove.
+  useEffect(() => {
+    setSelMap((prev) => {
+      let next: Map<string, InfiniteOption> | null = null;
+      for (const o of options) {
+        if (!selectedValues.includes(o.value) || prev.has(o.value)) continue;
+        next ??= new Map(prev);
+        next.set(o.value, o);
+      }
+      return next ?? prev;
+    });
+  }, [options, selectedValues]);
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
         const selected: string[] = field.state.value || [];
-        const toggle = (o: InfiniteOption) => {
-          const nv = selected.includes(o.value)
-            ? selected.filter((v) => v !== o.value)
-            : [...selected, o.value];
-          if (config.maxItems && nv.length > config.maxItems) return;
-          field.handleChange(nv);
-          const selectedOpts = options.filter((x) => nv.includes(x.value));
-          const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
-          Object.entries(extras).forEach(([k, v]) => form.setFieldValue(k, v));
-          for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
-            const synthetic = \`\${config.name}__\${key}\`;
-            if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
-          }
-          const nm = new Map(selMap);
-          if (selected.includes(o.value)) nm.delete(o.value);
-          else nm.set(o.value, o.label);
-          setSelMap(nm);
-        };
-        const remove = (v: string) => {
-          const nv = selected.filter((x) => x !== v);
-          field.handleChange(nv);
-          const selectedOpts = options.filter((x) => nv.includes(x.value));
+        // Extras come from the remembered full options, not the current page.
+        const applyExtras = (nv: string[], nm: Map<string, InfiniteOption>) => {
+          const selectedOpts = nv
+            .map((v) => nm.get(v) ?? options.find((x) => x.value === v))
+            .filter((x): x is InfiniteOption => !!x);
           const extras = getExtraKeyValuesFromOptions(config.name, selectedOpts);
           Object.entries(extras).forEach(([k, val]) => form.setFieldValue(k, val));
           for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
             const synthetic = \`\${config.name}__\${key}\`;
             if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
           }
+        };
+        const toggle = (o: InfiniteOption) => {
+          const nv = selected.includes(o.value)
+            ? selected.filter((v) => v !== o.value)
+            : [...selected, o.value];
+          if (config.maxItems && nv.length > config.maxItems) return;
+          field.handleChange(nv);
+          const nm = new Map(selMap);
+          if (selected.includes(o.value)) nm.delete(o.value);
+          else nm.set(o.value, o);
+          setSelMap(nm);
+          applyExtras(nv, nm);
+        };
+        const remove = (v: string) => {
+          const nv = selected.filter((x) => x !== v);
+          field.handleChange(nv);
           const nm = new Map(selMap);
           nm.delete(v);
           setSelMap(nm);
+          applyExtras(nv, nm);
         };
         const getLabel = (v: string) =>
-          selMap.get(v) || options.find((o) => o.value === v)?.label || v;
+          selMap.get(v)?.label || options.find((o) => o.value === v)?.label || v;
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={config.disabled || undefined}
+                  tabIndex={config.disabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || config.disabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {selected.length > 0 ? (
                       selected.map((v) => (
                         <Badge key={v} variant="secondary" className="me-1">
                           {getLabel(v)}
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            className="ms-1 rounded-full"
+                          <button
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -9507,18 +10269,12 @@ export function InfiniteMultiSelectField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                remove(v);
-                              }
                             }}
                           >
                             <X className="h-3 w-3" />
-                          </span>
+                          </button>
                         </Badge>
                       ))
                     ) : (
@@ -9526,9 +10282,9 @@ export function InfiniteMultiSelectField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-0" align="start">
                 <div
                   className="p-2 border-b border-border"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -9597,7 +10353,7 @@ export function InfiniteMultiSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9606,7 +10362,7 @@ export function InfiniteMultiSelectField({
 }
 `;
 export const tanstack_forms_fields_InfiniteSelectFieldRaw = `import { Loader2 } from "lucide-react";
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 
 import { cn } from "@/lib/utils";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
@@ -9627,8 +10383,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteSelectField({
   config,
@@ -9636,6 +10391,8 @@ export function InfiniteSelectField({
   config: InfiniteSelectFieldConfig;
 }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
 
   const {
     options,
@@ -9663,12 +10420,9 @@ export function InfiniteSelectField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Select
               onValueChange={(v) => {
@@ -9684,7 +10438,7 @@ export function InfiniteSelectField({
               value={value}
               disabled={config.disabled}
             >
-              <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+              <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
                 <SelectValue placeholder={config.placeholder || "Select an option"}>
                   {value ? displayLabel : (config.placeholder || "Select an option")}
                 </SelectValue>
@@ -9742,7 +10496,7 @@ export function InfiniteSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9750,7 +10504,7 @@ export function InfiniteSelectField({
   );
 }
 `;
-export const tanstack_forms_fields_MultiComboboxFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_MultiComboboxFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState } from "react";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 
@@ -9771,10 +10525,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function MultiComboboxField({
   config,
@@ -9783,6 +10536,8 @@ export function MultiComboboxField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
@@ -9796,36 +10551,52 @@ export function MultiComboboxField({
         };
         const remove = (v: string) =>
           field.handleChange(selected.filter((x) => x !== v));
+        const getLabel = (v: string) =>
+          config.options.find((o) => o.value === v)?.label || v;
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
                   role="combobox"
                   aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={config.disabled || undefined}
+                  tabIndex={config.disabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || config.disabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-between",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-between cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled}
                 >
                   <div className="flex flex-wrap gap-1 flex-1">
                     {selected.length > 0 ? (
                       selected.map((v) => (
                         <Badge key={v} variant="secondary" className="me-1">
-                          {config.options.find((o) => o.value === v)?.label ||
-                            v}
+                          {getLabel(v)}
                           <button
-                            className="ms-1 rounded-full"
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -9833,6 +10604,7 @@ export function MultiComboboxField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
                             }}
                           >
@@ -9845,9 +10617,9 @@ export function MultiComboboxField({
                     )}
                   </div>
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-0" align="start">
                 <Command>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}
@@ -9861,6 +10633,7 @@ export function MultiComboboxField({
                         <CommandItem
                           key={o.value}
                           value={o.value}
+                          keywords={[o.label]}
                           onSelect={() => toggle(o.value)}
                           disabled={o.disabled}
                         >
@@ -9883,7 +10656,7 @@ export function MultiComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -9891,7 +10664,7 @@ export function MultiComboboxField({
   );
 }
 `;
-export const tanstack_forms_fields_MultiselectFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_MultiselectFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { X } from "lucide-react";
 import { useState } from "react";
 
@@ -9904,11 +10677,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function MultiselectField({
   config,
@@ -9917,6 +10689,8 @@ export function MultiselectField({
 }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
@@ -9930,35 +10704,52 @@ export function MultiselectField({
         };
         const remove = (v: string) =>
           field.handleChange(selected.filter((x) => x !== v));
+        const getLabel = (v: string) =>
+          config.options.find((o) => o.value === v)?.label || v;
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
               <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
+                {/* A div, not a <button>: the remove controls below are real buttons and
+                    must not be nested inside another button (invalid HTML). */}
+                <div
+                  {...a11y.controlProps}
                   role="combobox"
+                  aria-expanded={open}
+                  aria-haspopup="listbox"
+                  aria-controls={\`\${a11y.controlId}-popup\`}
+                  aria-disabled={config.disabled || undefined}
+                  tabIndex={config.disabled ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || config.disabled) return;
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
                   className={cn(
-                    "w-full min-h-10 h-auto justify-start",
+                    buttonVariants({ variant: "outline" }),
+                    "w-full min-h-10 h-auto justify-start cursor-pointer",
+                    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
                     !selected.length && "text-muted-foreground",
                   )}
-                  disabled={config.disabled}
                 >
                   {selected.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {selected.map((v) => (
                         <Badge key={v} variant="secondary" className="me-1">
-                          {config.options.find((o) => o.value === v)?.label ||
-                            v}
+                          {getLabel(v)}
                           <button
-                            className="ms-1 rounded-full"
+                            type="button"
+                            aria-label={\`Remove \${getLabel(v)}\`}
+                            disabled={config.disabled}
+                            className="ms-1 rounded-full disabled:pointer-events-none"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -9966,6 +10757,7 @@ export function MultiselectField({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (config.disabled) return;
                               remove(v);
                             }}
                           >
@@ -9977,9 +10769,9 @@ export function MultiselectField({
                   ) : (
                     config.placeholder || "Select options"
                   )}
-                </Button>
+                </div>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-2" align="start">
+              <PopoverContent id={\`\${a11y.controlId}-popup\`} className="w-full p-2" align="start">
                 <div className="space-y-2">
                   {config.options.map((o) => (
                     <div
@@ -10004,7 +10796,7 @@ export function MultiselectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -10149,24 +10941,27 @@ export function PreviewField({ config }: { config: PreviewFieldConfig }) {
   );
 }
 `;
-export const tanstack_forms_fields_RadioFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_RadioFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { RadioFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function RadioField({ config }: { config: RadioFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   const isH = config.orientation === "horizontal";
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-3", config.className)}>
           {config.label && (
-            <Label>
+            <Label id={labelId}>
               {config.label}
               {config.required && (
                 <span className="text-destructive ms-1">*</span>
@@ -10174,6 +10969,8 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
             </Label>
           )}
           <RadioGroup
+            {...a11y.controlProps}
+            aria-labelledby={config.label ? labelId : undefined}
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}
             className={cn(
@@ -10181,15 +10978,15 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
             )}
             disabled={config.disabled}
           >
-            {config.options.map((o) => (
+            {config.options.map((o, i) => (
               <div key={o.value} className="flex items-center space-x-2">
                 <RadioGroupItem
                   value={o.value}
-                  id={\`\${config.name}-\${o.value}\`}
+                  id={\`\${a11y.controlId}-\${i}\`}
                   disabled={o.disabled}
                 />
                 <Label
-                  htmlFor={\`\${config.name}-\${o.value}\`}
+                  htmlFor={\`\${a11y.controlId}-\${i}\`}
                   className={cn(
                     "font-normal cursor-pointer",
                     o.disabled && "opacity-50 cursor-not-allowed",
@@ -10208,14 +11005,14 @@ export function RadioField({ config }: { config: RadioFieldConfig }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
   );
 }
 `;
-export const tanstack_forms_fields_SelectFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_SelectFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { SelectFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
@@ -10227,29 +11024,27 @@ import {
   SelectContent,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-2", config.className)}>
           {config.label && (
-            <Label>
+            <FieldLabel htmlFor={a11y.controlId} required={config.required}>
               {config.label}
-              {config.required && (
-                <span className="text-destructive ms-1">*</span>
-              )}
-            </Label>
+            </FieldLabel>
           )}
           <Select
             onValueChange={(v) => field.handleChange(v)}
             value={field.state.value}
             disabled={config.disabled}
           >
-            <SelectTrigger>
+            <SelectTrigger {...a11y.controlProps}>
               <SelectValue
                 placeholder={config.placeholder || "Select an option"}
               />
@@ -10265,24 +11060,26 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
   );
 }
 `;
-export const tanstack_forms_fields_SwitchFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_SwitchFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { SwitchFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SwitchField({ config }: { config: SwitchFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
@@ -10294,7 +11091,7 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
         >
           <div className="space-y-0.5">
             {(config.switchLabel || config.label) && (
-              <Label className="text-base">
+              <Label htmlFor={a11y.controlId} className="text-base">
                 {config.switchLabel || config.label}
               </Label>
             )}
@@ -10303,25 +11100,26 @@ export function SwitchField({ config }: { config: SwitchFieldConfig }) {
             )}
           </div>
           <Switch
+            {...a11y.controlProps}
             checked={field.state.value}
             onCheckedChange={(v) => field.handleChange(v)}
             disabled={config.disabled}
           />
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
   );
 }
 `;
-export const tanstack_forms_fields_SwitchGroupFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_SwitchGroupFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
 import type { SwitchGroupFieldConfig } from "@/forms/types/types";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function SwitchGroupField({
   config,
@@ -10329,6 +11127,9 @@ export function SwitchGroupField({
   config: SwitchGroupFieldConfig;
 }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
+  const labelId = \`\${a11y.controlId}-label\`;
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => {
@@ -10336,7 +11137,7 @@ export function SwitchGroupField({
         return (
           <div className={cn("space-y-3", config.className)}>
             {config.label && (
-              <Label>
+              <Label id={labelId}>
                 {config.label}
                 {config.required && (
                   <span className="text-destructive ms-1">*</span>
@@ -10346,14 +11147,20 @@ export function SwitchGroupField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <div className="space-y-3">
-              {config.options.map((o) => (
+            <div
+              id={a11y.controlId}
+              role="group"
+              aria-labelledby={config.label ? labelId : undefined}
+              aria-describedby={a11y.controlProps["aria-describedby"]}
+              className="space-y-3"
+            >
+              {config.options.map((o, i) => (
                 <div
                   key={o.value}
                   className="flex flex-row items-center justify-between rounded-lg border border-border p-3"
                 >
                   <div className="space-y-0.5">
-                    <Label className="font-normal cursor-pointer">
+                    <Label htmlFor={\`\${a11y.controlId}-\${i}\`} className="font-normal cursor-pointer">
                       {o.label}
                     </Label>
                     {o.description && (
@@ -10363,6 +11170,7 @@ export function SwitchGroupField({
                     )}
                   </div>
                   <Switch
+                    id={\`\${a11y.controlId}-\${i}\`}
                     checked={values[o.value] || false}
                     disabled={config.disabled || o.disabled}
                     onCheckedChange={(checked) =>
@@ -10372,7 +11180,7 @@ export function SwitchGroupField({
                 </div>
               ))}
             </div>
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}
@@ -10380,30 +11188,29 @@ export function SwitchGroupField({
   );
 }
 `;
-export const tanstack_forms_fields_TextareaFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_TextareaFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { cn } from "@/lib/utils";
 import type { TextareaFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function TextareaField({ config }: { config: TextareaFieldConfig }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-2", config.className)}>
           {config.label && (
-            <Label>
+            <FieldLabel htmlFor={a11y.controlId} required={config.required}>
               {config.label}
-              {config.required && (
-                <span className="text-destructive ms-1">*</span>
-              )}
-            </Label>
+            </FieldLabel>
           )}
           <Textarea
+            {...a11y.controlProps}
             placeholder={config.placeholder}
             disabled={config.disabled}
             rows={config.rows || 4}
@@ -10414,14 +11221,14 @@ export function TextareaField({ config }: { config: TextareaFieldConfig }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
   );
 }
 `;
-export const tanstack_forms_fields_TextFieldRaw = `import type { AnyFieldApi } from "@tanstack/react-form";
+export const tanstack_forms_fields_TextFieldRaw = `import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import type {
   TextFieldConfig,
   NumberFieldConfig,
@@ -10430,13 +11237,14 @@ import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 type Config = TextFieldConfig | NumberFieldConfig;
 
 export function TextField({ config }: { config: Config }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const isNumber = config.type === "number";
   const min = isNumber ? (config as NumberFieldConfig).min : undefined;
   const max = isNumber ? (config as NumberFieldConfig).max : undefined;
@@ -10447,14 +11255,12 @@ export function TextField({ config }: { config: Config }) {
       {(field: AnyFieldApi) => (
         <div className={cn("space-y-2", config.className)}>
           {config.label && (
-            <Label>
+            <FieldLabel htmlFor={a11y.controlId} required={config.required}>
               {config.label}
-              {config.required && (
-                <span className="text-destructive ms-1">*</span>
-              )}
-            </Label>
+            </FieldLabel>
           )}
           <Input
+            {...a11y.controlProps}
             type={config.type}
             placeholder={config.placeholder}
             disabled={config.disabled}
@@ -10482,7 +11288,7 @@ export function TextField({ config }: { config: Config }) {
           {config.description && (
             <FieldDescription>{config.description}</FieldDescription>
           )}
-          <FieldError error={field.state.meta.errors} />
+          <FieldError id={a11y.errorId} error={field.state.meta.errors} />
         </div>
       )}
     </form.Field>
@@ -10567,7 +11373,7 @@ export function TanstackForm({ config, onSubmit, className, schema, initialValue
         <AlertTitle>Server Error</AlertTitle>
         <AlertDescription className="flex items-center justify-between">
           <span>{globalError}</span>
-          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setGlobalError(null)}>
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Dismiss error" onClick={() => setGlobalError(null)}>
             <X className="h-3 w-3" />
           </Button>
         </AlertDescription>
@@ -10811,7 +11617,7 @@ export function useTanstackFormContext() {
   return ctx;
 }
 `;
-export const tanstack_forms_TanstackFormFieldRaw = `import { useEffect, useMemo } from "react";
+export const tanstack_forms_TanstackFormFieldRaw = `import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import type {
@@ -10880,29 +11686,58 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
     ? values[depApiWatchField]
     : undefined;
 
-  // Auto-populate from watched field
+  // Evaluate condition (before the effects, so they can skip hidden fields)
+  const visible = isConditionMet(config, conditionFieldName, conditionValue);
+
+  // Latest config without making the effects depend on its identity. Synced
+  // in the first effect, so every effect below reads the current config.
+  const configRef = useRef(config);
   useEffect(() => {
+    configRef.current = config;
+  });
+
+  /** Reset the value and every \`\${name}__\${extraKey}\` the API mapping writes. */
+  const resetField = useCallback(() => {
+    const cfg = configRef.current;
+    form.setFieldValue(cfg.name, resetFieldValueForConfig(cfg));
+    const mapping = hasDependentApiConfig(cfg)
+      ? (cfg.apiConfig ?? cfg.dependentApiConfig)?.responseMapping
+      : undefined;
+    for (const key of mapping?.extraKeys ?? []) form.setFieldValue(\`\${cfg.name}__\${key}\`, "");
+  }, [form]);
+
+  // Auto-populate from watched field (never while the field is hidden)
+  useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
-    const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
+    const next = resolveWatchPopulateValue(configRef.current, watchedValue, config.watchConfig);
     form.setFieldValue(config.name, next);
-  }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);
+  }, [visible, watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);
 
-  // Clear dependent field when parent changes
+  // Reset only when the watched value actually changes — not on mount or on a
+  // remount (wizard step / tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    form.setFieldValue(config.name, resetFieldValueForConfig(config));
-  }, [depValue, depFieldName, config.dependentOptions, config.name, form]);
+    resetField();
+  }, [depValue, depFieldName, config.dependentOptions, resetField]);
 
-  // Clear field when dependent API watch field changes
+  // Clear field when the dependent API watch field changes (same change-only rule)
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
-    if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    form.setFieldValue(config.name, resetFieldValueForConfig(config));
-  }, [depApiWatchValue, depApiWatchField, config, form]);
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
+    const cfg = configRef.current;
+    if (!hasDependentApiConfig(cfg) || !cfg.dependentApiConfig || !depApiWatchField) return;
+    resetField();
+  }, [depApiWatchValue, depApiWatchField, resetField]);
 
   // Resolve dependent options
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] =
         cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) cfg = { ...cfg, options: matchedOptions };
@@ -10923,45 +11758,10 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  // Evaluate condition
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals":
-        return String(conditionValue) === String(value);
-      case "notEquals":
-        return String(conditionValue) !== String(value);
-      case "contains":
-        return String(conditionValue || "").includes(value || "");
-      case "notEmpty":
-        return !!conditionValue && conditionValue !== "";
-      case "empty":
-        return !conditionValue || conditionValue === "";
-      case "in":
-        return (value || "")
-          .split(",")
-          .map((v: string) => v.trim())
-          .includes(String(conditionValue));
-      case "isTrue":
-        return conditionValue === true || conditionValue === "true";
-      case "isFalse":
-        return (
-          conditionValue === false ||
-          conditionValue === "false" ||
-          !conditionValue
-        );
-      default:
-        return true;
-    }
-  })();
-
   // Clear field value when hidden
   useEffect(() => {
-    if (!visible && config.condition) {
-      form.setFieldValue(config.name, resetFieldValueForConfig(config));
-    }
-  }, [visible, config.condition, config.defaultValue, config.name, form]);
+    if (!visible && config.condition) resetField();
+  }, [visible, config.condition, resetField]);
 
   if (!visible) return null;
 
@@ -11046,6 +11846,43 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
       {renderField()}
     </FormFieldErrorBoundary>
   );
+}
+
+/** Whether the field's \`condition\` (if any) is met by the watched value. */
+function isConditionMet(
+  config: FormFieldConfig,
+  conditionFieldName: string,
+  conditionValue: unknown,
+): boolean {
+  if (!config.condition || !conditionFieldName) return true;
+  const { operator, value } = config.condition;
+  switch (operator) {
+    case "equals":
+      return String(conditionValue) === String(value);
+    case "notEquals":
+      return String(conditionValue) !== String(value);
+    case "contains":
+      return String(conditionValue || "").includes(value || "");
+    case "notEmpty":
+      return !!conditionValue && conditionValue !== "";
+    case "empty":
+      return !conditionValue || conditionValue === "";
+    case "in":
+      return (value || "")
+        .split(",")
+        .map((v: string) => v.trim())
+        .includes(String(conditionValue));
+    case "isTrue":
+      return conditionValue === true || conditionValue === "true";
+    case "isFalse":
+      return (
+        conditionValue === false ||
+        conditionValue === "false" ||
+        !conditionValue
+      );
+    default:
+      return true;
+  }
 }
 `;
 export const tanstack_forms_useTanstackFormRaw = `import { z } from "zod";
@@ -11636,11 +12473,14 @@ export function buildOptionsRequest(
 
   if (methodUsesJsonBody(method, apiConfig.payload)) {
     if (Array.isArray(resolved.payload)) {
+      // An array body can't take the page / search keys, so they go on the
+      // query string — dropping them made infinite fields refetch page 1.
       return {
         url: resolved.url,
         method,
         headers: resolved.headers,
         body: resolved.payload,
+        ...(Object.keys(dynamicParams).length > 0 ? { params: dynamicParams } : {}),
       };
     }
     let body: Record<string, unknown> =
@@ -12819,20 +13659,28 @@ export function resolveWatchPopulateValue(
   return mapped;
 }
 
-/** Empty / reset value when clearing dependent fields or hiding conditional fields. */
-export function emptyValueForFieldType(type: FormFieldConfig["type"]): unknown {
+/**
+ * Empty / reset value when clearing dependent fields or hiding conditional
+ * fields. It must be a value the field's schema accepts while empty — a hidden
+ * field the user can't see must never block submit.
+ */
+export function emptyValueForFieldType(type: FormFieldConfig["type"], opts: { multiple?: boolean } = {}): unknown {
   if (isMultiStringFieldType(type)) return [];
   if (type === "number") return "";
   if (type === "checkbox") return false;
   if (type === "switch") return false;
+  if (type === "switchgroup") return {}; // z.record(...)
+  if (type === "file") return opts.multiple ? [] : undefined; // z.array(File) / optional File
   return "";
 }
 
-export function resetFieldValueForConfig(config: Pick<FormFieldConfig, "type" | "defaultValue">): unknown {
+export function resetFieldValueForConfig(
+  config: Pick<FormFieldConfig, "type" | "defaultValue"> & { multiple?: boolean },
+): unknown {
   if (config.defaultValue !== undefined && config.defaultValue !== null) {
     return config.defaultValue;
   }
-  return emptyValueForFieldType(config.type);
+  return emptyValueForFieldType(config.type, { multiple: config.multiple });
 }
 
 /** Radix Select / Command: ensure externally set value (e.g. watch) still has a matching option row. */
@@ -12868,8 +13716,10 @@ export function mergeGhostOptionsForMultiValues(
 }
 `;
 export const utils_zodSchemaBuilderRaw = `import { z } from "zod";
+import { buildDateDisabler } from "./dateFieldHelpers";
 import type {
   FormConfig,
+  DateFieldConfig,
   FileFieldConfig,
   TextFieldConfig,
   FormFieldConfig,
@@ -13076,12 +13926,27 @@ export function buildZodSchema(
         break;
       }
 
-      case "date":
-        fieldSchema = z.string();
+      case "date": {
+        let dateSchema = z.string();
         if (field.required && !isConditionalRequired) {
-          fieldSchema = (fieldSchema as z.ZodString).min(1, \`\${field.label || field.name} is required\`);
+          dateSchema = dateSchema.min(1, \`\${field.label || field.name} is required\`);
         }
+        // The calendar greys out disallowed days, but the time picker or a
+        // hydrated value can still produce one — validate with the same rules.
+        // (Sibling-field limits, \`minDateField\`, stay a UI-only constraint.)
+        const dateField = field as DateFieldConfig;
+        const toDate = (v: unknown) => (v ? new Date(v as string | Date) : undefined);
+        const isDisabled = buildDateDisabler(
+          dateField,
+          toDate(dateField.minDate ?? dateField.minDateFixed),
+          toDate(dateField.maxDate ?? dateField.maxDateFixed),
+        );
+        fieldSchema = dateSchema.refine(
+          (v) => !v || Number.isNaN(Date.parse(v)) || !isDisabled(new Date(v)),
+          { message: \`\${field.label || field.name} must be an allowed date\` },
+        );
         break;
+      }
 
       case "hidden":
         fieldSchema = z.string();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import type {
@@ -67,29 +67,58 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
     ? values[depApiWatchField]
     : undefined;
 
-  // Auto-populate from watched field
+  // Evaluate condition (before the effects, so they can skip hidden fields)
+  const visible = isConditionMet(config, conditionFieldName, conditionValue);
+
+  // Latest config without making the effects depend on its identity. Synced
+  // in the first effect, so every effect below reads the current config.
+  const configRef = useRef(config);
   useEffect(() => {
+    configRef.current = config;
+  });
+
+  /** Reset the value and every `${name}__${extraKey}` the API mapping writes. */
+  const resetField = useCallback(() => {
+    const cfg = configRef.current;
+    form.setFieldValue(cfg.name, resetFieldValueForConfig(cfg));
+    const mapping = hasDependentApiConfig(cfg)
+      ? (cfg.apiConfig ?? cfg.dependentApiConfig)?.responseMapping
+      : undefined;
+    for (const key of mapping?.extraKeys ?? []) form.setFieldValue(`${cfg.name}__${key}`, "");
+  }, [form]);
+
+  // Auto-populate from watched field (never while the field is hidden)
+  useEffect(() => {
+    if (!visible) return;
     if (!config.watchConfig || !watchFieldName) return;
-    const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
+    const next = resolveWatchPopulateValue(configRef.current, watchedValue, config.watchConfig);
     form.setFieldValue(config.name, next);
-  }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);
+  }, [visible, watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);
 
-  // Clear dependent field when parent changes
+  // Reset only when the watched value actually changes — not on mount or on a
+  // remount (wizard step / tab revisit), which would wipe initial values.
+  const prevDepValue = useRef(depValue);
   useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
-    form.setFieldValue(config.name, resetFieldValueForConfig(config));
-  }, [depValue, depFieldName, config.dependentOptions, config.name, form]);
+    resetField();
+  }, [depValue, depFieldName, config.dependentOptions, resetField]);
 
-  // Clear field when dependent API watch field changes
+  // Clear field when the dependent API watch field changes (same change-only rule)
+  const prevDepApiWatchValue = useRef(depApiWatchValue);
   useEffect(() => {
-    if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
-    form.setFieldValue(config.name, resetFieldValueForConfig(config));
-  }, [depApiWatchValue, depApiWatchField, config, form]);
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
+    const cfg = configRef.current;
+    if (!hasDependentApiConfig(cfg) || !cfg.dependentApiConfig || !depApiWatchField) return;
+    resetField();
+  }, [depApiWatchValue, depApiWatchField, resetField]);
 
   // Resolve dependent options
   const resolvedConfig = useMemo((): FormFieldConfig => {
     let cfg = config;
-    if (cfg.dependentOptions && depValue) {
+    if (cfg.dependentOptions && hasWatchValue(depValue)) {
       const matchedOptions: FieldOption[] =
         cfg.dependentOptions.optionsMap[String(depValue)] || [];
       if (hasOptions(cfg)) cfg = { ...cfg, options: matchedOptions };
@@ -110,45 +139,10 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
     return cfg;
   }, [config, depValue, depApiWatchValue]);
 
-  // Evaluate condition
-  const visible = (() => {
-    if (!config.condition || !conditionFieldName) return true;
-    const { operator, value } = config.condition;
-    switch (operator) {
-      case "equals":
-        return String(conditionValue) === String(value);
-      case "notEquals":
-        return String(conditionValue) !== String(value);
-      case "contains":
-        return String(conditionValue || "").includes(value || "");
-      case "notEmpty":
-        return !!conditionValue && conditionValue !== "";
-      case "empty":
-        return !conditionValue || conditionValue === "";
-      case "in":
-        return (value || "")
-          .split(",")
-          .map((v: string) => v.trim())
-          .includes(String(conditionValue));
-      case "isTrue":
-        return conditionValue === true || conditionValue === "true";
-      case "isFalse":
-        return (
-          conditionValue === false ||
-          conditionValue === "false" ||
-          !conditionValue
-        );
-      default:
-        return true;
-    }
-  })();
-
   // Clear field value when hidden
   useEffect(() => {
-    if (!visible && config.condition) {
-      form.setFieldValue(config.name, resetFieldValueForConfig(config));
-    }
-  }, [visible, config.condition, config.defaultValue, config.name, form]);
+    if (!visible && config.condition) resetField();
+  }, [visible, config.condition, resetField]);
 
   if (!visible) return null;
 
@@ -233,4 +227,41 @@ export function TanstackFormField({ config }: TanstackFormFieldProps) {
       {renderField()}
     </FormFieldErrorBoundary>
   );
+}
+
+/** Whether the field's `condition` (if any) is met by the watched value. */
+function isConditionMet(
+  config: FormFieldConfig,
+  conditionFieldName: string,
+  conditionValue: unknown,
+): boolean {
+  if (!config.condition || !conditionFieldName) return true;
+  const { operator, value } = config.condition;
+  switch (operator) {
+    case "equals":
+      return String(conditionValue) === String(value);
+    case "notEquals":
+      return String(conditionValue) !== String(value);
+    case "contains":
+      return String(conditionValue || "").includes(value || "");
+    case "notEmpty":
+      return !!conditionValue && conditionValue !== "";
+    case "empty":
+      return !conditionValue || conditionValue === "";
+    case "in":
+      return (value || "")
+        .split(",")
+        .map((v: string) => v.trim())
+        .includes(String(conditionValue));
+    case "isTrue":
+      return conditionValue === true || conditionValue === "true";
+    case "isFalse":
+      return (
+        conditionValue === false ||
+        conditionValue === "false" ||
+        !conditionValue
+      );
+    default:
+      return true;
+  }
 }

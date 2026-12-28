@@ -15,6 +15,7 @@ import type { TableBuilderConfig } from "@/tables/types";
 
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 import { generateAllFiles, type DataMode } from "./tableCodeGenerator";
+import { rewriteVariantAliasImports } from "@/lib/codegen/variantImports";
 
 export interface TableVariantFile {
   /** Destination path inside the consumer project. */
@@ -41,7 +42,7 @@ export function variantPageComponentName(variantSlug: string): string {
  * relative imports (`./TablePreview`, `./tableConfig`, `./types`, `./useTableData`).
  */
 function rewriteVariantBundleImports(source: string): string {
-  return source
+  return rewriteVariantAliasImports(source)
     .replace(/from\s+(["'])\.\/TablePreview\1/g, "from $1../../components/tables/TablePreview$1")
     .replace(/from\s+(["'])\.\/types\1/g, "from $1../../components/tables/types$1");
 }

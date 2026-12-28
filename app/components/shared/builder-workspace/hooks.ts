@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WORKSPACE_DIRTY_DEBOUNCE_MS, WORKSPACE_MAX_DOCS, WORKSPACE_UNTITLED } from "./constants";
 import {
     deleteDoc,
+    indexKey,
     migrateLegacyDraft,
     newDocId,
     readDoc,
@@ -53,6 +54,9 @@ import type {
  * for the storage layer while letting a builder pass `undefined` (the form
  * builder starts with no template selected) as a real value.
  */
+/** A baseline no serialized snapshot can equal (serializations are JSON). */
+const DETACHED_BASELINE = "\u0000detached";
+
 function normalizeIdentity(identity: WorkspaceIdentity): string | null {
     return identity === undefined || identity === null ? null : String(identity);
 }
@@ -151,10 +155,7 @@ export function useBuilderWorkspace<T>({
                 labelRef.current ?? WORKSPACE_UNTITLED,
                 validateRef.current,
             );
-            if (migrated) {
-                stored = [migrated];
-                writeIndex(id, stored);
-            }
+            if (migrated) stored = [migrated];
         }
 
         setDocs(stored);
@@ -170,6 +171,12 @@ export function useBuilderWorkspace<T>({
             const restored = readDoc<T>(id, doc.id, validateRef.current);
             if (restored === null) continue;
 
+            // Record what was opened, so the next visit reopens it too.
+            if (!doc.active) {
+                const marked = stored.map((d) => ({ ...d, active: d.id === doc.id }));
+                setDocs(marked);
+                writeIndex(id, marked);
+            }
             setActiveDocId(doc.id);
             setSavedAt(doc.savedAt);
             setDirty(false);
@@ -185,13 +192,18 @@ export function useBuilderWorkspace<T>({
     const docsRef = useRef<WorkspaceDocMeta[]>([]);
     docsRef.current = docs;
 
-    /** Persist the index, keeping React state and storage in step. */
+    /**
+     * Persist the index, then mirror it in React state — only on success, so
+     * the list never shows what storage doesn't hold. `docsRef` updates
+     * synchronously so an action right after (save, then open) sees it.
+     */
     const commitDocs = useCallback(
-        (next: WorkspaceDocMeta[]) => {
+        (next: WorkspaceDocMeta[]): boolean => {
             const sorted = [...next].sort((a, b) => b.savedAt - a.savedAt);
+            if (!writeIndex(id, sorted)) return false;
+            docsRef.current = sorted;
             setDocs(sorted);
-            writeIndex(id, sorted);
-            return sorted;
+            return true;
         },
         [id],
     );
@@ -202,10 +214,29 @@ export function useBuilderWorkspace<T>({
      * where it goes.
      */
     const detach = useCallback(() => {
+        // Nothing on screen matches a saved document any more — not even after
+        // undoing back to it. (Not `null`: that means "boot".)
+        baselineRef.current = DETACHED_BASELINE;
         setActiveDocId(null);
         setSavedAt(null);
         setDirty(true);
     }, []);
+
+    // ── Follow other tabs ───────────────────────────────────────────────────
+    // Each tab works from its own copy of the index; without this, a save in
+    // one tab is overwritten by the next write from another.
+    useEffect(() => {
+        if (disabled || unavailable) return;
+        const key = indexKey(id);
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== key) return;
+            const fresh = readIndex(id);
+            docsRef.current = fresh;
+            setDocs(fresh);
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, [id, disabled, unavailable]);
 
     // ── Detach when the build changes wholesale ─────────────────────────────
     // Opening a document sets `activeDocId` and calls `onRestore` in one batch,
@@ -213,8 +244,15 @@ export function useBuilderWorkspace<T>({
     useEffect(() => {
         if (disabled || unavailable || activeDocId === null) return;
         const open = docsRef.current.find((doc) => doc.id === activeDocId);
-        if (open && open.identity !== undefined && open.identity !== docIdentity) detach();
-    }, [docIdentity, activeDocId, disabled, unavailable, detach]);
+        if (!open) return;
+        // A document written before identities existed adopts the one it was
+        // opened under, so a later template switch detaches it like any other.
+        if (open.identity === undefined) {
+            commitDocs(docsRef.current.map((doc) => (doc.id === open.id ? { ...doc, identity: docIdentity } : doc)));
+        } else if (open.identity !== docIdentity) {
+            detach();
+        }
+    }, [docIdentity, activeDocId, disabled, unavailable, detach, commitDocs]);
 
     // ── Actions ─────────────────────────────────────────────────────────────
 
@@ -237,51 +275,48 @@ export function useBuilderWorkspace<T>({
     );
 
     /** Write the build on screen into the document it came from. */
-    const update = useCallback(() => {
+    const update = useCallback((): boolean => {
         const docId = activeDocIdRef.current;
-        if (docId === null) return;
+        if (docId === null) return false;
         const open = docsRef.current.find((doc) => doc.id === docId);
-        if (!open) return;
+        if (!open) return false;
 
         const now = Date.now();
         const result = writeDoc(id, docId, value, now);
-        if (!result.ok) {
+        const committed =
+            result.ok &&
+            commitDocs(
+                docsRef.current.map((doc) =>
+                    doc.id === docId
+                        ? { ...doc, savedAt: now, bytes: result.bytes, identity: docIdentity, active: true }
+                        : { ...doc, active: false },
+                ),
+            );
+        if (!committed) {
             setError(true);
-            return;
+            return false;
         }
 
         baselineRef.current = serializeDoc(value, 0);
         setDirty(false);
         setError(false);
         setSavedAt(now);
-        commitDocs(
-            docsRef.current.map((doc) =>
-                doc.id === docId
-                    ? { ...doc, savedAt: now, bytes: result.bytes, identity: docIdentity, active: true }
-                    : { ...doc, active: false },
-            ),
-        );
+        return true;
     }, [id, value, docIdentity, commitDocs]);
 
     /** Branch the build on screen off as a document of its own. */
     const saveAs = useCallback(
-        (name: string) => {
-            if (docsRef.current.length >= WORKSPACE_MAX_DOCS) return;
+        (name: string): boolean => {
+            if (docsRef.current.length >= WORKSPACE_MAX_DOCS) return false;
 
             const now = Date.now();
             const docId = newDocId();
             const result = writeDoc(id, docId, value, now);
             if (!result.ok) {
                 setError(true);
-                return;
+                return false;
             }
-
-            baselineRef.current = serializeDoc(value, 0);
-            setDirty(false);
-            setError(false);
-            setActiveDocId(docId);
-            setSavedAt(now);
-            commitDocs([
+            const committed = commitDocs([
                 {
                     id: docId,
                     name: uniqueName(docsRef.current, name),
@@ -293,6 +328,19 @@ export function useBuilderWorkspace<T>({
                 },
                 ...docsRef.current.map((doc) => ({ ...doc, active: false })),
             ]);
+            if (!committed) {
+                // Not in the index, so unreachable — don't leave it taking space.
+                deleteDoc(id, docId);
+                setError(true);
+                return false;
+            }
+
+            baselineRef.current = serializeDoc(value, 0);
+            setDirty(false);
+            setError(false);
+            setActiveDocId(docId);
+            setSavedAt(now);
+            return true;
         },
         [id, value, docIdentity, commitDocs],
     );

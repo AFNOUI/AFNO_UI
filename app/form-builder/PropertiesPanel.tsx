@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { DatePickerInput } from "@/components/ui/datePickerInput";
 import { JsonObjectInput } from "./JsonObjectInput";
+import { isMultiStringFieldType } from "@/forms/utils/watchPopulate";
 
 interface PropertiesPanelProps {
   selectedField: FormFieldConfig | null;
@@ -551,6 +552,7 @@ export function PropertiesPanel({ selectedField, selectedFieldIndex, allFieldNam
   const renderDefaultValueEditor = () => {
     if (!selectedField || selectedFieldIndex === null) return null;
     if (selectedField.type === "file" || isLayoutType(selectedField.type)) return null;
+    if (isMultiStringFieldType(selectedField.type) || selectedField.type === "switchgroup") return null;
 
     if (selectedField.type === "checkbox" || selectedField.type === "switch") {
       return (

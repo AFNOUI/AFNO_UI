@@ -11,6 +11,7 @@ import {
   ChartWrapper,
   DataInput,
   parseChartData,
+  valueScale,
 } from "../chart-primitives";
 
 export type BarVariant =
@@ -39,7 +40,9 @@ export function BarChart({
     return (
       <div className="text-sm text-muted-foreground p-4">No chart data</div>
     );
-  const max = Math.max(...data.map((d) => d.value), 1);
+  const scale = valueScale(data.map((d) => d.value));
+  // Horizontal bars show magnitude (the signed value is in the label).
+  const maxAbs = Math.max(...data.map((d) => Math.abs(d.value)), 1);
 
   if (variant === "horizontal") {
     return (
@@ -70,7 +73,7 @@ export function BarChart({
                     direction === "rtl" && "ms-auto",
                   )}
                   style={{
-                    width: `${(d.value / max) * 100}%`,
+                    width: `${(Math.abs(d.value) / maxAbs) * 100}%`,
                     background: CHART_COLORS[i % CHART_COLORS.length],
                     transform: hovered === i ? "scaleY(1.2)" : "scaleY(1)",
                     transformOrigin: "center",
@@ -156,7 +159,7 @@ export function BarChart({
                 textAnchor={direction === "rtl" ? "start" : "end"}
                 className="text-[8px] fill-muted-foreground"
               >
-                {Math.round(max * pct)}
+                {Math.round(scale.min + scale.span * pct)}
               </text>
             </g>
           );
@@ -164,8 +167,12 @@ export function BarChart({
         {/* Bars */}
         {data.map((d, i) => {
           const x = padX + i * (barW + barGap) + barGap / 2;
-          const barH = (d.value / max) * (h - padY * 2);
-          const y = padY + (h - padY * 2) - barH;
+          // Bars grow from the zero line: up for positive values, down for negative.
+          const plotH = h - padY * 2;
+          const zeroY = padY + (1 - scale.ratio(0)) * plotH;
+          const valueY = padY + (1 - scale.ratio(d.value)) * plotH;
+          const y = Math.min(valueY, zeroY);
+          const barH = Math.abs(zeroY - valueY);
           const isH = hovered === i;
           const color = CHART_COLORS[i % CHART_COLORS.length];
           const radius =
@@ -195,7 +202,7 @@ export function BarChart({
                 filter={variant === "glass" ? `url(#glass-${uid})` : undefined}
                 className="transition-all duration-300"
                 style={{
-                  transformOrigin: `${x + barW / 2}px ${h}px`,
+                  transformOrigin: `${x + barW / 2}px ${zeroY}px`,
                   animation: `chartGrow 0.6s ease-out ${i * 0.08}s both`,
                   filter: isH
                     ? `brightness(1.2) drop-shadow(0 -4px 12px ${color})`
@@ -218,7 +225,7 @@ export function BarChart({
               )}
               <text
                 x={x + barW / 2}
-                y={y - 6}
+                y={d.value < 0 ? y + barH + 11 : y - 6}
                 textAnchor="middle"
                 className={cn(
                   "text-[9px] font-medium transition-all duration-200",

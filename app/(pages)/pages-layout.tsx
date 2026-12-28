@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Layers, ToggleLeft,
   ChevronsRight, BarChart3,
@@ -137,13 +137,8 @@ type SidebarContentProps = {
 function SidebarContent({ collapsed = false, railCollapse }: SidebarContentProps) {
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
   // "DnD Variants" and "Charts" are long lists — collapsed by default.
   const [openSections, setOpenSections] = useState<string[]>(["Lab", "Builders", "Variants", "Data Tools", "Components"]);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const toggleSection = (title: string) => {
     setOpenSections((prev) =>
@@ -282,20 +277,17 @@ function SidebarContent({ collapsed = false, railCollapse }: SidebarContentProps
         </nav>
       </div>
 
-      {/* Theme Toggle - deferred until mount to avoid hydration mismatch */}
       <div className="mt-auto shrink-0 border-t border-border/80 bg-card/30 pt-2 backdrop-blur-[2px]">
         {collapsed ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                aria-label="Toggle light / dark theme"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 className="flex items-center justify-center w-10 h-10 mx-auto rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-all"
               >
-                {theme === "dark" ? (
-                  <Sun size={16} className="text-amber-500" />
-                ) : (
-                  <Moon size={16} className="text-primary" />
-                )}
+                <Sun size={16} className="text-amber-500 hidden [.dark_&]:block" />
+                <Moon size={16} className="text-primary [.dark_&]:hidden" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="right">
@@ -308,16 +300,10 @@ function SidebarContent({ collapsed = false, railCollapse }: SidebarContentProps
             className="w-full flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 transition-all"
           >
             <div className="flex items-center gap-3">
-              {!mounted ? (
-                <span className="w-4 h-4 shrink-0" aria-hidden />
-              ) : theme === "dark" ? (
-                <Sun size={16} className="text-amber-500" />
-              ) : (
-                <Moon size={16} className="text-primary" />
-              )}
-              <span className="text-xs font-medium">
-                {!mounted ? "Theme" : theme === "dark" ? "Light Mode" : "Dark Mode"}
-              </span>
+              <Sun size={16} className="text-amber-500 hidden [.dark_&]:block" />
+              <Moon size={16} className="text-primary [.dark_&]:hidden" />
+              <span className="text-xs font-medium [.dark_&]:hidden">Dark Mode</span>
+              <span className="text-xs font-medium hidden [.dark_&]:inline">Light Mode</span>
             </div>
           </button>
         )}
@@ -328,7 +314,10 @@ function SidebarContent({ collapsed = false, railCollapse }: SidebarContentProps
 
 function PagesLayoutInner({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+  const [sidebarOpenedAt, setSidebarOpenedAt] = useState<string | null>(null);
+  const sidebarOpen = sidebarOpenedAt === pathname;
+  const setSidebarOpen = (open: boolean) => setSidebarOpenedAt(open ? pathname : null);
 
   return (
     <TooltipProvider delayDuration={0}>

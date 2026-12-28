@@ -50,11 +50,19 @@ export const RHF_DISPATCHER: DispatcherStackOutputs = {
     const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
     form.setValue(config.name, next, { shouldDirty: false });
   }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);`,
-  depEffect: `  useEffect(() => {
+  depEffect: `  // Reset only when the parent value really changes — not on mount / remount,
+  // which would wipe a loaded or hydrated value.
+  const prevDepValue = useRef(depValue);
+  useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
     form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
   }, [depValue]);`,
-  depApiEffect: `  useEffect(() => {
+  depApiEffect: `  const prevDepApiWatchValue = useRef(depApiWatchValue);
+  useEffect(() => {
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
     if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
     form.setValue(config.name, resetFieldValueForConfig(config), { shouldDirty: false });
   }, [depApiWatchValue]);`,
@@ -87,11 +95,19 @@ export const TANSTACK_DISPATCHER: DispatcherStackOutputs = {
     const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
     form.setFieldValue(config.name, next);
   }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, form]);`,
-  depEffect: `  useEffect(() => {
+  depEffect: `  // Reset only when the parent value really changes — not on mount / remount,
+  // which would wipe a loaded or hydrated value.
+  const prevDepValue = useRef(depValue);
+  useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
     form.setFieldValue(config.name, resetFieldValueForConfig(config));
   }, [depValue, depFieldName, config.dependentOptions, config.name, form]);`,
-  depApiEffect: `  useEffect(() => {
+  depApiEffect: `  const prevDepApiWatchValue = useRef(depApiWatchValue);
+  useEffect(() => {
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
     if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
     form.setFieldValue(config.name, resetFieldValueForConfig(config));
   }, [depApiWatchValue, depApiWatchField, config, form]);`,
@@ -124,11 +140,19 @@ export const ACTION_DISPATCHER: DispatcherStackOutputs = {
     const next = resolveWatchPopulateValue(config, watchedValue, config.watchConfig);
     setValue(config.name, next);
   }, [watchedValue, watchFieldName, config.name, config.type, config.watchConfig, setValue]);`,
-  depEffect: `  useEffect(() => {
+  depEffect: `  // Reset only when the parent value really changes — not on mount / remount,
+  // which would wipe a loaded or hydrated value.
+  const prevDepValue = useRef(depValue);
+  useEffect(() => {
+    if (Object.is(prevDepValue.current, depValue)) return;
+    prevDepValue.current = depValue;
     if (!config.dependentOptions || !depFieldName) return;
     setValue(config.name, resetFieldValueForConfig(config));
   }, [depValue, depFieldName, config.dependentOptions, config.name, setValue]);`,
-  depApiEffect: `  useEffect(() => {
+  depApiEffect: `  const prevDepApiWatchValue = useRef(depApiWatchValue);
+  useEffect(() => {
+    if (Object.is(prevDepApiWatchValue.current, depApiWatchValue)) return;
+    prevDepApiWatchValue.current = depApiWatchValue;
     if (!hasDependentApiConfig(config) || !config.dependentApiConfig || !depApiWatchField) return;
     setValue(config.name, resetFieldValueForConfig(config));
   }, [depApiWatchValue, depApiWatchField, config, setValue]);`,
@@ -137,8 +161,8 @@ export const ACTION_DISPATCHER: DispatcherStackOutputs = {
 
 export const STACK_DISPATCHER_PIECES = {
   rhf: RHF_DISPATCHER,
-  tanstack: TANSTACK_DISPATCHER,
   action: ACTION_DISPATCHER,
+  tanstack: TANSTACK_DISPATCHER,
 } as const;
 
 // Re-export so consumers don't need to know about the registry split.

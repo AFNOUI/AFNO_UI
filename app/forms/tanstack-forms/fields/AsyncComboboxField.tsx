@@ -1,5 +1,4 @@
-import type { AnyFieldApi } from "@tanstack/react-form";
-import { useStore } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 import { useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
@@ -23,9 +22,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncComboboxField({
   config,
@@ -35,6 +33,8 @@ export function AsyncComboboxField({
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const fieldValue = useStore(form.store, (s) => s.values[config.name]) as
     | string
     | undefined;
@@ -62,18 +62,18 @@ export function AsyncComboboxField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  {...a11y.controlProps}
+                  type="button"
                   variant="outline"
                   role="combobox"
+                  aria-expanded={open}
                   className={cn(
                     "w-full justify-between",
                     !field.state.value && "text-muted-foreground",
@@ -115,6 +115,12 @@ export function AsyncComboboxField({
                             Object.entries(extras).forEach(([k, v]) => {
                               form.setFieldValue(k, v);
                             });
+                            // Configured keys the chosen option lacks (a static
+                            // option has no `_raw`) are cleared, not left stale.
+                            for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                              const synthetic = `${config.name}__${key}`;
+                              if (!(synthetic in extras)) form.setFieldValue(synthetic, "");
+                            }
                             setOpen(false);
                           }}
                           disabled={o.disabled}
@@ -138,7 +144,7 @@ export function AsyncComboboxField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}

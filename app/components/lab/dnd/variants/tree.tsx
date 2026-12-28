@@ -154,7 +154,8 @@ export function TreeDemo() {
         if (from < 0) return branch;
         const next = branch.children.slice();
         const [moved] = next.splice(from, 1);
-        const insertAt = toIndex > from ? toIndex - 1 : toIndex;
+        // `toIndex` is already counted without the dragged item.
+        const insertAt = Math.max(0, Math.min(toIndex, next.length));
         next.splice(insertAt, 0, moved);
         return { ...branch, children: next };
       }),
@@ -228,7 +229,7 @@ export default function TreeReorder() {
         const from = next.findIndex((c) => c.id === fromId);
         if (from < 0) return n;
         const [moved] = next.splice(from, 1);
-        next.splice(toIndex > from ? toIndex - 1 : toIndex, 0, moved);
+        next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, moved);
         return { ...n, children: next };
       }
       return n.children ? { ...n, children: n.children.map(recur) } : n;

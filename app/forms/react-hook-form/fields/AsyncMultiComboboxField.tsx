@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
@@ -11,7 +11,7 @@ import { mergeGhostOptionsForMultiValues } from "../../utils/watchPopulate";
 import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
@@ -27,6 +27,7 @@ interface AsyncMultiComboboxFieldProps {
 export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps) {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
   const selectedValues = (form.watch(config.name) as string[]) || [];
 
@@ -90,6 +91,8 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
         const getLabel = (value: string) =>
           optionsWithGhosts.find((o) => o.value === value)?.label || value;
 
+        const disabled = config.disabled || isLoading;
+
         return (
           <FormItem className={cn("flex flex-col", config.className)}>
             {config.label && (
@@ -98,15 +101,33 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                 {config.required && <span className="text-destructive ml-1">*</span>}
               </FormLabel>
             )}
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover open={open} onOpenChange={(next) => setOpen(disabled ? false : next)}>
               <PopoverTrigger asChild>
                 <FormControl>
-                  <Button
-                    variant="outline"
+                  {/* A div, not a <button>: the remove controls inside are real buttons and
+                      must not be nested inside another button (invalid HTML). */}
+                  <div
+                    ref={field.ref}
                     role="combobox"
                     aria-expanded={open}
-                    className={cn("w-full min-h-10 h-auto justify-between", !selectedValues.length && "text-muted-foreground")}
-                    disabled={config.disabled || isLoading}
+                    aria-haspopup="listbox"
+                    aria-controls={listId}
+                    aria-required={config.required || undefined}
+                    aria-disabled={disabled || undefined}
+                    tabIndex={disabled ? -1 : 0}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || disabled) return;
+                      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full min-h-10 h-auto justify-between cursor-pointer",
+                      "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                      !selectedValues.length && "text-muted-foreground",
+                    )}
                   >
                     <div className="flex flex-wrap gap-1 flex-1">
                       {isLoading ? (
@@ -119,9 +140,18 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                           <Badge key={value} variant="secondary" className="mr-1">
                             {getLabel(value)}
                             <button
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring"
+                              type="button"
+                              aria-label={`Remove ${getLabel(value)}`}
+                              disabled={disabled}
+                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeValue(value); }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (disabled) return;
+                                removeValue(value);
+                              }}
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -132,10 +162,10 @@ export function AsyncMultiComboboxField({ config }: AsyncMultiComboboxFieldProps
                       )}
                     </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
+                  </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent id={listId} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} value={searchTerm} onValueChange={setSearchTerm} />
                   <CommandList className="max-h-[300px]">

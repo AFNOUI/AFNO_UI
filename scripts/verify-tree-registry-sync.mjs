@@ -23,6 +23,7 @@ const TARGET_TO_SOURCE = {
   "components/graph/types.ts": "app/components/ui/graph/types.ts",
   "components/graph/GraphToolbar.tsx": "app/components/ui/graph/GraphToolbar.tsx",
   "components/graph/useGraphFilter.ts": "app/components/ui/graph/useGraphFilter.ts",
+  "components/graph/treeEdits.ts": "app/components/ui/graph/treeEdits.ts",
 };
 
 /** Same transform used by scripts/build-tree-registry.ts — keep in sync. */

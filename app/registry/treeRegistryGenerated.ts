@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-09-07T08:16:19.729Z";
+export const treeRegistryGeneratedAt = "2026-12-28T13:22:31.151Z";
 
 export const treeInstall = {
   "npmDependencies": [
@@ -57,7 +57,7 @@ const components_tree_TreeCanvasRaw = `"use client";
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect,
+  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
@@ -178,8 +178,10 @@ export function TreeCanvas({
   );
 
   // Resolve direction (explicit config wins, otherwise the document direction).
-  const dir: "ltr" | "rtl" = config.dir
-    ?? (typeof document !== "undefined" && document.dir === "rtl" ? "rtl" : "ltr");
+  // The document direction is read as an external store: the server snapshot
+  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
+  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
+  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -411,7 +413,6 @@ export function TreeCanvas({
 
   const beginPointerDown = (id: string, mode: DragMode) =>
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (id === tree.id) return; // root not draggable / clickable as a target
       if ((e.target as HTMLElement).closest("button, input")) return;
       if (typeof window !== "undefined") {
         const sel = window.getSelection();
@@ -424,9 +425,11 @@ export function TreeCanvas({
       // only computes drop targets — so it stays enabled even when a node
       // has "drag" turned off, matching the whole-flow drag/drop split.
       const lockedNode = !!node?.meta?.locked;
-      const canDrag = mode === "free"
+      // The root is never dragged, but it still records a pending pointer
+      // below so a plain click fires onNodeClick like any other node.
+      const canDrag = id !== tree.id && (mode === "free"
         ? (!!node && nodeCan(node, "drag"))
-        : (!!node && !lockedNode);
+        : (!!node && !lockedNode));
       // Global capability by mode.
       const globallyCapable = mode === "free" ? draggable : structuredDndEnabled;
       const dragEligible = canDrag && globallyCapable;
@@ -805,6 +808,7 @@ export function TreeCanvas({
                 canDelete={canDeleteNode}
                 draggable={canStartDragNode}
                 clickable={!!onNodeClick}
+                onActivate={() => onNodeClick?.(ln.node)}
                 shape={ln.node.meta?.shape ?? config.nodeShape ?? "rounded"}
                 renderer={renderer}
                 showLevelLabel={config.showLevelLabels !== false}
@@ -849,6 +853,17 @@ export function TreeCanvas({
 
 /* ---------- helpers ---------- */
 
+function readDocumentDir(): "ltr" | "rtl" {
+  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
+}
+
+/** Re-render when something flips \`dir\` on <html> (e.g. a locale switch). */
+function subscribeDocumentDir(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+  return () => observer.disconnect();
+}
+
 function ConnectorPath({
   a, b, style, axis,
 }: {
@@ -891,6 +906,7 @@ function NodeView({
   showPositionControls, canMovePrev, canMoveNext, canAddChild, maxChildren, childCount, overLimit, depth,
   blueprintOptions,
   onReorder, onPointerDown, onHandlePointerDown, structuredDndEnabled, onAdd, onUpdate, onRemove,
+  onActivate,
 }: {
   ln: LayoutNode;
   editable: boolean;
@@ -924,7 +940,8 @@ function NodeView({
   onAdd: (blueprintId?: string) => void;
   onUpdate: (label: string) => void;
   onRemove: () => void;
-
+  /** Keyboard counterpart of a click (Enter / Space) — fires \`onNodeClick\`. */
+  onActivate: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(ln.node.label);
@@ -960,7 +977,11 @@ function NodeView({
   const transform = shape === "diamond" ? "rotate(45deg)" : undefined;
   const innerTransform = shape === "diamond" ? "rotate(-45deg)" : undefined;
 
-  const interactive = (draggable || clickable) && !isRoot && !locked && !editing;
+  // Clicking and dragging are separate permissions. The root and locked nodes
+  // can't be dragged, but they must stay clickable — otherwise the root's click
+  // action never fires, and a locked node can't even be selected to unlock it.
+  const canDragThis = draggable && !isRoot && !locked;
+  const interactive = (clickable || canDragThis) && !editing;
 
   // Render-function output (per-node override → flow default → built-in body).
   const customBody = renderer
@@ -972,6 +993,32 @@ function NodeView({
       data-tree-node={ln.id}
       style={baseStyle}
       onPointerDown={interactive ? onPointerDown : undefined}
+      // A clickable node is a button for keyboard and screen-reader users too.
+      // Only keys pressed on the node itself count — not the rename input or
+      // the add / edit / remove buttons inside it.
+      role={clickable && !editing ? "button" : undefined}
+      tabIndex={clickable && !editing ? 0 : undefined}
+      aria-label={clickable ? ln.node.label : undefined}
+      onKeyDown={
+        clickable && !editing
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              onActivate();
+            }
+          : undefined
+      }
+      // Assistive tech "presses" a button with a synthetic click (detail 0) —
+      // no pointer or key events. Real pointer clicks (detail ≥ 1) already went
+      // through the pointer pipeline above, so they're ignored here.
+      onClick={
+        clickable && !editing
+          ? (e) => {
+              if (e.detail !== 0 || e.target !== e.currentTarget) return;
+              onActivate();
+            }
+          : undefined
+      }
       className={cn(
         "absolute group flex items-center justify-center shadow-sm border bg-card",
         "select-none",
@@ -979,8 +1026,9 @@ function NodeView({
         isRoot && "border-2",
         isDragging && !freeMoveDelta && "opacity-40 scale-95",
         dimmed && "opacity-25",
-        interactive && (draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
+        interactive && (canDragThis ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
         dropMode === "child" && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+        clickable && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       )}
     >
 
@@ -1576,7 +1624,7 @@ export interface TreeNodeMeta {
   sortKey?: number | string;
   /** Per-node row dataset — exposed via the NodeDataTable dialog. */
   dataset?: import("@/components/graph/types").NodeDataset;
-  /** Whitelist of feature toggles enabled on this node (used by Flow Builder). */
+  /** Whitelist of feature toggles enabled on this node (used by the Tree Builder). */
   features?: string[];
   /** Max number of children this node may have. \`null\`/undefined = unlimited. */
   maxChildren?: number | null;
@@ -1808,6 +1856,7 @@ export {
 export { GraphToolbar } from "./GraphToolbar";
 export { useGraphFilter } from "./useGraphFilter";
 export type { FilterableNode, FilterResult } from "./useGraphFilter";
+export { restoreHiddenNodes, exceedsChildLimit, type EditableNode } from "./treeEdits";
 `;
 const components_graph_GraphToolbarRaw = `/**
  * Generic toolbar that sits above any tree/flow canvas.
@@ -1883,6 +1932,7 @@ export function GraphToolbar({
           </SelectContent>
         </Select>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs"
@@ -1912,6 +1962,7 @@ export function GraphToolbar({
         )}
 
         {showFilter && <Button
+          type="button"
           variant="outline"
           size="sm"
           className="h-8 px-2 text-xs gap-1"
@@ -1928,6 +1979,7 @@ export function GraphToolbar({
 
         {hasActive && (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="h-8 px-2 text-xs gap-1"
@@ -1943,6 +1995,7 @@ export function GraphToolbar({
           <span className="text-[10px] uppercase tracking-widest text-muted-foreground mr-1">Tags</span>
           {allTags.map((tag) => (
             <button
+              type="button"
               key={tag}
               onClick={() => toggleTag(tag)}
               title={\`Filter to nodes tagged "\${tag}"\`}
@@ -2113,6 +2166,131 @@ export function useGraphFilter<N extends FilterableNode>(
   }, [tree, filter, predicates]);
 }
 `;
+const components_graph_treeEditsRaw = `/**
+ * Saving edits made on a filtered tree.
+ *
+ * In "hide" mode the canvas is handed a pruned tree and reports the whole
+ * edited tree back; storing that as-is would delete every hidden node. These
+ * helpers merge the edit back into the full tree.
+ */
+
+/** The node shape the merge needs — \`TreeNode\` satisfies it. */
+export interface EditableNode {
+  id: string;
+  children?: EditableNode[];
+  meta?: { positionOffset?: { dx: number; dy: number }; maxChildren?: number | null };
+}
+
+type Slot = { parentId: string | null; index: number };
+
+function slotsById(root: EditableNode): Map<string, Slot> {
+  const out = new Map<string, Slot>();
+  const walk = (n: EditableNode, parentId: string | null, index: number) => {
+    out.set(n.id, { parentId, index });
+    n.children?.forEach((c, i) => walk(c, n.id, i));
+  };
+  walk(root, null, 0);
+  return out;
+}
+
+/**
+ * Re-attaches nodes the filter pruned out of the view. \`full\` is the tree
+ * before the edit, \`visible\` the filtered view the canvas was given, and \`next\`
+ * the canvas's edited view. A pruned node's subtree is entirely hidden (the
+ * filter keeps ancestors of every match), so each one is restored whole, under
+ * its original parent, right after its nearest earlier sibling still present.
+ * A hidden subtree whose parent was deleted in the edit goes with it.
+ *
+ * A free (body) drag shifts \`meta.positionOffset\` of the dragged node and every
+ * visible descendant by the same delta; hidden descendants get it too, so the
+ * subtree still moves as one. A reparented / reordered node is not a free drag
+ * (its offset is reset, not shifted), so its hidden children keep theirs.
+ */
+export function restoreHiddenNodes<N extends EditableNode>(full: N, visible: N, next: N): N {
+  const visibleIds = new Set<string>();
+  const collect = (n: EditableNode) => {
+    visibleIds.add(n.id);
+    n.children?.forEach(collect);
+  };
+  collect(visible);
+  const visibleSlot = slotsById(visible);
+  const nextSlot = slotsById(next);
+
+  const fullById = new Map<string, EditableNode>();
+  const index = (n: EditableNode) => {
+    fullById.set(n.id, n);
+    n.children?.forEach(index);
+  };
+  index(full);
+
+  const freeDragDelta = (n: EditableNode): { dx: number; dy: number } | null => {
+    const before = fullById.get(n.id);
+    const a = visibleSlot.get(n.id);
+    const b = nextSlot.get(n.id);
+    if (!before || !a || !b || a.parentId !== b.parentId || a.index !== b.index) return null;
+    const o0 = before.meta?.positionOffset ?? { dx: 0, dy: 0 };
+    const o1 = n.meta?.positionOffset ?? { dx: 0, dy: 0 };
+    const dx = o1.dx - o0.dx;
+    const dy = o1.dy - o0.dy;
+    return dx || dy ? { dx, dy } : null;
+  };
+
+  const shift = (n: EditableNode, d: { dx: number; dy: number }): EditableNode => {
+    const o = n.meta?.positionOffset ?? { dx: 0, dy: 0 };
+    return {
+      ...n,
+      meta: { ...n.meta, positionOffset: { dx: o.dx + d.dx, dy: o.dy + d.dy } },
+      ...(n.children ? { children: n.children.map((c) => shift(c, d)) } : {}),
+    };
+  };
+
+  const rebuild = (n: EditableNode): EditableNode => {
+    const children = (n.children ?? []).map(rebuild);
+    const original = fullById.get(n.id)?.children ?? [];
+    if (original.every((c) => visibleIds.has(c.id))) {
+      return n.children ? { ...n, children } : n;
+    }
+    const delta = freeDragDelta(n);
+    original.forEach((c, i) => {
+      if (visibleIds.has(c.id)) return;
+      // After the nearest earlier original sibling still present, else first.
+      let at = 0;
+      for (let j = i - 1; j >= 0; j--) {
+        const pos = children.findIndex((x) => x.id === original[j].id);
+        if (pos !== -1) {
+          at = pos + 1;
+          break;
+        }
+      }
+      children.splice(at, 0, delta ? shift(c, delta) : c);
+    });
+    return { ...n, children };
+  };
+  return rebuild(next) as N;
+}
+
+/**
+ * True when \`next\` gives some node more children than its \`meta.maxChildren\`
+ * allows AND more than it had in \`prev\`. A canvas showing a filtered tree
+ * counts only the visible children, so it can allow an add the full tree
+ * can't take; such an edit should be rejected rather than saved over the limit.
+ */
+export function exceedsChildLimit(prev: EditableNode, next: EditableNode): boolean {
+  const prevCount = new Map<string, number>();
+  const count = (n: EditableNode) => {
+    prevCount.set(n.id, n.children?.length ?? 0);
+    n.children?.forEach(count);
+  };
+  count(prev);
+  const check = (n: EditableNode): boolean => {
+    const max = n.meta?.maxChildren;
+    const len = n.children?.length ?? 0;
+    if (max != null && len > max && len > (prevCount.get(n.id) ?? 0)) return true;
+    return (n.children ?? []).some(check);
+  };
+  return check(next);
+}
+`;
 
 /** Always-shipped shared engine files. */
 export const generatedSharedTreeFiles: TreeRegistryFile[] = [
@@ -2173,6 +2351,13 @@ export const generatedOptionalTreeGroups: TreeOptionalGroup[] = [
       code: components_graph_useGraphFilterRaw,
       language: "typescript",
       description: "Hook that applies the toolbar's search/sort/filter to a tree.",
+    },
+    {
+      name: "graph/treeEdits.ts",
+      path: "components/graph/treeEdits.ts",
+      code: components_graph_treeEditsRaw,
+      language: "typescript",
+      description: "Merges edits made on a filtered (hide-mode) tree back into the full tree.",
     },
     ],
   },

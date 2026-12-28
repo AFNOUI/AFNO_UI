@@ -78,6 +78,7 @@ export default function Index() {
             size="sm"
             variant="ghost"
             className="hidden md:flex gap-2"
+            aria-label={editorOpen ? "Hide theme editor" : "Show theme editor"}
             onClick={() => setEditorOpen(!editorOpen)}
           >
             {editorOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
@@ -206,6 +207,7 @@ export default function Index() {
         <SheetTrigger asChild>
           <Button
             size="icon"
+            aria-label="Open theme editor"
             className="md:hidden fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
           >
             <PanelRightOpen size={12} />

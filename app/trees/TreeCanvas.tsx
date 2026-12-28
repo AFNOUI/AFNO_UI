@@ -21,7 +21,7 @@
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect,
+  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
@@ -142,8 +142,10 @@ export function TreeCanvas({
   );
 
   // Resolve direction (explicit config wins, otherwise the document direction).
-  const dir: "ltr" | "rtl" = config.dir
-    ?? (typeof document !== "undefined" && document.dir === "rtl" ? "rtl" : "ltr");
+  // The document direction is read as an external store: the server snapshot
+  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
+  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
+  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -375,7 +377,6 @@ export function TreeCanvas({
 
   const beginPointerDown = (id: string, mode: DragMode) =>
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (id === tree.id) return; // root not draggable / clickable as a target
       if ((e.target as HTMLElement).closest("button, input")) return;
       if (typeof window !== "undefined") {
         const sel = window.getSelection();
@@ -388,9 +389,11 @@ export function TreeCanvas({
       // only computes drop targets — so it stays enabled even when a node
       // has "drag" turned off, matching the whole-flow drag/drop split.
       const lockedNode = !!node?.meta?.locked;
-      const canDrag = mode === "free"
+      // The root is never dragged, but it still records a pending pointer
+      // below so a plain click fires onNodeClick like any other node.
+      const canDrag = id !== tree.id && (mode === "free"
         ? (!!node && nodeCan(node, "drag"))
-        : (!!node && !lockedNode);
+        : (!!node && !lockedNode));
       // Global capability by mode.
       const globallyCapable = mode === "free" ? draggable : structuredDndEnabled;
       const dragEligible = canDrag && globallyCapable;
@@ -769,6 +772,7 @@ export function TreeCanvas({
                 canDelete={canDeleteNode}
                 draggable={canStartDragNode}
                 clickable={!!onNodeClick}
+                onActivate={() => onNodeClick?.(ln.node)}
                 shape={ln.node.meta?.shape ?? config.nodeShape ?? "rounded"}
                 renderer={renderer}
                 showLevelLabel={config.showLevelLabels !== false}
@@ -813,6 +817,17 @@ export function TreeCanvas({
 
 /* ---------- helpers ---------- */
 
+function readDocumentDir(): "ltr" | "rtl" {
+  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
+}
+
+/** Re-render when something flips `dir` on <html> (e.g. a locale switch). */
+function subscribeDocumentDir(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+  return () => observer.disconnect();
+}
+
 function ConnectorPath({
   a, b, style, axis,
 }: {
@@ -855,6 +870,7 @@ function NodeView({
   showPositionControls, canMovePrev, canMoveNext, canAddChild, maxChildren, childCount, overLimit, depth,
   blueprintOptions,
   onReorder, onPointerDown, onHandlePointerDown, structuredDndEnabled, onAdd, onUpdate, onRemove,
+  onActivate,
 }: {
   ln: LayoutNode;
   editable: boolean;
@@ -888,7 +904,8 @@ function NodeView({
   onAdd: (blueprintId?: string) => void;
   onUpdate: (label: string) => void;
   onRemove: () => void;
-
+  /** Keyboard counterpart of a click (Enter / Space) — fires `onNodeClick`. */
+  onActivate: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(ln.node.label);
@@ -924,7 +941,11 @@ function NodeView({
   const transform = shape === "diamond" ? "rotate(45deg)" : undefined;
   const innerTransform = shape === "diamond" ? "rotate(-45deg)" : undefined;
 
-  const interactive = (draggable || clickable) && !isRoot && !locked && !editing;
+  // Clicking and dragging are separate permissions. The root and locked nodes
+  // can't be dragged, but they must stay clickable — otherwise the root's click
+  // action never fires, and a locked node can't even be selected to unlock it.
+  const canDragThis = draggable && !isRoot && !locked;
+  const interactive = (clickable || canDragThis) && !editing;
 
   // Render-function output (per-node override → flow default → built-in body).
   const customBody = renderer
@@ -936,6 +957,32 @@ function NodeView({
       data-tree-node={ln.id}
       style={baseStyle}
       onPointerDown={interactive ? onPointerDown : undefined}
+      // A clickable node is a button for keyboard and screen-reader users too.
+      // Only keys pressed on the node itself count — not the rename input or
+      // the add / edit / remove buttons inside it.
+      role={clickable && !editing ? "button" : undefined}
+      tabIndex={clickable && !editing ? 0 : undefined}
+      aria-label={clickable ? ln.node.label : undefined}
+      onKeyDown={
+        clickable && !editing
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              onActivate();
+            }
+          : undefined
+      }
+      // Assistive tech "presses" a button with a synthetic click (detail 0) —
+      // no pointer or key events. Real pointer clicks (detail ≥ 1) already went
+      // through the pointer pipeline above, so they're ignored here.
+      onClick={
+        clickable && !editing
+          ? (e) => {
+              if (e.detail !== 0 || e.target !== e.currentTarget) return;
+              onActivate();
+            }
+          : undefined
+      }
       className={cn(
         "absolute group flex items-center justify-center shadow-sm border bg-card",
         "select-none",
@@ -943,8 +990,9 @@ function NodeView({
         isRoot && "border-2",
         isDragging && !freeMoveDelta && "opacity-40 scale-95",
         dimmed && "opacity-25",
-        interactive && (draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
+        interactive && (canDragThis ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
         dropMode === "child" && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+        clickable && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       )}
     >
 

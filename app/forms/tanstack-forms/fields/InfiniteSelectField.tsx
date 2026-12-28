@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import type { AnyFieldApi } from "@tanstack/react-form";
+import { useStore, type AnyFieldApi } from "@tanstack/react-form";
 
 import { cn } from "@/lib/utils";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
@@ -20,8 +20,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function InfiniteSelectField({
   config,
@@ -29,6 +28,8 @@ export function InfiniteSelectField({
   config: InfiniteSelectFieldConfig;
 }) {
   const { form } = useTanstackFormContext();
+  const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
 
   const {
     options,
@@ -56,12 +57,9 @@ export function InfiniteSelectField({
         return (
           <div className={cn("flex flex-col space-y-2", config.className)}>
             {config.label && (
-              <Label>
+              <FieldLabel htmlFor={a11y.controlId} required={config.required}>
                 {config.label}
-                {config.required && (
-                  <span className="text-destructive ms-1">*</span>
-                )}
-              </Label>
+              </FieldLabel>
             )}
             <Select
               onValueChange={(v) => {
@@ -77,7 +75,7 @@ export function InfiniteSelectField({
               value={value}
               disabled={config.disabled}
             >
-              <SelectTrigger className={cn("w-full", !value && "text-muted-foreground")}>
+              <SelectTrigger {...a11y.controlProps} className={cn("w-full", !value && "text-muted-foreground")}>
                 <SelectValue placeholder={config.placeholder || "Select an option"}>
                   {value ? displayLabel : (config.placeholder || "Select an option")}
                 </SelectValue>
@@ -135,7 +133,7 @@ export function InfiniteSelectField({
             {config.description && (
               <FieldDescription>{config.description}</FieldDescription>
             )}
-            <FieldError error={field.state.meta.errors} />
+            <FieldError id={a11y.errorId} error={field.state.meta.errors} />
           </div>
         );
       }}

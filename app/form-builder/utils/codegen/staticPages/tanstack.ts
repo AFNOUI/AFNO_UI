@@ -1,5 +1,7 @@
 import type { FormConfig } from "@/forms/types/types";
+import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
+import { formTransportProviderWiring } from "../transportProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -8,14 +10,16 @@ import {
 } from "../sectionRendering";
 
 /** Generate the complete static page code for TanStack Form */
-export function generateStaticTanStack(config: FormConfig): string {
+export function generateStaticTanStack(config: FormConfig, transport: TransportChoice = DEFAULT_TRANSPORT): string {
   const fieldImports = getFieldImports(config);
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
+  const provider = formTransportProviderWiring(transport, "    ");
 
   const imports = [
     `import { useState } from "react";`,
-    `import { useForm } from "@tanstack/react-form";`,
+    `import { useForm, useStore } from "@tanstack/react-form";`,
+    `import type { z } from "zod";`,
     `import { Button } from "@/components/ui/button";`,
     `import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";`,
     `import { Alert, AlertDescription } from "@/components/ui/alert";`,
@@ -23,6 +27,7 @@ export function generateStaticTanStack(config: FormConfig): string {
     `import { TanstackFormProvider } from "@/components/forms/tanstack-forms/TanstackFormContext";`,
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/tanstack-forms/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
+    ...provider.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -56,15 +61,22 @@ export default function MyFormPage() {
   const SUBMIT_EXCLUDED = ${submitExcluded};
   const { submit } = useFormSubmit();
 
+  // Widened to the record shape the shared field components share through
+  // TanstackFormProvider — the same types the config-driven TanstackForm uses.
+  const defaultValues: Record<string, unknown> = ${JSON.stringify(defaults, null, 4).split('\n').map((l, i) => i === 0 ? l : '  ' + l).join('\n')};
+  const schema = ${schemaRef} as unknown as z.ZodType<Record<string, unknown>, Record<string, unknown>>;
+
   const form = useForm({
-    defaultValues: ${JSON.stringify(defaults, null, 4).split('\n').map((l, i) => i === 0 ? l : '    ' + l).join('\n')},
+    defaultValues,
     validators: {
-      onSubmit: ${schemaRef},
+      onSubmit: schema,
     },
     onSubmit: async ({ value }) => {
       setGlobalError(null);
       try {
-        const payload = { ...(value as Record<string, unknown>) };
+        // Submit the schema-parsed values (numbers coerced), as the engine does.
+        const parsed = schema.safeParse(value);
+        const payload = { ...((parsed.success ? parsed.data : value) as Record<string, unknown>) };
         for (const name of SUBMIT_EXCLUDED) {
           delete payload[name];
           const p = \`\${name}__\`;
@@ -78,10 +90,12 @@ export default function MyFormPage() {
       }
     },
   });
+  // Subscribed: fields read live values (dependent options, extras) through the provider.
+  const values = useStore(form.store, (s) => s.values) as Record<string, unknown>;
 
   return (
-    <div className="container mx-auto py-8 max-w-3xl">
-      <TanstackFormProvider value={{ form, values: form.state.values as Record<string, unknown> }}>
+    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
+      <TanstackFormProvider value={{ form, values }}>
         <form
           onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }}
           className="space-y-6"
@@ -107,7 +121,7 @@ ${sectionsJSX}
           </form.Subscribe>
         </form>
       </TanstackFormProvider>
-    </div>
+    </div>${provider.close}
   );
 }
 `;

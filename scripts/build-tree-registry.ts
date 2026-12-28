@@ -146,6 +146,13 @@ const TREE_OPTIONAL_GROUPS: TreeOptionalGroup[] = [
         language: "typescript",
         description: "Hook that applies the toolbar's search/sort/filter to a tree.",
       },
+      {
+        sourcePath: "app/components/ui/graph/treeEdits.ts",
+        targetPath: "components/graph/treeEdits.ts",
+        name: "graph/treeEdits.ts",
+        language: "typescript",
+        description: "Merges edits made on a filtered (hide-mode) tree back into the full tree.",
+      },
     ],
   },
 ];

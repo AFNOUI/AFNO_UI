@@ -14,6 +14,12 @@ import {
 import { clampPreviewWidth, findPreset, matchPreset, snapPreviewWidth } from "./utils";
 import type { BuilderPreviewApi, PreviewPresetId } from "./types";
 
+/** Content-box width, matching the ResizeObserver's `contentRect` (no padding). */
+function contentWidth(el: HTMLElement): number {
+  const style = window.getComputedStyle(el);
+  return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}
+
 export interface UseBuilderPreviewWidthOptions {
   /** Preset the frame boots at. Defaults to `"full"`. */
   defaultPreset?: PreviewPresetId;
@@ -77,10 +83,11 @@ export function useBuilderPreviewWidth({
 
       // Measured here rather than taken from state: a drag started in the same
       // frame as a layout change would otherwise clamp against a stale bound.
-      const available = containerRef.current?.getBoundingClientRect().width ?? containerWidth;
+      const available = (containerRef.current && contentWidth(containerRef.current)) ?? containerWidth;
       // Dragging from "full" starts at whatever full currently measures, so the
-      // frame does not jump before it moves.
-      const startWidth = width ?? available ?? MIN_PREVIEW_WIDTH;
+      // frame does not jump before it moves; a stored width wider than the
+      // container starts from the container, or the first pixels do nothing.
+      const startWidth = Math.min(width ?? available ?? MIN_PREVIEW_WIDTH, available ?? Infinity);
       const sign = event.currentTarget.dataset.side === "start" ? -1 : 1;
       const startX = event.clientX;
 
@@ -112,7 +119,7 @@ export function useBuilderPreviewWidth({
   const handleResizeKey = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       const available = containerWidth;
-      const current = width ?? available ?? MIN_PREVIEW_WIDTH;
+      const current = Math.min(width ?? available ?? MIN_PREVIEW_WIDTH, available ?? Infinity);
       const step = event.shiftKey ? PREVIEW_KEY_STEP_LARGE : PREVIEW_KEY_STEP;
 
       let next: number | null = null;

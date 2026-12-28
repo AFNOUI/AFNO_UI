@@ -1,5 +1,7 @@
 import type { FormConfig } from "@/forms/types/types";
+import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
+import { formTransportProviderWiring } from "../transportProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -11,19 +13,24 @@ import {
  * Generate the complete static page code for React Hook Form.
  * Static mode always uses compile-time schema (no JSON config exists to build from at runtime).
  */
-export function generateStaticRHF(config: FormConfig): string {
+export function generateStaticRHF(config: FormConfig, transport: TransportChoice = DEFAULT_TRANSPORT): string {
   const fieldImports = getFieldImports(config);
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
+  const provider = formTransportProviderWiring(transport, "    ");
 
   const imports = [
+    `import { useState } from "react";`,
     `import { useForm } from "react-hook-form";`,
     `import { zodResolver } from "@hookform/resolvers/zod";`,
     `import { Form } from "@/components/ui/form";`,
     `import { Button } from "@/components/ui/button";`,
     `import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";`,
+    `import { Alert, AlertDescription } from "@/components/ui/alert";`,
+    `import { AlertCircle, X } from "lucide-react";`,
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/react-hook-form/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
+    ...provider.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -54,6 +61,7 @@ ${fieldsJSX}
 export default function MyFormPage() {
   const SUBMIT_EXCLUDED = ${submitExcluded};
   const { submit } = useFormSubmit();
+  const [globalError, setGlobalError] = useState<string | null>(null);
 
   const form = useForm({
     resolver: zodResolver(formSchema),
@@ -70,13 +78,34 @@ export default function MyFormPage() {
         if (k.startsWith(p)) delete payload[k];
       }
     }
-    await submit(payload);
+    setGlobalError(null);
+    try {
+      await submit(payload);
+    } catch (error: any) {
+      const backend = error?.response?.data ?? error;
+      for (const fieldError of backend?.errors ?? []) {
+        form.setError(fieldError.field, { type: "server", message: fieldError.message });
+      }
+      if (!backend?.errors?.length || backend?.message) {
+        setGlobalError(backend?.message || error?.message || "An unexpected error occurred");
+      }
+    }
   });
 
   return (
-    <div className="container mx-auto py-8 max-w-3xl">
+    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
       <Form {...form}>
         <form onSubmit={onSubmit} className="space-y-6">
+          {globalError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between">
+                {globalError}
+                <button type="button" aria-label="Dismiss error" onClick={() => setGlobalError(null)}><X className="h-4 w-4" /></button>
+              </AlertDescription>
+            </Alert>
+          )}
+
 ${sectionsJSX}
 
             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -84,7 +113,7 @@ ${sectionsJSX}
             </Button>
         </form>
       </Form>
-    </div>
+    </div>${provider.close}
   );
 }
 `;

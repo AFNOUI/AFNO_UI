@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -19,6 +20,7 @@ interface CheckboxGroupFieldProps {
 
 export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
   const form = useFormContext();
+  const labelId = `${useId()}-label`;
 
   return (
     <FormField
@@ -27,17 +29,21 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
       render={({ field }) => (
         <FormItem className={cn("space-y-3", config.className)}>
           {config.label && (
-            <FormLabel>
+            <FormLabel id={labelId}>
               {config.label}
               {config.required && <span className="text-destructive ml-1">*</span>}
             </FormLabel>
           )}
           {config.description && <FormDescription>{config.description}</FormDescription>}
-          <div className={cn(
-            "space-y-2",
-            config.orientation === "horizontal" && "flex flex-wrap gap-4 space-y-0"
-          )}>
-            {config.options.map((option) => {
+          <div
+            role="group"
+            aria-labelledby={config.label ? labelId : undefined}
+            className={cn(
+              "space-y-2",
+              config.orientation === "horizontal" && "flex flex-wrap gap-4 space-y-0"
+            )}
+          >
+            {config.options.map((option, index) => {
               const isChecked = (field.value || []).includes(option.value);
               return (
                 <FormItem
@@ -46,6 +52,8 @@ export function CheckboxGroupField({ config }: CheckboxGroupFieldProps) {
                 >
                   <FormControl>
                     <Checkbox
+                      // RHF focus-on-error targets the first checkbox
+                      ref={index === 0 ? field.ref : undefined}
                       checked={isChecked}
                       disabled={config.disabled || option.disabled}
                       onCheckedChange={(checked) => {

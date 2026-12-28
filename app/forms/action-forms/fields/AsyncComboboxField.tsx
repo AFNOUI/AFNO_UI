@@ -21,9 +21,8 @@ import {
   CommandGroup,
   CommandInput,
 } from "@/components/ui/command";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { FieldDescription, FieldError } from "@/components/ui/form-primitives";
+import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/components/ui/form-primitives";
 
 export function AsyncComboboxField({
   config,
@@ -35,6 +34,7 @@ export function AsyncComboboxField({
 
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const { options, isLoading: loading } = useAsyncOptions({
     apiConfig: config.apiConfig,
     initialOptions: config.options,
@@ -57,16 +57,19 @@ export function AsyncComboboxField({
   return (
     <div className={cn("flex flex-col space-y-2", config.className)}>
       {config.label && (
-        <Label>
+        <FieldLabel htmlFor={a11y.controlId} required={config.required}>
           {config.label}
-          {config.required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        </FieldLabel>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            {...a11y.controlProps}
+            type="button"
             variant="outline"
             role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
             className={cn(
               "w-full justify-between",
               !v && "text-muted-foreground",
@@ -106,6 +109,12 @@ export function AsyncComboboxField({
                       setValue(config.name, o.value);
                       const extras = getExtraKeyValues(config.name, o);
                       Object.entries(extras).forEach(([k, val]) => setValue(k, val));
+                      // Clear configured extras the chosen option doesn't carry
+                      // (a static option has no `_raw`), so none go stale.
+                      for (const key of config.apiConfig?.responseMapping?.extraKeys || []) {
+                        const synthetic = `${config.name}__${key}`;
+                        if (!(synthetic in extras)) setValue(synthetic, "");
+                      }
                       setOpen(false);
                     }}
                     disabled={o.disabled}
@@ -127,7 +136,7 @@ export function AsyncComboboxField({
       {config.description && (
         <FieldDescription>{config.description}</FieldDescription>
       )}
-      <FieldError error={errors[config.name]} />
+      <FieldError id={a11y.errorId} error={errors[config.name]} />
     </div>
   );
 }

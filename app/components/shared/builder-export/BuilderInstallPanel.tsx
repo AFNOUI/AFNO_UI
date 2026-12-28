@@ -192,7 +192,11 @@ export function BuilderInstallPanel({
                         recommended={cliInstallsEverything}
                         optional={!cliInstallsEverything}
                     >
-                        <CliPlayground idPrefix={idPrefix} scope={cliScope} />
+                        <CliPlayground
+                            key={`${cliScope.commandId}:${(cliScope.args ?? []).join(",")}`}
+                            idPrefix={idPrefix}
+                            scope={cliScope}
+                        />
                     </Step>
                 )}
 

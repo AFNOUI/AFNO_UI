@@ -44,6 +44,17 @@ export function transportFlags(choice: TransportChoice): string[] {
   return flags;
 }
 
+/**
+ * Flags for `afnoui transport`, which keeps any axis it isn't told about —
+ * so a switch must name both, including the defaults.
+ */
+export function transportSwitchFlags(choice: TransportChoice): string[] {
+  return [
+    choice.http === "axios" ? "--axios" : "--fetch",
+    choice.query === "tanstack" ? "--tanstack-query" : "--local-state",
+  ];
+}
+
 /** True when the choice is the zero-dependency default. */
 export function isDefaultTransport(choice: TransportChoice): boolean {
   return choice.http === DEFAULT_TRANSPORT.http && choice.query === DEFAULT_TRANSPORT.query;
@@ -69,6 +80,7 @@ export function cliGatedNote(
   }
   return choice.query === "tanstack"
     ? " * Generated for TanStack Query because this variant was installed with `--tanstack-query`.\n" +
+        " * Requires a <QueryClientProvider> above this component (e.g. in your root layout).\n" +
         " * Re-install without the flag to go back to the dependency-free React-state version."
     : " * TODO(cli-gated): re-install with `--tanstack-query` to generate this on top of\n" +
         " * TanStack Query. Until then no data-fetching dependency is installed.";

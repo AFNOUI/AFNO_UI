@@ -30,9 +30,11 @@ export function PolarAreaChart({
             <circle key={i} cx={cx} cy={cy} r={maxR * pct} fill="none" stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="3 3" />
           ))}
           {data.map((d, i) => {
-            const r = (d.value / max) * maxR;
+            const r = (Math.max(0, d.value) / max) * maxR;
             const startAngle = angleStep * i - Math.PI / 2 + spacing;
-            const endAngle = angleStep * (i + 1) - Math.PI / 2 - spacing;
+            // One sector spans the full circle; an arc whose ends coincide draws
+            // nothing, so stop a hair short of 2π.
+            const endAngle = Math.min(angleStep * (i + 1) - Math.PI / 2 - spacing, startAngle + Math.PI * 2 - 1e-4);
             const isH = hovered === i;
             const color = MULTI_COLORS[i % MULTI_COLORS.length];
             const x1 = cx + r * Math.cos(startAngle);
