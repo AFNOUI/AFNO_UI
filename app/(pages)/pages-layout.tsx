@@ -314,7 +314,10 @@ function SidebarContent({ collapsed = false, railCollapse }: SidebarContentProps
 
 function PagesLayoutInner({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+  const [sidebarOpenedAt, setSidebarOpenedAt] = useState<string | null>(null);
+  const sidebarOpen = sidebarOpenedAt === pathname;
+  const setSidebarOpen = (open: boolean) => setSidebarOpenedAt(open ? pathname : null);
 
   return (
     <TooltipProvider delayDuration={0}>

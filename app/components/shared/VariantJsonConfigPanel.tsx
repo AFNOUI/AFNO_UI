@@ -12,14 +12,13 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export type VariantJsonConfigBlock = {
   value: unknown;
   /** Uppercase section title (table: "Table config", "Sample data"). Omit for single-block form/kanban layout. */
   label?: string;
-  /** Tailwind max-height class on ScrollArea (default: sectioned `max-h-[320px]`, single `max-h-[400px]`). */
+  /** Tailwind max-height class on the scrolling JSON box (default: sectioned `max-h-[320px]`, single `max-h-[400px]`). */
   maxHeightClass?: string;
   /** Toast description after copy (defaults by label / generic). */
   copySuccessDescription?: string;
@@ -164,11 +163,11 @@ export function VariantJsonConfigPanel({
                           {copiedKey === key ? "Copied" : "Copy"}
                         </Button>
                       </div>
-                      <ScrollArea className={maxH}>
+                      <div className={cn("overflow-auto", maxH)}>
                         <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-[11px] leading-relaxed">
                           {stringifyJson(block.value)}
                         </pre>
-                      </ScrollArea>
+                      </div>
                     </div>
                   );
                 })
@@ -188,13 +187,11 @@ export function VariantJsonConfigPanel({
                       )}
                       {copiedKey === "single" ? "Copied" : "Copy"}
                     </Button>
-                    <ScrollArea
-                      className={blocks[0].maxHeightClass ?? "max-h-[400px]"}
-                    >
+                    <div className={cn("overflow-auto", blocks[0].maxHeightClass ?? "max-h-[400px]")}>
                       <pre className="min-w-max p-3 pe-24 pb-3 font-mono text-xs leading-relaxed whitespace-pre">
                         {stringifyJson(blocks[0].value)}
                       </pre>
-                    </ScrollArea>
+                    </div>
                   </div>
                 )}
           </CardContent>

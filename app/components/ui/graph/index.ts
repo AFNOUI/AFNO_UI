@@ -15,3 +15,4 @@ export {
 export { GraphToolbar } from "./GraphToolbar";
 export { useGraphFilter } from "./useGraphFilter";
 export type { FilterableNode, FilterResult } from "./useGraphFilter";
+export { restoreHiddenNodes, exceedsChildLimit, type EditableNode } from "./treeEdits";

@@ -130,10 +130,10 @@ export interface BuilderWorkspaceHeaderState {
     atCapacity: boolean;
     /** Open a saved build, replacing whatever is on screen. */
     restore: (docId: string) => void;
-    /** Write the current work into the open build. No-op when none is open. */
-    update: () => void;
-    /** Save the current work as a new build under `name`. */
-    saveAs: (name: string) => void;
+    /** Write the current work into the open build. False when none is open or the write failed. */
+    update: () => boolean;
+    /** Save the current work as a new build under `name`. False at capacity or when the write failed. */
+    saveAs: (name: string) => boolean;
     rename: (docId: string, name: string) => void;
     remove: (docId: string) => void;
     duplicate: (docId: string) => void;

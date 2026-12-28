@@ -127,6 +127,8 @@ ${cliGatedNote("query", transport)}
  */`;
 
   const imports = `import type {
+  TreeNode,
+  TreeNodeAction,
   TreeNodeAddEvent,
   TreeNodeUpdateEvent,
   TreeNodeRemoveEvent,
@@ -135,8 +137,32 @@ ${cliGatedNote("query", transport)}
 
 import { createNode, updateNode, deleteNode, moveNode } from "./services";`;
 
+  const nodeClickHook = `
+/**
+ * What a node click does — the node's \`meta.action\`. A \`route\` navigates;
+ * \`dialog\` / \`drawer\` / \`panel\` open \`openAction\`, which the component renders.
+ * Swap in your router / dialog components here.
+ */
+export function use${componentName}NodeClick() {
+  const [openAction, setOpenAction] = useState<{ node: TreeNode; action: TreeNodeAction } | null>(null);
+
+  const handleNodeClick = useCallback((node: TreeNode) => {
+    const action = node.meta?.action;
+    if (!action || action.kind === "none") return;
+    if (action.kind === "route") {
+      window.location.assign(action.href);
+      return;
+    }
+    setOpenAction({ node, action });
+  }, []);
+
+  return { openAction, handleNodeClick, closeAction: () => setOpenAction(null) };
+}
+`;
+
   if (transport.query === "tanstack") {
-    return `import { useMutation } from "@tanstack/react-query";
+    return `import { useCallback, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 
 ${imports}
 import { GC_TIME_MS } from "./constants";
@@ -156,10 +182,10 @@ export function use${componentName}Handlers() {
     handleNodeMove: move.mutateAsync,
   };
 }
-`;
+${nodeClickHook}`;
   }
 
-  return `import { useCallback } from "react";
+  return `import { useCallback, useState } from "react";
 
 ${imports}
 
@@ -183,5 +209,5 @@ export function use${componentName}Handlers() {
 
   return { handleNodeAdd, handleNodeUpdate, handleNodeRemove, handleNodeMove };
 }
-`;
+${nodeClickHook}`;
 }

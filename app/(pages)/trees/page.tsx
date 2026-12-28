@@ -21,6 +21,8 @@ import { VariantPicker } from "@/components/shared/VariantPicker";
 import {
   GraphToolbar,
   useGraphFilter,
+  exceedsChildLimit,
+  restoreHiddenNodes,
   defaultGraphFilter,
   type GraphPredicate,
 } from "@/components/ui/graph";
@@ -230,8 +232,12 @@ function LivePreview({ template }: { template: TreeTemplate }) {
       />
       <TreeCanvas
         config={template.config}
-        tree={filter.mode === "hide" ? filteredTree : tree}
-        onTreeChange={setTree}
+        tree={filteredTree}
+        onTreeChange={(next) => {
+          if (filteredTree === tree) return setTree(next);
+          const merged = restoreHiddenNodes(tree, filteredTree, next);
+          if (!exceedsChildLimit(tree, merged)) setTree(merged);
+        }}
         highlightIds={filter.mode === "dim" ? matches : undefined}
         onNodeAdd={onNodeAdd}
         onNodeUpdate={onNodeUpdate}

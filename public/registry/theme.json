@@ -96,7 +96,7 @@
               }
             },
             "pulse-glow": {
-              "100%": {
+              "0%, 100%": {
                 "box-shadow": "0 0 20px -5px hsl(var(--glow-primary) / 0.4)"
               },
               "50%": {

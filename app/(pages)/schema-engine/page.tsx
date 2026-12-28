@@ -71,10 +71,14 @@ export default function SchemaEnginePage() {
     toast.success(`Exported ${schema.tables.length} table(s) as DDL`);
   }, [schema]);
 
-  const onCopyDdl = useCallback(() => {
+  const onCopyDdl = useCallback(async () => {
     if (schema.tables.length === 0) return;
-    void navigator.clipboard.writeText(exportSchemaToDdl(schema));
-    toast.success("DDL copied to clipboard");
+    try {
+      await navigator.clipboard.writeText(exportSchemaToDdl(schema));
+      toast.success("DDL copied to clipboard");
+    } catch {
+      toast.error("Couldn't copy — your browser blocked clipboard access.");
+    }
   }, [schema]);
 
   const loadTemplate = useCallback((id: string) => {
@@ -265,11 +269,11 @@ export default function SchemaEnginePage() {
         <div className="flex-1 min-h-0">{Canvas}</div>
       ) : (
         <ResizablePanelGroup orientation="horizontal" className="min-h-0 min-w-0 flex-1">
-          <ResizablePanel defaultSize={25} minSize={18} className="min-w-0">
+          <ResizablePanel defaultSize="25%" minSize="18%" className="min-w-0">
             {InputPanel}
           </ResizablePanel>
           <ResizableHandle />
-          <ResizablePanel defaultSize={75} minSize={40} className="min-w-0">
+          <ResizablePanel defaultSize="75%" minSize="40%" className="min-w-0">
             {Canvas}
           </ResizablePanel>
         </ResizablePanelGroup>

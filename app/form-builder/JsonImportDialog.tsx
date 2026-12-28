@@ -18,6 +18,8 @@ function ensureUniqueFieldNames(config: FormConfig): {
   renamedCount: number;
 } {
   const used = new Set<string>();
+  // A duplicate's new name must not take a name another field already has.
+  const reserved = new Set(config.sections.flatMap((s) => s.fields.map((f) => f.name)));
   let renamed = 0;
   const sections = config.sections.map((section) => ({
     ...section,
@@ -25,7 +27,7 @@ function ensureUniqueFieldNames(config: FormConfig): {
       const original = field.name;
       let candidate = original;
       let suffix = 2;
-      while (used.has(candidate)) {
+      while (used.has(candidate) || (candidate !== original && reserved.has(candidate))) {
         candidate = `${original}_${suffix++}`;
       }
       used.add(candidate);

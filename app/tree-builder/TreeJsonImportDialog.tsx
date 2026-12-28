@@ -69,7 +69,7 @@ export function TreeJsonImportDialog({
       }
 
       const key =
-        typeof payload.variant === "string" && payload.variant in treeTemplates
+        typeof payload.variant === "string" && Object.hasOwn(treeTemplates, payload.variant)
           ? payload.variant
           : null;
 

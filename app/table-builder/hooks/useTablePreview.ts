@@ -85,6 +85,8 @@ export function aggregate<TRow extends TableRow>(
   key: string,
   type: AggregationType,
 ): string {
+  // Counting rows works on any column type, so it can't wait for numbers.
+  if (type === "count") return String(rows.length);
   const nums = rows.map(r => Number(r[key])).filter(v => !Number.isNaN(v));
   if (nums.length === 0) return "—";
   switch (type) {
@@ -92,7 +94,6 @@ export function aggregate<TRow extends TableRow>(
     case "avg": return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2);
     case "min": return Math.min(...nums).toLocaleString();
     case "max": return Math.max(...nums).toLocaleString();
-    case "count": return String(rows.length);
     default: return "";
   }
 }

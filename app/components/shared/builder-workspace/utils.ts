@@ -229,10 +229,7 @@ export function migrateLegacyDraft<T>(
     const result = writeDoc(id, docId, legacy.value, legacy.savedAt);
     if (!result.ok) return null;
 
-    // Only drop the old key once the new copy is safely written.
-    clearDraft(id);
-
-    return {
+    const meta: WorkspaceDocMeta = {
         id: docId,
         name: legacy.label?.trim() || fallbackName,
         savedAt: legacy.savedAt,
@@ -240,4 +237,12 @@ export function migrateLegacyDraft<T>(
         bytes: result.bytes,
         active: true,
     };
+    // Only drop the old key once the new copy is reachable — the document AND
+    // the index entry pointing at it are written.
+    if (!writeIndex(id, [meta])) {
+        deleteDoc(id, docId);
+        return null;
+    }
+    clearDraft(id);
+    return meta;
 }

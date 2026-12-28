@@ -163,11 +163,27 @@ function resolveClickAction(
   };
 }
 
+/**
+ * Width a pinned column without its own width gets. The sticky offsets assume
+ * it, so the cell must actually be this wide — an auto-width pinned cell that
+ * grows with its content would slide under the next pinned column.
+ */
+const PIN_FALLBACK_WIDTH = 140;
+
+/** Width for a column's cells: its own / resized width, else the pin fallback when pinned. */
+function columnCellWidth(
+  col: TableColumnConfig,
+  widths: Record<string, number>,
+  pinEnabled: boolean,
+): number | undefined {
+  return widths[col.id] || col.width || (pinEnabled && col.pinned ? PIN_FALLBACK_WIDTH : undefined);
+}
+
 /** Compute cumulative offset (px) for sticky pinned columns. */
 function computePinOffsets(
   pinned: TableColumnConfig[],
   widths: Record<string, number>,
-  fallback = 140,
+  fallback = PIN_FALLBACK_WIDTH,
 ): number[] {
   const out: number[] = [];
   let acc = 0;
@@ -451,7 +467,7 @@ function SortableRow({
   );
 
   const selectCell = config.enableRowSelection && (
-    <TableCell key="sel" className="w-9 px-1 align-middle">
+    <TableCell key="sel" className="w-9 px-1 align-middle" data-noclick="true">
       <div className="flex items-center justify-center h-7">
         <Checkbox
           checked={isSelected}
@@ -534,7 +550,7 @@ function SortableRow({
         {orderedLeading}
         {visibleCols.map((col) => {
           const val = row[col.key];
-          const width = columnWidths[col.id] || col.width;
+          const width = columnCellWidth(col, columnWidths, pinEnabled);
           const pinIdx =
             col.pinned === "start"
               ? startCols.findIndex((c) => c.id === col.id)
@@ -1362,7 +1378,7 @@ export function TablePreview({
                       {renderHeaderLeading()}
                       {visibleCols.map((col) => {
                         const sortState = sortStateFor(col.key);
-                        const width = columnWidths[col.id] || col.width;
+                        const width = columnCellWidth(col, columnWidths, !!config.enablePinnedColumns);
                         const startCols = config.enablePinnedColumns
                           ? visibleCols.filter((c) => c.pinned === "start")
                           : [];
@@ -1458,7 +1474,7 @@ export function TablePreview({
                           <TableHead key={`fp-${i}`} className="w-9" />
                         ))}
                         {visibleCols.map((col) => {
-                          const width = columnWidths[col.id] || col.width;
+                          const width = columnCellWidth(col, columnWidths, !!config.enablePinnedColumns);
                           const startCols = config.enablePinnedColumns
                             ? visibleCols.filter((c) => c.pinned === "start")
                             : [];

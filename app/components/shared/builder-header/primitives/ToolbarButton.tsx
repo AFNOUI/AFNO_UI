@@ -46,7 +46,7 @@ export const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonPr
       >
         {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
         {children ? (
-          <span className={cn("truncate", collapseLabel && "hidden sm:inline")}>{children}</span>
+          <span className={cn("truncate", collapseLabel && "sr-only sm:not-sr-only")}>{children}</span>
         ) : null}
       </Button>
     </ToolbarTip>

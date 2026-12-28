@@ -37,7 +37,7 @@ import { TreeCanvas } from "@/trees/TreeCanvas";
 import { treeTemplates, defaultTreeKey } from "@/tree-builder/data/treeBuilderTemplates";
 import { getTreeInsights } from "@/tree-builder/utils/treeInsights";
 import { isTreeDraft, type TreeDraft } from "@/tree-builder/utils/treeDraft";
-import { cloneTreeBuilderState, findNode, updateNode } from "@/tree-builder/utils/treeOps";
+import { cloneTreeBuilderState, findNode, reattachRenderers, updateNode } from "@/tree-builder/utils/treeOps";
 import { TreeJsonImportDialog, type TreeFlowPayload } from "@/tree-builder/TreeJsonImportDialog";
 import { TreePreview } from "@/tree-builder/TreePreview";
 import { TreeExportTab } from "@/tree-builder/TreeExportTab";
@@ -65,7 +65,7 @@ function stateFromTemplate(
 ): TreeBuilderState {
   const template = treeTemplates[key];
   return {
-    tree: seed?.tree ?? template.tree,
+    tree: seed?.tree ? reattachRenderers(seed.tree, template.tree) : template.tree,
     configPatch: seed?.config ? { ...seed.config } : {},
     layout: seed?.config?.layout ?? template.config.layout,
   };
@@ -99,7 +99,7 @@ export default function TreeBuilder() {
    */
   const loadTemplate = useCallback(
     (key: string, seed?: { tree?: TreeNode; config?: Partial<TreeCanvasConfig> }) => {
-      if (!(key in treeTemplates)) return;
+      if (!Object.hasOwn(treeTemplates, key)) return;
       setActiveKey(key);
       reset(stateFromTemplate(key, seed));
       setSelectedId(null);
@@ -134,9 +134,13 @@ export default function TreeBuilder() {
     validate: isTreeDraft,
     onRestore: (saved, source) => {
       // A restore is a new starting point, not an edit — it gets a fresh undo stack.
-      const key = saved.variant in treeTemplates ? saved.variant : activeKey;
+      const key = Object.hasOwn(treeTemplates, saved.variant) ? saved.variant : activeKey;
       setActiveKey(key);
-      reset({ tree: saved.tree, configPatch: saved.configPatch, layout: saved.layout });
+      reset({
+        tree: reattachRenderers(saved.tree, treeTemplates[key].tree),
+        configPatch: saved.configPatch,
+        layout: saved.layout,
+      });
       setSelectedId(null);
       // Reopening the last build is how the page loads now — only a click in
       // the saved list is worth announcing.
@@ -188,7 +192,7 @@ export default function TreeBuilder() {
         return;
       }
       set((prev) => ({
-        tree: importedTree ?? prev.tree,
+        tree: importedTree ? reattachRenderers(importedTree, treeTemplates[activeKey].tree) : prev.tree,
         configPatch: config ? { ...prev.configPatch, ...config } : prev.configPatch,
         layout: config?.layout ?? prev.layout,
       }));

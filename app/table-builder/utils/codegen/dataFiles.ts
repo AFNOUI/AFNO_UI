@@ -161,7 +161,8 @@ function buildDataPlan(
       .replace(/:id\b/g, "${row.id}")
       .replace(/:(\w+)/g, (_, k) => "${String(row." + k + ")}");
     const pathInterp = tokens(a.path);
-    const queryInterp = a.query && Object.keys(a.query).length > 0
+    const hasQuery = !!a.query && Object.keys(a.query).length > 0;
+    const queryInterp = hasQuery
       ? `\n  const aParams = new URLSearchParams(${JSON.stringify(a.query)});`
       : "";
     const isButton = a.trigger === "button";
@@ -185,7 +186,7 @@ export async function ${reqName}<TRow extends { id: string }>(
   endpoint: string,
   ${svcSig},
 ): Promise<void> {${queryInterp}
-  await request(\`\${endpoint}${pathInterp}${a.query ? "?${aParams}" : ""}\`, {
+  await request(\`\${endpoint}${pathInterp}${hasQuery ? "?${aParams}" : ""}\`, {
     method: ${JSON.stringify(a.method)},
     ${bodyExpr}
   });
@@ -198,6 +199,9 @@ export async function ${reqName}<TRow extends { id: string }>(
     const rollback = () => setData(prev => prev.map(r => r.id === row.id ? row : r));`
       : "";
     const rollbackCall = a.optimistic !== false && !isButton ? "\n      rollback();" : "";
+    const applyAfter = a.optimistic === false && !isButton
+      ? `\n      setData(prev => prev.map(r => r.id === row.id ? ({ ...r, [${JSON.stringify(a.columnKey)}]: value } as TRow) : r));`
+      : "";
     const callArgs = isButton ? "endpoint, row" : "endpoint, row, value";
 
     hookActionHandlers.push(`
@@ -207,7 +211,7 @@ export async function ${reqName}<TRow extends { id: string }>(
    */
   const ${fnName} = useCallback(async (${sigParams}): Promise<void> => {${optimistic}
     try {
-      await ${reqName}(${callArgs});
+      await ${reqName}(${callArgs});${applyAfter}
     } catch (e) {${rollbackCall}
       throw e;
     }

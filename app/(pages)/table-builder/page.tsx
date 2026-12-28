@@ -46,7 +46,7 @@ import {
   type BuilderDiffEntry,
 } from "@/components/shared/builder-diff";
 import { getTableInsights } from "@/table-builder/utils/tableInsights";
-import { isTableDraft, type TableDraft } from "@/table-builder/utils/tableDraft";
+import { isTableDraft, withTemplateFunctions, type TableDraft } from "@/table-builder/utils/tableDraft";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PageBreadcrumb } from "@/components/shared/PageBreadcrumb";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -112,7 +112,9 @@ export default function DataTableBuilder() {
     validate: isTableDraft,
     onRestore: (saved, source) => {
       setSelectedTemplateKey(saved.templateKey);
-      resetHistory(saved.config);
+      resetHistory(
+        withTemplateFunctions(saved.config, saved.templateKey ? tableTemplates[saved.templateKey]?.config : undefined),
+      );
       setSampleData(saved.sampleData);
       setRendererSources(saved.rendererSources);
       // Reopening the last build is how the page loads now — only a click in

@@ -177,10 +177,10 @@ function LivePreview({ config, initialCards }: LivePreviewProps) {
         onColumnsChange={setColumns}
       />
       <VariantJsonConfigPanel
-        titleMeta={`${config.columns.length} columns · ${cards.length} cards`}
+        titleMeta={`${effective.columns.length} columns · ${cards.length} cards`}
         blocks={[
           {
-            value: { config, cards },
+            value: { config: effective, cards },
             copySuccessDescription:
               "Board configuration and cards copied to clipboard",
           },

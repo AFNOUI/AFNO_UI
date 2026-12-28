@@ -121,7 +121,7 @@ export const optionsQueryAdapter: OptionsQueryAdapter = {
     });
     return {
       pages: query.data?.pages ?? [],
-      isLoading: query.isPending,
+      isLoading: enabled ? query.isPending : false,
       isFetchingNextPage: query.isFetchingNextPage,
       hasNextPage: !!query.hasNextPage,
       fetchNextPage: () => {

@@ -11,7 +11,7 @@ import {
   BookOpen,
   TextCursorInput,
 } from "lucide-react";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 
 import { toast } from "@/hooks/use-toast";
 
@@ -38,7 +38,7 @@ import {
   type BuilderDiffEntry,
 } from "@/components/shared/builder-diff";
 import { getKanbanInsights } from "@/kanban-builder/utils/kanbanInsights";
-import { isKanbanDraft, type KanbanDraft } from "@/kanban-builder/utils/kanbanDraft";
+import { isKanbanDraft, withTemplateRenderers, type KanbanDraft } from "@/kanban-builder/utils/kanbanDraft";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -68,6 +68,9 @@ export default function KanbanBuilder() {
   // shows what is actually on screen instead of an empty placeholder.
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string | undefined>(defaultKanbanTemplateKey);
   const [cards, setCards] = useState<KanbanCardData[]>(defaultKanbanCards);
+  // Bumped whenever the board is replaced, so a load-more still in flight from
+  // the previous board can't write into the new one.
+  const boardGenRef = useRef(0);
   const [activeTab, setActiveTab] = useState<"builder" | "preview" | "code" | "guide">("builder");
   const [rendererSources, setRendererSources] = useState<
     import("@/kanban/types").KanbanRendererSources | undefined
@@ -110,9 +113,11 @@ export default function KanbanBuilder() {
     identity: selectedTemplateKey,
     validate: isKanbanDraft,
     onRestore: (saved, source) => {
+      boardGenRef.current += 1;
       setSelectedTemplateKey(saved.templateKey);
-      reset(saved.config);
-      setCards(saved.cards);
+      const restored = withTemplateRenderers(saved, saved.templateKey ? kanbanTemplates[saved.templateKey] : undefined);
+      reset(restored.config);
+      setCards(restored.cards);
       setRendererSources(saved.rendererSources);
       // Reopening the last build is how the page loads now — only a click in
       // the saved list is worth announcing.
@@ -125,6 +130,7 @@ export default function KanbanBuilder() {
   const loadTemplate = useCallback((key: string) => {
     const tpl = kanbanTemplates[key];
     if (!tpl) return;
+    boardGenRef.current += 1;
     setSelectedTemplateKey(key);
     reset(tpl.config);
     setCards(tpl.cards);
@@ -137,6 +143,7 @@ export default function KanbanBuilder() {
     newCards: KanbanCardData[],
     newRendererSources?: import("@/kanban/types").KanbanRendererSources,
   ) => {
+    boardGenRef.current += 1;
     setSelectedTemplateKey(undefined);
     reset(newConfig);
     setCards(newCards);
@@ -158,11 +165,13 @@ export default function KanbanBuilder() {
   // hasMore=false cutoff at 60 cards/column, simulating cursor-based paging.
   const handleLoadMore = useCallback(
     async ({ columnId }: { columnId: string; cursor?: string }) => {
+      const gen = boardGenRef.current;
       await new Promise((r) => setTimeout(r, 350));
+      if (gen !== boardGenRef.current) return;
       setCards((prev) => {
         const existing = prev.filter((c) => c.columnId === columnId).length;
         if (existing >= 60) return prev;
-        const fresh: KanbanCardData[] = Array.from({ length: 5 }).map((_, i) => ({
+        const fresh: KanbanCardData[] = Array.from({ length: Math.min(5, 60 - existing) }).map((_, i) => ({
           id: `inf-${columnId}-${existing + i}-${Date.now()}`,
           columnId,
           title: `Loaded #${existing + i + 1}`,

@@ -136,6 +136,23 @@ ${entries}
   return parts.join("\n");
 }
 
+/** Inline panel for a clicked node's dialog / drawer / panel action (no UI deps). */
+const ACTION_PANEL = `      {openAction && (
+        <div role="dialog" aria-label={openAction.node.label} className="rounded-lg border bg-card p-4 text-sm">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-semibold">
+              {("title" in openAction.action && openAction.action.title) || openAction.node.label}
+            </p>
+            <button type="button" aria-label="Close" onClick={closeAction} className="text-muted-foreground">
+              ×
+            </button>
+          </div>
+          {"body" in openAction.action && openAction.action.body && (
+            <p className="mt-1 text-muted-foreground">{openAction.action.body}</p>
+          )}
+        </div>
+      )}`;
+
 function emitComponentFile(componentName: string, hasToolbar: boolean): string {
   if (!hasToolbar) {
     return `import { useState } from "react";
@@ -143,7 +160,7 @@ import { TreeCanvas } from "@/components/tree/TreeCanvas";
 import type { TreeNode } from "@/components/tree/types";
 import { initialTree } from "./data";
 import { treeConfig } from "./config";
-import { use${componentName}Handlers } from "./hooks";
+import { use${componentName}Handlers, use${componentName}NodeClick } from "./hooks";
 
 /**
  * ${componentName} — a fully-typed, self-contained tree.
@@ -156,17 +173,22 @@ import { use${componentName}Handlers } from "./hooks";
 export function ${componentName}() {
   const [tree, setTree] = useState<TreeNode>(initialTree);
   const { handleNodeAdd, handleNodeUpdate, handleNodeRemove, handleNodeMove } = use${componentName}Handlers();
+  const { openAction, handleNodeClick, closeAction } = use${componentName}NodeClick();
 
   return (
-    <TreeCanvas
-      config={treeConfig}
-      tree={tree}
-      onTreeChange={setTree}
-      onNodeAdd={handleNodeAdd}
-      onNodeUpdate={handleNodeUpdate}
-      onNodeRemove={handleNodeRemove}
-      onNodeMove={handleNodeMove}
-    />
+    <div className="flex flex-col gap-2">
+      <TreeCanvas
+        config={treeConfig}
+        tree={tree}
+        onTreeChange={setTree}
+        onNodeClick={handleNodeClick}
+        onNodeAdd={handleNodeAdd}
+        onNodeUpdate={handleNodeUpdate}
+        onNodeRemove={handleNodeRemove}
+        onNodeMove={handleNodeMove}
+      />
+${ACTION_PANEL}
+    </div>
   );
 }
 `;
@@ -175,10 +197,16 @@ export function ${componentName}() {
   return `import { useState } from "react";
 import { TreeCanvas } from "@/components/tree/TreeCanvas";
 import type { TreeNode } from "@/components/tree/types";
-import { GraphToolbar, useGraphFilter, defaultGraphFilter } from "@/components/graph";
+import {
+  GraphToolbar,
+  useGraphFilter,
+  defaultGraphFilter,
+  restoreHiddenNodes,
+  exceedsChildLimit,
+} from "@/components/graph";
 import { initialTree } from "./data";
 import { treeConfig } from "./config";
-import { use${componentName}Handlers } from "./hooks";
+import { use${componentName}Handlers, use${componentName}NodeClick } from "./hooks";
 
 /**
  * ${componentName} — a fully-typed, self-contained tree with a search / sort /
@@ -196,6 +224,7 @@ export function ${componentName}() {
   const [filter, setFilter] = useState(defaultGraphFilter);
   const { handleNodeAdd, handleNodeUpdate, handleNodeRemove, handleNodeMove } = use${componentName}Handlers();
   const { tree: filteredTree, matches, stats, allTags } = useGraphFilter(tree, filter);
+  const { openAction, handleNodeClick, closeAction } = use${componentName}NodeClick();
 
   return (
     <div className="flex flex-col gap-2">
@@ -208,14 +237,22 @@ export function ${componentName}() {
       />
       <TreeCanvas
         config={treeConfig}
-        tree={filter.mode === "hide" ? filteredTree : tree}
-        onTreeChange={setTree}
+        tree={filteredTree}
+        onTreeChange={(next) => {
+          if (filteredTree === tree) return setTree(next);
+          // A "hide" filter shows a pruned tree: put the hidden nodes back, and
+          // refuse an add that only fit because hidden children weren't counted.
+          const merged = restoreHiddenNodes(tree, filteredTree, next);
+          if (!exceedsChildLimit(tree, merged)) setTree(merged);
+        }}
         highlightIds={filter.mode === "dim" ? matches : undefined}
+        onNodeClick={handleNodeClick}
         onNodeAdd={handleNodeAdd}
         onNodeUpdate={handleNodeUpdate}
         onNodeRemove={handleNodeRemove}
         onNodeMove={handleNodeMove}
       />
+${ACTION_PANEL}
     </div>
   );
 }

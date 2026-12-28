@@ -18,7 +18,7 @@ export function generateStaticTanStack(config: FormConfig, transport: TransportC
 
   const imports = [
     `import { useState } from "react";`,
-    `import { useForm } from "@tanstack/react-form";`,
+    `import { useForm, useStore } from "@tanstack/react-form";`,
     `import type { z } from "zod";`,
     `import { Button } from "@/components/ui/button";`,
     `import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";`,
@@ -74,7 +74,9 @@ export default function MyFormPage() {
     onSubmit: async ({ value }) => {
       setGlobalError(null);
       try {
-        const payload = { ...(value as Record<string, unknown>) };
+        // Submit the schema-parsed values (numbers coerced), as the engine does.
+        const parsed = schema.safeParse(value);
+        const payload = { ...((parsed.success ? parsed.data : value) as Record<string, unknown>) };
         for (const name of SUBMIT_EXCLUDED) {
           delete payload[name];
           const p = \`\${name}__\`;
@@ -88,10 +90,12 @@ export default function MyFormPage() {
       }
     },
   });
+  // Subscribed: fields read live values (dependent options, extras) through the provider.
+  const values = useStore(form.store, (s) => s.values) as Record<string, unknown>;
 
   return (
     ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
-      <TanstackFormProvider value={{ form, values: form.state.values as Record<string, unknown> }}>
+      <TanstackFormProvider value={{ form, values }}>
         <form
           onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }}
           className="space-y-6"

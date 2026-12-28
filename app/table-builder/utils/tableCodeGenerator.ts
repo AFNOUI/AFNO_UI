@@ -112,7 +112,8 @@ function cleanedConfig(config: TableBuilderConfig): Partial<TableBuilderConfig> 
     paginationMode: config.paginationMode,
   };
   if (config.sources) out.sources = config.sources;
-  if (config.apiEndpoint) out.apiEndpoint = config.apiEndpoint;
+  const endpoint = config.apiEndpoint || config.apiConfig?.baseUrl;
+  if (endpoint) out.apiEndpoint = endpoint;
   if (config.apiConfig) out.apiConfig = config.apiConfig;
   if (config.groupBy) out.groupBy = config.groupBy;
   if (config.expandableLayout) out.expandableLayout = config.expandableLayout;

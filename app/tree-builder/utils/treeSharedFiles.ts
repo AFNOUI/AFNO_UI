@@ -40,8 +40,10 @@ export const SHARED_TREE_FILES: SharedTreeFile[] = REGISTRY_SHARED_TREE_FILES.ma
  * (see `treeVariantFeatures` in `../utils/variantBundle.ts`) so the Export
  * tab and the `/trees` gallery source view show it without requiring the CLI.
  */
+const toolbarGroup = OPTIONAL_TREE_GROUPS.find((g) => g.feature === "toolbar");
+
 export const OPTIONAL_TREE_FILES: SharedTreeFile[] =
-  OPTIONAL_TREE_GROUPS.find((g) => g.feature === "toolbar")?.files.map((f) => ({
+  toolbarGroup?.files.map((f) => ({
     name: f.name,
     path: f.path,
     code: f.code,
@@ -53,12 +55,14 @@ export const OPTIONAL_TREE_FILES: SharedTreeFile[] =
  * Runtime npm dependencies + UI components needed by the exported tree.
  * Mirrors the shape the legacy vite-style stub exposed (`runtime` + `notes`).
  */
+const treeUiComponents = [...new Set([...treeInstall.uiComponents, ...(toolbarGroup?.uiComponents ?? [])])];
+
 export const TREE_DEPENDENCIES = {
   dev: treeInstall.npmDevDependencies,
   runtime: treeInstall.npmDependencies,
-  uiComponents: treeInstall.uiComponents,
+  uiComponents: treeUiComponents,
   notes: [
-    `Requires AfnoUI components: ${treeInstall.uiComponents.join(", ")}.`,
+    `Requires AfnoUI components: ${treeUiComponents.join(", ")}.`,
     "Bring `cn` from your `@/lib/utils` (clsx + tailwind-merge).",
     "Zero graph-library dependency — TreeCanvas computes layouts + drag itself.",
     "The GraphToolbar (search / sort / filter) installs only for variants with `showToolbar: true`.",

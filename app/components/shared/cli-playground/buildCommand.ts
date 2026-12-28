@@ -87,10 +87,14 @@ function sideEffectsFor(args: string[]): string[] {
 
 function detectProblems(spec: CliCommandSpec, ctx: CommandContext): CommandProblem[] {
     const problems: CommandProblem[] = [];
+    // Only flags the user can see count — a hidden one still in `ctx.flags`
+    // (left over from another argument) must not raise a problem.
+    const visible = visibleFlags(spec, ctx);
+    const visibleIds = new Set(visible.map((flag) => flag.id));
 
     // Conflicting flags. Declared one-way in the specs, enforced both ways here
     // so a spec author cannot half-declare a conflict.
-    for (const flag of visibleFlags(spec, ctx)) {
+    for (const flag of visible) {
         if (!isActive(flag, ctx)) continue;
         for (const otherId of flag.conflictsWith ?? []) {
             const other = spec.flags.find((candidate) => candidate.id === otherId);
@@ -104,7 +108,7 @@ function detectProblems(spec: CliCommandSpec, ctx: CommandContext): CommandProbl
     }
 
     // A flag that is offered but currently changes nothing.
-    for (const flag of visibleFlags(spec, ctx)) {
+    for (const flag of visible) {
         const inert = flag.inertWhen?.(ctx);
         if (inert && isActive(flag, ctx)) {
             problems.push({ level: "warning", message: inert });
@@ -113,7 +117,12 @@ function detectProblems(spec: CliCommandSpec, ctx: CommandContext): CommandProbl
 
     // The one confusion the CLI's own docs call out: two different libraries
     // whose flags read almost identically.
-    if (ctx.flags.stack === "tanstack" && ctx.flags.tanstackQuery === true) {
+    if (
+        visibleIds.has("stack") &&
+        visibleIds.has("tanstackQuery") &&
+        ctx.flags.stack === "tanstack" &&
+        ctx.flags.tanstackQuery === true
+    ) {
         problems.push({
             level: "warning",
             message:
