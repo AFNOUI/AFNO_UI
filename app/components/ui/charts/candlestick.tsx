@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, CandleDataInput, parseCandleData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, CandleDataInput, mirrorX, parseCandleData, useChartDirection } from "../chart-primitives";
 
 export type CandlestickVariant = "default" | "hollow" | "colored" | "minimal" | "heikin-ashi";
 
@@ -12,8 +12,7 @@ export function CandlestickChart({
   data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: CandleDataInput; variant?: CandlestickVariant } & BaseChartProps) {
   const direction = useChartDirection(directionProp);
-  const rawData = parseCandleData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const data = parseCandleData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No candle data</div>;
 
@@ -23,6 +22,8 @@ export function CandlestickChart({
   const range = maxV - minV || 1;
   const candleW = Math.min(24, (w - 2 * padX) / data.length - 6);
   const yScale = (v: number) => padY + (1 - (v - minV) / range) * (h - 2 * padY);
+  const fx = mirrorX(direction, w);
+  const centerX = (i: number) => fx(padX + (i + 0.5) / data.length * (w - 2 * padX));
 
   return (
     <ChartWrapper title={title} className={className} direction={direction}>
@@ -33,13 +34,13 @@ export function CandlestickChart({
           const val = maxV - pct * range;
           return (
             <g key={i}>
-              <line x1={padX} x2={w - 10} y1={yPos} y2={yPos} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="3 3" />
-              <text x={direction === "rtl" ? w - padX + 4 : padX - 4} y={yPos + 3} textAnchor={direction === "rtl" ? "start" : "end"} className="text-[7px] fill-muted-foreground">{val.toFixed(0)}</text>
+              <line x1={fx(padX)} x2={fx(w - 10)} y1={yPos} y2={yPos} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="3 3" />
+              <text x={fx(padX - 4)} y={yPos + 3} textAnchor="end" className="text-[7px] fill-muted-foreground">{val.toFixed(0)}</text>
             </g>
           );
         })}
         {data.map((c, i) => {
-          const cx = padX + (i + 0.5) / data.length * (w - 2 * padX);
+          const cx = centerX(i);
           const bullish = c.close >= c.open;
           const bodyTop = yScale(Math.max(c.open, c.close));
           const bodyBottom = yScale(Math.min(c.open, c.close));
@@ -67,7 +68,7 @@ export function CandlestickChart({
         })}
         {hovered !== null && (() => {
           const c = data[hovered];
-          const cx = padX + (hovered + 0.5) / data.length * (w - 2 * padX);
+          const cx = centerX(hovered);
           return (
             <ChartTooltip label={c.label} value={`O:${c.open} C:${c.close}`}
               x={cx} y={yScale(c.high)} visible extra={`H:${c.high} L:${c.low}`} />

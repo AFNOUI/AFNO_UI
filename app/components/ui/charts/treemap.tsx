@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type TreemapVariant = "default" | "rounded" | "gradient" | "bordered" | "labeled";
 
@@ -43,6 +43,7 @@ export function TreemapChart({
   }, [data, sorted]);
 
   const rx = variant === "rounded" ? 10 : variant === "bordered" ? 3 : 0;
+  const fx = mirrorX(direction, W);
 
   if (rects.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
 
@@ -50,7 +51,8 @@ export function TreemapChart({
     <ChartWrapper title={title} className={className} direction={direction}>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" preserveAspectRatio="xMidYMid meet">
         <AnimStyle />
-        {rects.map((r, i) => {
+        {rects.map((tile, i) => {
+          const r = { ...tile, x: fx(tile.x, tile.w) };
           const isH = hovered === i;
           const color = MULTI_COLORS[r.origIdx % MULTI_COLORS.length];
           return (

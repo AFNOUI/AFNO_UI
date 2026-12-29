@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, parseChartData, useChartDirection, valueScale } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, mirrorX, parseChartData, useChartDirection, valueScale } from "../chart-primitives";
 
 export type AreaVariant = "default" | "gradient" | "stacked" | "stepped" | "sparkline" | "range" | "glow";
 
@@ -12,17 +12,17 @@ export function AreaChart({
   data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: AreaVariant } & BaseChartProps) {
   const direction = useChartDirection(directionProp);
-  const rawData = parseChartData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
   const scale = valueScale(data.map(d => d.value));
   const isSpark = variant === "sparkline";
   const w = 400, h = isSpark ? 80 : 200, padX = isSpark ? 4 : 35, padY = isSpark ? 4 : 20;
+  const fx = mirrorX(direction, w);
 
   const points = data.map((d, i) => ({
-    x: padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX),
+    x: fx(padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX)),
     y: padY + (1 - scale.ratio(d.value)) * (h - 2 * padY),
   }));
   // The fill closes on the zero line, not the bottom edge, so negatives fill downward.
@@ -63,8 +63,8 @@ export function AreaChart({
           const yy = padY + (1 - pct) * (h - 2 * padY);
           return (
             <g key={i}>
-              <line x1={padX} x2={w - 10} y1={yy} y2={yy} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="4 4" />
-              <text x={direction === "rtl" ? w - padX + 6 : padX - 6} y={yy + 3} textAnchor={direction === "rtl" ? "start" : "end"} className="text-[8px] fill-muted-foreground">{Math.round(scale.min + scale.span * pct)}</text>
+              <line x1={fx(padX)} x2={fx(w - 10)} y1={yy} y2={yy} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="4 4" />
+              <text x={fx(padX - 6)} y={yy + 3} textAnchor="end" className="text-[8px] fill-muted-foreground">{Math.round(scale.min + scale.span * pct)}</text>
             </g>
           );
         })}

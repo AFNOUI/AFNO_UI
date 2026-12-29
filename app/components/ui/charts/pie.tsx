@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { AnimStyle, BaseChartProps, DataInput, MULTI_COLORS, ChartWrapper, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, DataInput, MULTI_COLORS, ChartWrapper, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type PieVariant = "default" | "donut" | "half" | "labeled" | "nested" | "exploded" | "rose";
 
@@ -48,22 +48,16 @@ export function PieChart({
     const explodeOffset = variant === "exploded" ? 8 : 0;
     const hoverExtra = hovered === i ? 6 : 0;
     const totalOff = explodeOffset + hoverExtra;
-    const ox = totalOff * Math.cos(midAngle);
-    const oy = totalOff * Math.sin(midAngle);
-    const x1 = cx + ox + r * Math.cos(startAngle);
-    const y1 = cy + oy + r * Math.sin(startAngle);
-    const x2 = cx + ox + r * Math.cos(endAngle);
-    const y2 = cy + oy + r * Math.sin(endAngle);
-    const ix1 = cx + ox + innerR * Math.cos(startAngle);
-    const iy1 = cy + oy + innerR * Math.sin(startAngle);
-    const ix2 = cx + ox + innerR * Math.cos(endAngle);
-    const iy2 = cy + oy + innerR * Math.sin(endAngle);
+    const { x: ox, y: oy } = polarPoint(0, 0, totalOff, midAngle);
+    const { x: x1, y: y1 } = polarPoint(cx + ox, cy + oy, r, startAngle);
+    const { x: x2, y: y2 } = polarPoint(cx + ox, cy + oy, r, endAngle);
+    const { x: ix1, y: iy1 } = polarPoint(cx + ox, cy + oy, innerR, startAngle);
+    const { x: ix2, y: iy2 } = polarPoint(cx + ox, cy + oy, innerR, endAngle);
     const largeArc = angle > Math.PI ? 1 : 0;
     const pathD = innerR > 0
       ? `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${innerR} ${innerR} 0 ${largeArc} 0 ${ix1} ${iy1} Z`
       : `M ${cx + ox} ${cy + oy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-    const labelX = cx + (r + 16) * Math.cos(midAngle);
-    const labelY = cy + (r + 16) * Math.sin(midAngle);
+    const { x: labelX, y: labelY } = polarPoint(cx, cy, r + 16, midAngle);
     acc.items.push({
       pathD,
       color: MULTI_COLORS[i % MULTI_COLORS.length],

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type PolarAreaVariant = "default" | "outlined" | "gradient" | "spaced";
 
@@ -38,10 +38,8 @@ export function PolarAreaChart({
             const endAngle = Math.min(angleStep * (i + 1) - Math.PI / 2 - spacing, startAngle + Math.PI * 2 - 1e-4);
             const isH = hovered === i;
             const color = MULTI_COLORS[i % MULTI_COLORS.length];
-            const x1 = cx + r * Math.cos(startAngle);
-            const y1 = cy + r * Math.sin(startAngle);
-            const x2 = cx + r * Math.cos(endAngle);
-            const y2 = cy + r * Math.sin(endAngle);
+            const { x: x1, y: y1 } = polarPoint(cx, cy, r, startAngle);
+            const { x: x2, y: y2 } = polarPoint(cx, cy, r, endAngle);
             const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
             const pathD = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
 

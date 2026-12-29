@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type ScatterVariant = "default" | "bubble" | "colored" | "line-connected" | "clustered" | "glow";
 
@@ -12,15 +12,15 @@ export function ScatterChart({
   data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: ScatterVariant } & BaseChartProps) {
   const direction = useChartDirection(directionProp);
-  const rawData = parseChartData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
   const w = 400, h = 220, padX = 40, padY = 20;
   const maxVal = Math.max(...data.map(d => d.value), 1);
+  const fx = mirrorX(direction, w);
 
   const pts = data.map((d, i) => ({
-    x: padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX),
+    x: fx(padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX)),
     y: padY + (1 - d.value / maxVal) * (h - 2 * padY),
     size: variant === "bubble" ? 5 + (d.value / maxVal) * 16 : 5,
   }));
@@ -36,8 +36,8 @@ export function ScatterChart({
           const yy = padY + (1 - pct) * (h - 2 * padY);
           return (
             <g key={i}>
-              <line x1={padX} x2={w - 10} y1={yy} y2={yy} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="3 3" />
-              <text x={direction === "rtl" ? w - padX + 6 : padX - 6} y={yy + 3} textAnchor={direction === "rtl" ? "start" : "end"} className="text-[8px] fill-muted-foreground">{Math.round(maxVal * pct)}</text>
+              <line x1={fx(padX)} x2={fx(w - 10)} y1={yy} y2={yy} stroke="hsl(var(--border))" strokeWidth={0.5} strokeDasharray="3 3" />
+              <text x={fx(padX - 6)} y={yy + 3} textAnchor="end" className="text-[8px] fill-muted-foreground">{Math.round(maxVal * pct)}</text>
             </g>
           );
         })}

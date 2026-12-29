@@ -10,6 +10,7 @@ import {
   CHART_COLORS,
   ChartWrapper,
   DataInput,
+  mirrorX,
   parseChartData,
   useChartDirection,
   valueScale,
@@ -34,8 +35,7 @@ export function BarChart({
   direction: directionProp,
 }: { data: DataInput; variant?: BarVariant } & BaseChartProps) {
   const direction = useChartDirection(directionProp);
-  const rawData = parseChartData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
   if (data.length === 0)
@@ -70,10 +70,7 @@ export function BarChart({
               </div>
               <div className="h-4 bg-muted rounded-full overflow-hidden">
                 <div
-                  className={cn(
-                    "h-full rounded-full transition-all duration-700 ease-out",
-                    direction === "rtl" && "ms-auto",
-                  )}
+                  className="h-full rounded-full transition-all duration-700 ease-out"
                   style={{
                     width: `${(Math.abs(d.value) / maxAbs) * 100}%`,
                     background: CHART_COLORS[i % CHART_COLORS.length],
@@ -104,6 +101,7 @@ export function BarChart({
     12,
     (w - 2 * padX - barGap * data.length) / data.length,
   );
+  const fx = mirrorX(direction, w);
 
   return (
     <ChartWrapper title={title} className={className} direction={direction}>
@@ -147,8 +145,8 @@ export function BarChart({
           return (
             <g key={i}>
               <line
-                x1={padX}
-                x2={w - 10}
+                x1={fx(padX)}
+                x2={fx(w - 10)}
                 y1={yy}
                 y2={yy}
                 stroke="hsl(var(--border))"
@@ -156,9 +154,9 @@ export function BarChart({
                 strokeDasharray="4 4"
               />
               <text
-                x={direction === "rtl" ? w - padX + 6 : padX - 6}
+                x={fx(padX - 6)}
                 y={yy + 3}
-                textAnchor={direction === "rtl" ? "start" : "end"}
+                textAnchor="end"
                 className="text-[8px] fill-muted-foreground"
               >
                 {Math.round(scale.min + scale.span * pct)}
@@ -168,7 +166,7 @@ export function BarChart({
         })}
         {/* Bars */}
         {data.map((d, i) => {
-          const x = padX + i * (barW + barGap) + barGap / 2;
+          const x = fx(padX + i * (barW + barGap) + barGap / 2, barW);
           // Bars grow from the zero line: up for positive values, down for negative.
           const plotH = h - padY * 2;
           const zeroY = padY + (1 - scale.ratio(0)) * plotH;
