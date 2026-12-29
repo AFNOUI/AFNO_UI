@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GripVertical, Pencil } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -34,9 +34,11 @@ function TableReorderRow({
   showSlot: boolean;
   onToggle: (id: string) => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const { dragProps, isDragging } = useDraggable({
     id: row.id,
     data: { id: row.id, fromIndex: index },
+    sourceRef: rowRef,
     preview: () => (
       <div className="rounded-md border bg-card shadow-xl ring-1 ring-primary/30 grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 px-3 py-2.5 text-sm w-[920px] max-w-[95vw]">
         <div className="flex h-6 w-6 items-center justify-center text-muted-foreground">
@@ -70,11 +72,6 @@ function TableReorderRow({
     ),
   });
 
-  // The source row must fully collapse the moment a drag starts — not only when
-  // the pointer reaches a valid target index. Otherwise a thin 40%-opacity strip
-  // stays visible (the "small portion remains" bug).
-  const hidden = isDragging || collapsed;
-
   return (
     <>
       {showSlot && (
@@ -85,16 +82,11 @@ function TableReorderRow({
         />
       )}
       <div
-        style={{
-          height: hidden ? 0 : undefined,
-          opacity: hidden ? 0 : 1,
-          overflow: hidden ? "hidden" : undefined,
-          paddingTop: hidden ? 0 : undefined,
-          paddingBottom: hidden ? 0 : undefined,
-          borderBottomWidth: hidden ? 0 : undefined,
-        }}
+        ref={rowRef}
         className={cn(
           "grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 border-b px-3 py-2.5 text-sm hover:bg-muted/30",
+          isDragging && "opacity-40",
+          collapsed && "h-0 overflow-hidden border-b-0 py-0 opacity-0",
         )}
       >
         <div
@@ -251,7 +243,7 @@ export function TableRowReorderDemo() {
   );
 }
 
-export const tableReorderSnippet = `import { useState } from "react";
+export const tableReorderSnippet = `import { useRef, useState } from "react";
 import { GripVertical, Pencil } from "lucide-react";
 
 import { cn } from "../../lib/utils";
@@ -269,16 +261,19 @@ type TableRowDragData = { id: string; fromIndex: number } & Record<string, unkno
 function ReorderRow({ row, index, collapsed, onToggle }: {
   row: TableRow; index: number; collapsed: boolean; onToggle: (id: string) => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const { dragProps, isDragging } = useDraggable<TableRowDragData>({
     id: row.id,
     data: { id: row.id, fromIndex: index },
+    sourceRef: rowRef,
   });
   return (
     <div
-      style={{ height: collapsed ? 0 : undefined, opacity: isDragging ? 0.4 : 1 }}
+      ref={rowRef}
+      style={{ opacity: isDragging ? 0.4 : 1 }}
       className={cn(
-        "grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 border-b px-3 py-2.5 text-sm hover:bg-muted/30 transition-all",
-        collapsed && "overflow-hidden border-transparent",
+        "grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 border-b px-3 py-2.5 text-sm hover:bg-muted/30 transition-opacity",
+        collapsed && "h-0 overflow-hidden border-b-0 py-0 opacity-0",
       )}
     >
       <div {...dragProps} className="flex h-6 w-6 cursor-grab items-center justify-center rounded text-muted-foreground hover:bg-muted">

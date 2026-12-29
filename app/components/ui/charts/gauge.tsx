@@ -4,13 +4,14 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type GaugeVariant = "default" | "gradient" | "segmented" | "mini" | "multi-ring" | "speedometer";
 
 export function GaugeChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: GaugeVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");

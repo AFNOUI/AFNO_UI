@@ -98,6 +98,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
   tanstack: {
@@ -122,6 +123,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
   action: {
@@ -146,6 +148,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
 };

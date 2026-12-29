@@ -4,13 +4,14 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, parseChartData, valueScale } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, parseChartData, useChartDirection, valueScale } from "../chart-primitives";
 
 export type AreaVariant = "default" | "gradient" | "stacked" | "stepped" | "sparkline" | "range" | "glow";
 
 export function AreaChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: AreaVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseChartData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T18:02:31.709Z",
+  "generatedAt": "2026-12-29T10:59:54.164Z",
   "stackInstall": {
     "rhf": {
       "npmDependencies": [
@@ -28,7 +28,8 @@
         "popover",
         "command",
         "calendar",
-        "scroll-area"
+        "scroll-area",
+        "direction"
       ]
     },
     "tanstack": {
@@ -56,7 +57,8 @@
         "popover",
         "command",
         "calendar",
-        "scroll-area"
+        "scroll-area",
+        "direction"
       ]
     },
     "action": {
@@ -83,7 +85,8 @@
         "popover",
         "command",
         "calendar",
-        "scroll-area"
+        "scroll-area",
+        "direction"
       ]
     }
   },
@@ -106,7 +109,7 @@
       {
         "name": "FormDirection.tsx",
         "path": "/app/forms/FormDirection.tsx",
-        "code": "\"use client\";\n\nimport { createContext, useContext, useRef, useSyncExternalStore, type ReactNode } from \"react\";\n\nimport type { FormConfig } from \"./types/types\";\n\ntype FormDir = FormConfig[\"dir\"];\n\n/** `null` = no provider above; `undefined` = inside one, no direction anywhere. */\nconst FormDirectionContext = createContext<FormDir | null>(null);\n\n/**\n * Resolves a form's text direction and supplies it to its fields, which pass\n * it on to what renders outside the form — popovers, select menus and\n * calendars portal to <body>. An explicit `dir` wins; unset, the form follows\n * the nearest `dir` around it (a page wrapper, or <html> after a language\n * switch) and keeps following it when that changes.\n */\nexport function FormDirectionProvider({ dir, children }: { dir?: FormDir; children: ReactNode }) {\n  const ref = useRef<HTMLDivElement>(null);\n  const inherited = useSyncExternalStore(\n    dir ? noSubscription : subscribeDir,\n    () => (dir ? undefined : readDir(ref.current)),\n    serverDir,\n  );\n  return (\n    <FormDirectionContext.Provider value={dir ?? inherited}>\n      <div ref={ref} dir={dir} className=\"contents\">\n        {children}\n      </div>\n    </FormDirectionContext.Provider>\n  );\n}\n\n/** The enclosing form's direction; outside a form shell, the page's. */\nexport function useFormDirection(): FormDir {\n  const formDir = useContext(FormDirectionContext);\n  const inForm = formDir !== null;\n  const pageDir = useSyncExternalStore(\n    inForm ? noSubscription : subscribeDir,\n    inForm ? serverDir : readPageDir,\n    serverDir,\n  );\n  return inForm ? formDir : pageDir;\n}\n\nconst serverDir = (): FormDir => undefined;\nconst readPageDir = (): FormDir => readDir(null);\nconst noSubscription = () => () => {};\n\n/**\n * The nearest declared direction, by the HTML rules: keywords are\n * case-insensitive, `auto` is resolved by the browser from the content, and an\n * invalid value is ignored in favour of the next ancestor. `undefined` when\n * nothing declares one.\n */\nfunction readDir(from: Element | null): FormDir {\n  let host = (from ?? document.documentElement).closest(\"[dir]\");\n  while (host) {\n    const value = host.getAttribute(\"dir\")?.trim().toLowerCase();\n    if (value === \"rtl\" || value === \"ltr\") return value;\n    if (value === \"auto\") return getComputedStyle(host).direction === \"rtl\" ? \"rtl\" : \"ltr\";\n    host = host.parentElement?.closest(\"[dir]\") ?? null;\n  }\n  return undefined;\n}\n\n// One observer for the whole page, shared by every subscribed form.\nconst listeners = new Set<() => void>();\nlet observer: MutationObserver | null = null;\n\n/** Any `dir` change in the page can change what a form inherits. */\nfunction subscribeDir(onChange: () => void): () => void {\n  listeners.add(onChange);\n  if (!observer) {\n    observer = new MutationObserver(() => listeners.forEach((notify) => notify()));\n    observer.observe(document.documentElement, { attributes: true, attributeFilter: [\"dir\"], subtree: true });\n  }\n  return () => {\n    listeners.delete(onChange);\n    if (listeners.size === 0) {\n      observer?.disconnect();\n      observer = null;\n    }\n  };\n}\n",
+        "code": "\"use client\";\n\nimport type { ReactNode } from \"react\";\n\nimport { DirectionBoundary, useDirection } from \"@/components/ui/direction\";\n\nimport type { FormConfig } from \"./types/types\";\n\n/** An explicit `dir` wins; unset, the form follows the page's direction. */\nexport function FormDirectionProvider({ dir, children }: { dir?: FormConfig[\"dir\"]; children: ReactNode }) {\n  return <DirectionBoundary dir={dir}>{children}</DirectionBoundary>;\n}\n\n/** The enclosing form's direction; outside a form shell, the page's. */\nexport const useFormDirection: () => FormConfig[\"dir\"] = useDirection;\n",
         "description": "FormDirectionProvider / useFormDirection — the form's ltr / rtl, passed to portaled popovers and menus.",
         "language": "tsx"
       },

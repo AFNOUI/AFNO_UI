@@ -3,12 +3,14 @@
 import { useToast } from "@/hooks/use-toast";
 
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from "@/components/ui/toast";
+import { useDirection } from "@/components/ui/direction";
 
 export function Toaster() {
   const { toasts } = useToast();
+  const swipeDirection = useDirection() === "rtl" ? "left" : "right";
 
   return (
-    <ToastProvider>
+    <ToastProvider swipeDirection={swipeDirection}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>

@@ -616,11 +616,28 @@ const resources = {
   },
 };
 
+function readSavedLanguage(): string | undefined {
+  try {
+    return localStorage.getItem("i18nextLng") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The saved choice, else the browser's language — read before `init`, which
+ * caches its `lng` over the saved one. Applied after hydration (RtlLayoutProvider).
+ */
+export const preferredLanguage =
+  typeof window === "undefined" ? undefined : readSavedLanguage() ?? navigator.language;
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources,
+    // Matches the server's render, so hydration doesn't mismatch.
+    lng: "en",
     fallbackLng: "en",
     interpolation: {
       escapeValue: false,

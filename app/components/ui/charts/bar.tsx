@@ -11,6 +11,7 @@ import {
   ChartWrapper,
   DataInput,
   parseChartData,
+  useChartDirection,
   valueScale,
 } from "../chart-primitives";
 
@@ -30,8 +31,9 @@ export function BarChart({
   variant = "default",
   title,
   className,
-  direction = "ltr",
+  direction: directionProp,
 }: { data: DataInput; variant?: BarVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseChartData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

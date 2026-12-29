@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type HeatmapVariant = "default" | "rounded" | "gradient" | "labeled";
 
 export function HeatmapChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: HeatmapVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseChartData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

@@ -39,7 +39,6 @@ export interface TableTemplate {
 const defaultBase: Omit<TableBuilderConfig, "title" | "description" | "columns"> = {
   pageSize: 8,
   apiEndpoint: "",
-  direction: "ltr",
   enableDnD: false,
   enableHover: true,
   sortMode: "client",

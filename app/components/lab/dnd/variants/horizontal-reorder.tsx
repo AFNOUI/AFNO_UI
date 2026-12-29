@@ -8,10 +8,10 @@ import { useDraggable, useDropZone, useDndContext } from "@/components/ui/dnd";
 import type { ListItem } from "@/components/lab/dnd/variants/sortable-list";
 
 function PillDropShadow({
-  width,
+  size,
   animated,
 }: {
-  width: number;
+  size: { width: number; height: number };
   animated: boolean;
 }) {
   return (
@@ -21,7 +21,7 @@ function PillDropShadow({
         "inline-block rounded-full border border-primary/60 bg-primary/10 ring-1 ring-primary/20 align-middle",
         animated && "animate-in fade-in zoom-in-95 duration-150",
       )}
-      style={{ width: Math.max(width, 60), height: 26 }}
+      style={size}
     />
   );
 }
@@ -127,10 +127,7 @@ export function HorizontalReorderDemo() {
           )}
         >
           {shouldShowTarget && targetIndex === i && (
-            <PillDropShadow
-              width={slotSize.width}
-              animated={animationsEnabled}
-            />
+            <PillDropShadow size={slotSize} animated={animationsEnabled} />
           )}
           <PillItem
             item={item}
@@ -140,7 +137,7 @@ export function HorizontalReorderDemo() {
         </div>
       ))}
       {shouldShowTarget && targetIndex === items.length && (
-        <PillDropShadow width={slotSize.width} animated={animationsEnabled} />
+        <PillDropShadow size={slotSize} animated={animationsEnabled} />
       )}
     </div>
   );
@@ -225,13 +222,13 @@ export default function HorizontalReorder() {
           className={cn("flex items-center gap-2", showTarget && item.id === activeData?.id && "hidden")}
         >
           {showTarget && targetIndex === i && (
-            <span className="inline-block rounded-full border border-primary/60 bg-primary/10" style={{ width: slotSize.width, height: 26 }} />
+            <span className="inline-block rounded-full border border-primary/60 bg-primary/10" style={slotSize} />
           )}
           <PillItem item={item} index={i} collapsed={showTarget} />
         </div>
       ))}
       {showTarget && targetIndex === items.length && (
-        <span className="inline-block rounded-full border border-primary/60 bg-primary/10" style={{ width: slotSize.width, height: 26 }} />
+        <span className="inline-block rounded-full border border-primary/60 bg-primary/10" style={slotSize} />
       )}
     </div>
   );

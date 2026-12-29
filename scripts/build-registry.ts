@@ -133,6 +133,11 @@ const components: RegistrySource[] = [
         files: [{ src: "app/components/ui/calendar.tsx", target: "components/ui/calendar.tsx" }],
     },
     {
+        name: "direction",
+        dependencies: ["@radix-ui/react-direction"],
+        files: [{ src: "app/components/ui/direction.tsx", target: "components/ui/direction.tsx" }],
+    },
+    {
         name: "card",
         dependencies: [],
         registryDependencies: ["utils"],
@@ -140,7 +145,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "chart-primitives",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         files: [{ src: "app/components/ui/chart-primitives.tsx", target: "components/ui/chart-primitives.tsx" }],
     },
     {
@@ -230,7 +235,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "carousel",
-        registryDependencies: ["utils", "button"],
+        registryDependencies: ["utils", "button", "direction"],
         dependencies: ["embla-carousel-react", "lucide-react"],
         files: [{ src: "app/components/ui/carousel.tsx", target: "components/ui/carousel.tsx" }],
     },
@@ -402,7 +407,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "toaster",
-        registryDependencies: ["toast", "use-toast"],
+        registryDependencies: ["toast", "use-toast", "direction"],
         files: [{ src: "app/components/ui/toaster.tsx", target: "components/ui/toaster.tsx" }],
     },
     {

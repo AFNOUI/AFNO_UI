@@ -68,6 +68,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DirectionBoundary, useDirection } from "@/components/ui/direction";
 
 import {
   renderRowDialogText,
@@ -210,15 +211,17 @@ function pinStyle(
     zIndex: 2,
     background: "hsl(var(--background))",
   };
+  // Inset shadows are physical (+x draws on the left), so RTL flips the sign.
+  const toward = direction === "rtl" ? -1 : 1;
   if (pinned === "start") {
     style[startSide as "left"] = offset;
     if (isLastStart) {
-      style.boxShadow = "inset -1px 0 0 0 hsl(var(--border))";
+      style.boxShadow = `inset ${-toward}px 0 0 0 hsl(var(--border))`;
     }
   } else {
     style[endSide as "right"] = offset;
     if (isFirstEnd) {
-      style.boxShadow = "inset 1px 0 0 0 hsl(var(--border))";
+      style.boxShadow = `inset ${toward}px 0 0 0 hsl(var(--border))`;
     }
   }
   return style;
@@ -230,11 +233,11 @@ function ExpandIcon({
   style: ExpandableIconStyle;
   expanded: boolean;
 }) {
+  const directional = style === "chevron" || style === "caret" || style === "arrow";
+  // Mirror only when collapsed: scale applies before rotate, so a mirrored rotate-90 points up.
   const cls = cn(
     "h-3.5 w-3.5 transition-transform",
-    expanded &&
-      (style === "chevron" || style === "caret" || style === "arrow") &&
-      "rotate-90",
+    directional && (expanded ? "rotate-90" : "rtl:-scale-x-100"),
   );
   switch (style) {
     case "plus":
@@ -395,6 +398,8 @@ function SortableRow({
     col: TableColumnConfig,
   ) => RowActionButton[];
 }) {
+  const direction = useDirection() ?? "ltr";
+  const dndTable = React.useContext(DndTableCtx);
   const rowRef = useRef<HTMLTableRowElement | null>(null);
   // Drag handle wired to the custom Pointer DnD library. The row itself is
   // still the visual drag source, but only the GripVertical button is the
@@ -542,7 +547,7 @@ function SortableRow({
           config.enableHover && "hover:bg-muted/60 transition-colors",
           !config.enableHover && "hover:bg-transparent",
           isSelected && "bg-primary/5 hover:bg-primary/10",
-          isDragging && "opacity-30",
+          isDragging && (dndTable?.isDragging ? "hidden" : "opacity-30"),
           onRowClick && "cursor-pointer",
           config.enableDnD && "data-[dragging=true]:bg-primary/5",
         )}
@@ -567,7 +572,7 @@ function SortableRow({
             ? pinStyle(
                 col.pinned ?? null,
                 pinOffset,
-                config.direction,
+                direction,
                 col.pinned === "start" && pinIdx === startCols.length - 1,
                 col.pinned === "end" && pinIdx === 0,
               )
@@ -756,7 +761,7 @@ function GroupedSection({
               <ChevronRight
                 className={cn(
                   "h-3.5 w-3.5 transition-transform",
-                  !collapsed && "rotate-90",
+                  collapsed ? "rtl:-scale-x-100" : "rotate-90",
                 )}
               />
               {groupKey}
@@ -834,13 +839,12 @@ const DndTableCtx = React.createContext<{
 function DndGhostRow({ index }: { index: number }) {
   const ctx = React.useContext(DndTableCtx);
   if (!ctx || !ctx.isDragging || ctx.hoverIndex !== index) return null;
-  const height = Math.max(ctx.slotHeight, 28);
   return (
-    <TableRow aria-hidden="true" className="pointer-events-none border-0">
+    <TableRow aria-hidden="true" className="pointer-events-none border-0 hover:bg-transparent">
       <TableCell colSpan={ctx.colSpan} className="p-0 border-0">
         <div
-          className="mx-1 my-0.5 animate-in fade-in zoom-in-95 duration-150 rounded-md border-2 border-dashed border-primary/60 bg-primary/10 ring-1 ring-primary/20"
-          style={{ height: `${height}px` }}
+          className="mx-1 animate-in fade-in duration-150 rounded-md border-2 border-dashed border-primary/60 bg-primary/10"
+          style={{ height: ctx.slotHeight }}
         />
       </TableCell>
     </TableRow>
@@ -912,12 +916,22 @@ function DndTableBody({
   );
 }
 
-export function TablePreview({
+/** An explicit `config.direction` wins; unset, the table follows the page's direction. */
+export function TablePreview(props: TablePreviewProps) {
+  return (
+    <DirectionBoundary dir={props.config.direction}>
+      <TablePreviewBody {...props} />
+    </DirectionBoundary>
+  );
+}
+
+function TablePreviewBody({
   data,
   config,
   isLoading,
   onCellInteract,
 }: TablePreviewProps) {
+  const direction = useDirection() ?? "ltr";
   const [dialogRow, setDialogRow] = useState<Record<string, unknown> | null>(
     null,
   );
@@ -1155,7 +1169,7 @@ export function TablePreview({
 
   return (
     <div className="space-y-4">
-      <Card className={cardClasses} dir={config.direction}>
+      <Card className={cardClasses}>
         <CardHeader className="pb-3 px-4 pt-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -1409,7 +1423,7 @@ export function TablePreview({
                           ? pinStyle(
                               col.pinned ?? null,
                               pinOffset,
-                              config.direction,
+                              direction,
                               col.pinned === "start" &&
                                 pinIdx === startCols.length - 1,
                               col.pinned === "end" && pinIdx === 0,
@@ -1499,7 +1513,7 @@ export function TablePreview({
                             ? pinStyle(
                                 col.pinned ?? null,
                                 pinOffset,
-                                config.direction,
+                                direction,
                                 col.pinned === "start" && pinIdx === startCols.length - 1,
                                 col.pinned === "end" && pinIdx === 0,
                               )

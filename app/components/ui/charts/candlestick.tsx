@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, CandleDataInput, parseCandleData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, CandleDataInput, parseCandleData, useChartDirection } from "../chart-primitives";
 
 export type CandlestickVariant = "default" | "hollow" | "colored" | "minimal" | "heikin-ashi";
 
 export function CandlestickChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: CandleDataInput; variant?: CandlestickVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseCandleData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

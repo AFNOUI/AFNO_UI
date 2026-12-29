@@ -7,9 +7,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-// import { Label } from "@/components/ui/label"; // RTL disabled for now
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-// import { Switch } from "@/components/ui/switch"; // RTL disabled for now
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -24,7 +24,7 @@ import {
   getSharedKanbanFiles,
 } from "@/kanban-builder/utils/kanbanSharedFiles";
 import { generateKanbanCode, generateKanbanFiles } from "@/kanban-builder/utils/kanbanCodeGenerator";
-import { BuilderFilesPanel, BuilderInstallPanel } from "@/components/shared/builder-export";
+import { BuilderFilesPanel, BuilderInstallPanel, isFile } from "@/components/shared/builder-export";
 import { DEFAULT_TRANSPORT, transportNpmDependencies, type TransportChoice } from "@/lib/codegen/transport";
 
 import {
@@ -78,7 +78,7 @@ function FilesPanel({ config, cards, rendererSources, variantSlug, transport, on
   }, [config, cards, rendererSources, transport]);
 
   const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
   const npmInstall = `npm install ${[...KANBAN_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
   // Declared in KANBAN_DEPENDENCIES but never surfaced until the shared install panel.
   const npmInstallDev = KANBAN_DEPENDENCIES.dev.length
@@ -196,12 +196,9 @@ export default function KanbanVariants() {
     [],
   );
   const [activeKey, setActiveKey] = useState(variants[0].key);
-  // RTL toggle disabled for now — uncomment alongside the switch below when
-  // ready. Until then this still honours a template's own RTL default (e.g.
-  // the Sprint Timeline board), just without the manual override.
-  // const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const [rtl, setRtl] = useState(false);
   const active = variants.find((v) => v.key === activeKey) ?? variants[0];
-  const effectiveDirection = active.config.direction === "rtl" ? "rtl" : "ltr";
+  const effectiveDirection = rtl ? "rtl" : active.config.direction;
   const effectiveConfig: KanbanBuilderConfig = useMemo(
     () => ({ ...active.config, direction: effectiveDirection }),
     [active, effectiveDirection],
@@ -236,18 +233,12 @@ export default function KanbanVariants() {
             </div>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            {/* RTL disabled for now — uncomment alongside the state above.
             <div className="flex items-center gap-2">
               <Label htmlFor="rtl-toggle" className="text-xs">
                 RTL
               </Label>
-              <Switch
-                id="rtl-toggle"
-                checked={direction === "rtl"}
-                onCheckedChange={(v) => setDirection(v ? "rtl" : "ltr")}
-              />
+              <Switch id="rtl-toggle" checked={rtl} onCheckedChange={setRtl} />
             </div>
-            */}
             <Button variant="outline" size="sm" className="gap-2 h-9" asChild>
               <a href="/kanban-builder">
                 <Code2 className="h-3.5 w-3.5" /> Build your own

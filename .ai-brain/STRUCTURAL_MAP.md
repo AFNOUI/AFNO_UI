@@ -290,8 +290,19 @@ app/kanban/                      ← Kanban runtime engine.
 │   └── dnd/index.ts             ← Re-export of @/components/ui/dnd (legacy import path,
 │                                   kept for backward-compat with installed projects).
 
+app/components/ui/direction.tsx  ← RTL/LTR for every engine: DirectionBoundary + useDirection.
+│                                  Explicit dir wins, else nearest ancestor `dir` (live, one shared
+│                                  observer); also feeds Radix DirectionProvider. Used by forms,
+│                                  kanban, tables, trees, charts (useChartDirection), carousel,
+│                                  toaster. Registry item `direction` (+ @radix-ui/react-direction).
+
 app/components/ui/dnd/           ← Custom Pointer DnD library, single source of truth.
 │   ├── DndContext.tsx           ← Provider w/ autoscroll, prefers-reduced-motion, RTL handling.
+│   │                              Hit-testing: each zone's slots are snapshotted when a drag first
+│   │                              enters it (layoutRect strips the make-room translate); index =
+│   │                              edgeIndex (pointer past either end) ?? centre vs midpoints;
+│   │                              x/grid share resolveRowIndex (rows, reading order, RTL-mirrored).
+│   │                              Zone = pointer's, else the drag centre's.
 │   ├── useDraggable.ts          ← Activation distance + custom React preview.
 │   ├── useDropZone.ts           ← Animated "make-room" sibling translation.
 │   ├── DropIndicator.tsx        ← Ghost slot indicator at the computed insertion index.

@@ -2,6 +2,8 @@
 
 import { cn } from "@/lib/utils";
 
+import { useDirection } from "@/components/ui/direction";
+
 export interface ChartDataPoint {
   label: string;
   value: number;
@@ -134,4 +136,10 @@ export interface BaseChartProps {
   title?: string;
   className?: string;
   direction?: "ltr" | "rtl";
+}
+
+/** The explicit direction, else the page's, else LTR. */
+export function useChartDirection(direction?: "ltr" | "rtl"): "ltr" | "rtl" {
+  const pageDirection = useDirection();
+  return direction ?? pageDirection ?? "ltr";
 }

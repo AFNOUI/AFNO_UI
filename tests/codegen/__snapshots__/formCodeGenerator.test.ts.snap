@@ -10,7 +10,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "/app/forms/action-forms/applyBackendErrors.ts",
     },
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -504,7 +504,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "/app/forms/action-forms/applyBackendErrors.ts",
     },
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -1032,7 +1032,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
 {
   "fixed": [
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -1520,7 +1520,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
 {
   "fixed": [
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -2033,7 +2033,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
 {
   "fixed": [
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",
@@ -2527,7 +2527,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
 {
   "fixed": [
     {
-      "codeBytes": 3102,
+      "codeBytes": 587,
       "language": "tsx",
       "name": "FormDirection.tsx",
       "path": "/app/forms/FormDirection.tsx",

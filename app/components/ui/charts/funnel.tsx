@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type FunnelVariant = "default" | "smooth" | "striped" | "gradient" | "flat" | "pyramid";
 
 export function FunnelChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: FunnelVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;

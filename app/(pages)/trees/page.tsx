@@ -8,9 +8,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-// import { Label } from "@/components/ui/label"; // RTL disabled for now
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-// import { Switch } from "@/components/ui/switch"; // RTL disabled for now
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { toast } from "@/hooks/use-toast";
@@ -36,7 +36,7 @@ import type { TreeNode } from "@/trees/types";
 import { TreeCanvas } from "@/trees/TreeCanvas";
 import { NodeDataTable } from "@/tree-builder/NodeDataTable";
 import { generateTreeFiles } from "@/tree-builder/utils/treeCodeGenerator";
-import { BuilderFilesPanel, BuilderInstallPanel } from "@/components/shared/builder-export";
+import { BuilderFilesPanel, BuilderInstallPanel, isFile } from "@/components/shared/builder-export";
 import { DEFAULT_TRANSPORT, transportNpmDependencies, type TransportChoice } from "@/lib/codegen/transport";
 import { SHARED_TREE_FILES, OPTIONAL_TREE_FILES, TREE_DEPENDENCIES } from "@/tree-builder/utils/treeSharedFiles";
 
@@ -90,7 +90,7 @@ function FilesPanel({
   }, [template, tree, transport]);
 
   const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
   const npmInstall = `npm install ${[...TREE_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
   // Declared in TREE_DEPENDENCIES but never surfaced until the shared install panel.
   const npmInstallDev = TREE_DEPENDENCIES.dev.length
@@ -139,7 +139,7 @@ function FilesPanel({
 function LivePreview({ template }: { template: TreeTemplate }) {
   const [tree, setTree] = useState<TreeNode>(template.tree);
   // Reset the working tree when the selected template changes.
-  useEffect(() => { setTree(template.tree); }, [template]);
+  useEffect(() => { setTree(template.tree); }, [template.tree]);
 
   const [filter, setFilter] = useState(defaultGraphFilter);
   const [openDataset, setOpenDataset] = useState<TreeNode | null>(null);
@@ -261,9 +261,12 @@ export default function TreeBuilder() {
     [],
   );
   const [activeKey, setActiveKey] = useState(defaultTreeKey);
-  // RTL disabled for now — uncomment alongside the toggle below when ready.
-  // const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const [rtl, setRtl] = useState(false);
   const active = variants.find((v) => v.key === activeKey) ?? variants[0];
+  const previewTemplate = useMemo(
+    () => (rtl ? { ...active, config: { ...active.config, dir: "rtl" as const } } : active),
+    [active, rtl],
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -286,18 +289,12 @@ export default function TreeBuilder() {
             </div>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            {/* RTL disabled for now — uncomment alongside the state above.
             <div className="flex items-center gap-2">
               <Label htmlFor="rtl-toggle" className="text-xs">
                 RTL
               </Label>
-              <Switch
-                id="rtl-toggle"
-                checked={direction === "rtl"}
-                onCheckedChange={(v) => setDirection(v ? "rtl" : "ltr")}
-              />
+              <Switch id="rtl-toggle" checked={rtl} onCheckedChange={setRtl} />
             </div>
-            */}
             <Button variant="outline" size="sm" className="gap-2 h-9" asChild>
               <a href="/tree-builder">
                 <Code2 className="h-3.5 w-3.5" /> Build your own
@@ -332,8 +329,7 @@ export default function TreeBuilder() {
         </Card>
 
         <div className="rounded-xl border border-border p-3 sm:p-4 bg-background">
-          {/* `config: { ...active.config, dir: direction }` once the RTL toggle is back. */}
-          <LivePreview key={active.key} template={active} />
+          <LivePreview key={active.key} template={previewTemplate} />
         </div>
 
         <div className="space-y-2">

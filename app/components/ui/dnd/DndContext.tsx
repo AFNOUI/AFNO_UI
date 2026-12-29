@@ -92,116 +92,122 @@ function getZoneItems(zoneEl: HTMLElement): HTMLElement[] {
   });
 }
 
-/**
- * Returns the index of a sibling item (excluding the dragged one) whose
- * bounding rect contains the given point, or null if the point is in a
- * gap / outside any sibling.
- */
-function findSiblingIndexAt(
-  zoneEl: HTMLElement,
-  x: number,
-  y: number,
-): { visibleIndex: number; rect: DOMRect } | null {
+interface Slot {
+  el: HTMLElement;
+  rect: DOMRect;
+}
+
+/** A zone's item boxes, relative to its scrolled content origin. */
+interface ZoneLayout {
+  items: HTMLElement[];
+  offsets: { x: number; y: number; width: number; height: number }[];
+}
+
+/** An item's box without the "make room" translate. */
+function layoutRect(el: HTMLElement): DOMRect {
+  const rect = el.getBoundingClientRect();
+  const transform = window.getComputedStyle(el).transform;
+  if (!transform || transform === "none") return rect;
+  const { m41: dx, m42: dy } = new DOMMatrixReadOnly(transform);
+  return new DOMRect(rect.x - dx, rect.y - dy, rect.width, rect.height);
+}
+
+function measureZone(zoneEl: HTMLElement): ZoneLayout {
+  const zoneRect = zoneEl.getBoundingClientRect();
   const items = getZoneItems(zoneEl);
-  let visibleIndex = 0;
-  for (let i = 0; i < items.length; i += 1) {
-    const el = items[i];
-    if (el.dataset.dragging === "true") continue;
-    const rect = el.getBoundingClientRect();
-    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-      return { visibleIndex, rect };
-    }
-    visibleIndex += 1;
-  }
-  return null;
+  const offsets = items.map((el) => {
+    const r = layoutRect(el);
+    return {
+      x: r.left - zoneRect.left + zoneEl.scrollLeft,
+      y: r.top - zoneRect.top + zoneEl.scrollTop,
+      width: r.width,
+      height: r.height,
+    };
+  });
+  return { items, offsets };
 }
 
 /**
- * Compute the insertion index inside `zoneEl` based on pointer position.
- * `axis === "x"` → compare X midpoints. Otherwise → Y midpoints.
- * Excludes the currently-dragging item via `data-dragging="true"`.
- * For `axis === "x"` in RTL containers, the comparison is inverted so the
- * computed index matches the visual order (rightmost item = index 0 in RTL).
+ * Sibling slots from the layout measured when the drag first entered the zone,
+ * so placeholders reflowing the zone can't move the target under a still pointer.
  */
+function visibleSlots(zoneEl: HTMLElement, layout: ZoneLayout): Slot[] {
+  const zoneRect = zoneEl.getBoundingClientRect();
+  const originX = zoneRect.left - zoneEl.scrollLeft;
+  const originY = zoneRect.top - zoneEl.scrollTop;
+  const slots: Slot[] = [];
+  layout.items.forEach((el, i) => {
+    if (el.dataset.dragging === "true") return;
+    const o = layout.offsets[i];
+    slots.push({ el, rect: new DOMRect(originX + o.x, originY + o.y, o.width, o.height) });
+  });
+  return slots;
+}
+
+/** Nearest row to the pointer, then the first slot whose midpoint is past it in reading order. */
+function resolveRowIndex(slots: Slot[], clientX: number, clientY: number, isRtl: boolean): number {
+  const rows: { start: number; end: number; top: number; bottom: number }[] = [];
+  slots.forEach(({ rect }, i) => {
+    const row = rows[rows.length - 1];
+    if (row && rect.top < row.bottom && rect.bottom > row.top) {
+      row.end = i;
+      row.top = Math.min(row.top, rect.top);
+      row.bottom = Math.max(row.bottom, rect.bottom);
+    } else {
+      rows.push({ start: i, end: i, top: rect.top, bottom: rect.bottom });
+    }
+  });
+  let row = rows[0];
+  let best = Infinity;
+  for (const r of rows) {
+    const distance = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+    if (distance < best) {
+      best = distance;
+      row = r;
+    }
+  }
+  for (let i = row.start; i <= row.end; i += 1) {
+    const { rect } = slots[i];
+    const mid = rect.left + rect.width / 2;
+    if (isRtl ? clientX > mid : clientX < mid) return i;
+  }
+  return row.end + 1;
+}
+
+function isRtlZone(zoneEl: HTMLElement, axis: "x" | "y" | "grid"): boolean {
+  return axis !== "y" && window.getComputedStyle(zoneEl).direction === "rtl";
+}
+
+/**
+ * The start or end when the pointer is past either end of the list, so an edge
+ * drop doesn't depend on where the item was grabbed; otherwise null.
+ */
+function edgeIndex(slots: Slot[], x: number, y: number, axis: "x" | "y" | "grid", isRtl: boolean): number | null {
+  if (slots.length === 0) return 0;
+  const first = slots[0].rect;
+  const last = slots[slots.length - 1].rect;
+  if (y < first.top) return 0;
+  if (y > last.bottom) return slots.length;
+  if (axis === "y" || last.top >= first.bottom) return null;
+  if (isRtl ? x > first.right : x < first.left) return 0;
+  if (isRtl ? x < last.left : x > last.right) return slots.length;
+  return null;
+}
+
+/** Insertion index among `slots` (dragged item excluded): Y midpoints, or rows in reading order. */
 function resolveDropIndex(
   zoneEl: HTMLElement,
+  slots: Slot[],
   clientX: number,
   clientY: number,
   axis: "x" | "y" | "grid",
 ): number {
-  const items = getZoneItems(zoneEl);
-  const isRtl = (axis === "x" || axis === "grid") && window.getComputedStyle(zoneEl).direction === "rtl";
-  let count = 0;
-
-  if (axis === "grid") {
-    // Group items into visual rows by Y midpoint, then resolve by X within row.
-    const visible: { el: HTMLElement; rect: DOMRect }[] = [];
-    for (let i = 0; i < items.length; i += 1) {
-      const el = items[i];
-      if (el.dataset.dragging === "true") continue;
-      visible.push({ el, rect: el.getBoundingClientRect() });
-    }
-    if (visible.length === 0) return 0;
-
-    const style = window.getComputedStyle(zoneEl);
-    const columns = style.display.includes("grid")
-      ? style.gridTemplateColumns.split(" ").filter(Boolean).length
-      : 0;
-    if (columns > 1) {
-      const zoneRect = zoneEl.getBoundingClientRect();
-      const columnGap = Number.parseFloat(style.columnGap) || 0;
-      const rowGap = Number.parseFloat(style.rowGap) || 0;
-      const cellWidth = (zoneRect.width - columnGap * (columns - 1)) / columns;
-      const rowHeight = Math.max(...visible.map((item) => item.rect.height));
-      const xInZone = Math.max(0, Math.min(clientX - zoneRect.left, zoneRect.width - 1));
-      const yInZone = Math.max(0, clientY - zoneRect.top);
-      const trackWidth = cellWidth + columnGap;
-      const rowStep = rowHeight + rowGap;
-      const visualCol = Math.max(0, Math.min(columns - 1, Math.floor(xInZone / trackWidth)));
-      const col = isRtl ? columns - 1 - visualCol : visualCol;
-      const row = Math.max(0, Math.floor(yInZone / rowStep));
-      const rawIndex = row * columns + col;
-      if (rawIndex >= visible.length) return visible.length;
-      const cellStart = visualCol * trackWidth;
-      const localX = xInZone - cellStart;
-      const afterCellMidpoint = isRtl ? localX < cellWidth / 2 : localX > cellWidth / 2;
-      return Math.max(0, Math.min(visible.length, rawIndex + (afterCellMidpoint ? 1 : 0)));
-    }
-
-    // Find the row the pointer is in (or before).
-    for (let i = 0; i < visible.length; i += 1) {
-      const { rect } = visible[i];
-      const rowTop = rect.top;
-      const rowBottom = rect.bottom;
-      // Pointer above this item's row → insert here
-      if (clientY < rowTop) return i;
-      if (clientY <= rowBottom) {
-        // Same row — pick by X midpoint
-        const midX = rect.left + rect.width / 2;
-        const before = isRtl ? clientX > midX : clientX < midX;
-        if (before) return i;
-      }
-    }
-    return visible.length;
+  if (slots.length === 0) return 0;
+  if (axis === "y") {
+    const index = slots.findIndex(({ rect }) => clientY < rect.top + rect.height / 2);
+    return index === -1 ? slots.length : index;
   }
-
-  for (let i = 0; i < items.length; i += 1) {
-    const el = items[i];
-    if (el.dataset.dragging === "true") continue;
-    const rect = el.getBoundingClientRect();
-    if (axis === "x") {
-      const mid = rect.left + rect.width / 2;
-      if (isRtl) {
-        if (clientX > mid) return count;
-      } else {
-        if (clientX < mid) return count;
-      }
-    } else {
-      if (clientY < rect.top + rect.height / 2) return count;
-    }
-    count += 1;
-  }
-  return count;
+  return resolveRowIndex(slots, clientX, clientY, isRtlZone(zoneEl, axis));
 }
 
 interface ProviderProps {
@@ -332,6 +338,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       sourceTop: payload.sourceTop,
       sourceRight: payload.sourceRight,
       sourceBottom: payload.sourceBottom,
+      dir: payload.dir,
       previewNode: payload.preview ? payload.preview() : null,
     };
     setActive(snap);
@@ -354,13 +361,25 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     onDragStart?.(snap);
 
     let dropped = false;
+    const layouts = new Map<HTMLElement, ZoneLayout>();
+    const slotsOf = (zoneEl: HTMLElement): Slot[] => {
+      let layout = layouts.get(zoneEl);
+      if (!layout) {
+        layout = measureZone(zoneEl);
+        layouts.set(zoneEl, layout);
+      }
+      return visibleSlots(zoneEl, layout);
+    };
 
     const handleMove = (event: PointerEvent) => {
       const next: DragSnapshot = { ...snap, clientX: event.clientX, clientY: event.clientY };
       activeRef.current = next;
       setOverlay((prev) => (prev ? { ...prev, x: event.clientX, y: event.clientY } : prev));
 
-      const found = findZoneAt(event.clientX, event.clientY, next);
+      // A handle at the item's edge can leave the pointer outside the zone its centre is over.
+      const dragCenter = getDragCenter(next);
+      const found =
+        findZoneAt(event.clientX, event.clientY, next) ?? findZoneAt(dragCenter.x, dragCenter.y, next);
       dropZoneCacheRef.current = found;
 
       if (!found) {
@@ -374,39 +393,11 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const zoneAxis = found.zone.axis;
       const axis = (zoneAxis === "x" ? "x" : zoneAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
       const sourceIndex = found.zone.getItemIndex?.(next) ?? undefined;
-      const center = getDragCenter(next);
       const prevHover = hoverRef.current;
-      const sameZoneHover = prevHover && prevHover.zoneId === found.zone.id ? prevHover : null;
-
-      let index: number;
-      if (sourceIndex != null && sourceIndex >= 0) {
-        // Sibling-based hit test: only update index when the cursor center is
-        // actually inside another sibling. When in a gap, KEEP the previous
-        // hover index to eliminate flicker as items reflow around the slot.
-        const sibling = findSiblingIndexAt(found.zone.element, center.x, center.y);
-        if (sibling) {
-          const horizontal = axis === "x" || axis === "grid";
-          const mid = horizontal
-            ? sibling.rect.left + sibling.rect.width / 2
-            : sibling.rect.top + sibling.rect.height / 2;
-          const coord = horizontal ? center.x : center.y;
-          const after = coord > mid;
-          index = sibling.visibleIndex + (after ? 1 : 0);
-        } else {
-          // Not over any sibling — could be a gap OR past the edges. Use
-          // midpoint resolver to compute an edge-correct index, then only
-          // apply gap-stickiness when the resolver returns the same as the
-          // previous hover (i.e., truly a gap, not an edge).
-          const resolved = resolveDropIndex(found.zone.element, center.x, center.y, axis);
-          if (sameZoneHover && resolved === sameZoneHover.index) {
-            index = sameZoneHover.index;
-          } else {
-            index = resolved;
-          }
-        }
-      } else {
-        index = resolveDropIndex(found.zone.element, center.x, center.y, axis);
-      }
+      const slots = slotsOf(found.zone.element);
+      const index =
+        edgeIndex(slots, event.clientX, event.clientY, axis, isRtlZone(found.zone.element, axis)) ??
+        resolveDropIndex(found.zone.element, slots, dragCenter.x, dragCenter.y, axis);
       const nextHover: HoverState = { zoneId: found.zone.id, index, sourceIndex };
       if (!prevHover || prevHover.zoneId !== nextHover.zoneId || prevHover.index !== nextHover.index || prevHover.sourceIndex !== nextHover.sourceIndex) {
         hoverRef.current = nextHover;
@@ -440,8 +431,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const finalSnap = { ...(activeRef.current ?? snap), clientX: event.clientX, clientY: event.clientY };
       if (cache) {
         // Trust the last visible hover index — that is exactly what the user
-        // saw as the drop target. Recomputing here can land back on the source
-        // because items have already shifted to make room for the drop slot.
+        // saw as the drop target.
         const lastHover = hoverRef.current;
         let index: number;
         if (lastHover && lastHover.zoneId === cache.zone.id) {
@@ -450,7 +440,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
           const cAxis = cache.zone.axis;
           const axis = (cAxis === "x" ? "x" : cAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
           const center = getDragCenter(finalSnap);
-          index = resolveDropIndex(cache.zone.element, center.x, center.y, axis);
+          index = resolveDropIndex(cache.zone.element, slotsOf(cache.zone.element), center.x, center.y, axis);
         }
         try {
           cache.zone.onDrop({
@@ -499,19 +489,21 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
           const h = active?.height ?? 0;
           const vw = typeof window !== "undefined" ? window.innerWidth : 0;
           const vh = typeof window !== "undefined" ? window.innerHeight : 0;
-          const rawLeft = overlay.x - offX;
+          // Anchored on the source's start edge (right in RTL).
+          const rtl = active?.dir === "rtl";
+          const rawStart = rtl ? vw - (overlay.x + (w - offX)) : overlay.x - offX;
           const rawTop = overlay.y - offY;
           // Clamp so a small sliver of the preview always stays visible,
           // but never restrict pointer travel — otherwise wide cards can't
-          // be dragged near the viewport's right/bottom edges.
+          // be dragged near the viewport's edges.
           const MIN_VISIBLE = 40;
-          const left = Math.max(MIN_VISIBLE - w, Math.min(rawLeft, vw - MIN_VISIBLE));
+          const start = Math.max(MIN_VISIBLE - w, Math.min(rawStart, vw - MIN_VISIBLE));
           const top = Math.max(MIN_VISIBLE - h, Math.min(rawTop, vh - MIN_VISIBLE));
           return (
             <div
               style={{
                 position: "fixed",
-                left,
+                [rtl ? "right" : "left"]: start,
                 top,
                 pointerEvents: "none",
                 zIndex: 9999,
@@ -519,6 +511,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
                 opacity: 0.95,
                 filter: "drop-shadow(0 12px 24px rgba(0,0,0,0.18))",
               }}
+              dir={active?.dir}
               aria-hidden="true"
             >
               {overlay.node}

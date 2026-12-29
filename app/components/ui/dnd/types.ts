@@ -35,6 +35,8 @@ export interface DragSnapshot<T extends DragData = DragData> {
   sourceTop?: number;
   sourceRight?: number;
   sourceBottom?: number;
+  /** The source's direction, applied to the preview portaled to <body>. */
+  dir?: "ltr" | "rtl";
   /** Rendered drag preview, also reusable by consumers as a matching drop shadow. */
   previewNode?: React.ReactNode;
 }
@@ -105,6 +107,7 @@ export interface DndContextValue {
       sourceTop?: number;
       sourceRight?: number;
       sourceBottom?: number;
+      dir?: "ltr" | "rtl";
     },
     pointerEvent: PointerEvent,
   ) => void;

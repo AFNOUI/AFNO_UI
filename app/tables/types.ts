@@ -286,7 +286,8 @@ export interface TableBuilderConfig {
     sort?: "client" | "api";
     pagination?: "client" | "api";
   };
-  direction: "ltr" | "rtl";
+  /** Unset follows the page's direction. */
+  direction?: "ltr" | "rtl";
   density: "comfortable" | "compact" | "spacious";
   groupBy?: string;
 

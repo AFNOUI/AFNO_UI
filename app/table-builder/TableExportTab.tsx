@@ -14,6 +14,7 @@ import {
 import {
   BuilderFilesPanel,
   BuilderInstallPanel,
+  isFile,
 } from "@/components/shared/builder-export";
 import {
   DEFAULT_TRANSPORT,
@@ -108,7 +109,7 @@ export function TableExportTab({
     );
   }
 
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
 
   return (
     <div className="space-y-6">

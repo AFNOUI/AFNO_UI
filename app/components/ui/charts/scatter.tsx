@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type ScatterVariant = "default" | "bubble" | "colored" | "line-connected" | "clustered" | "glow";
 
 export function ScatterChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: ScatterVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseChartData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

@@ -21,9 +21,10 @@
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
+  useCallback, useMemo, useRef, useState, useEffect,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
+import { DirectionBoundary, useDirection } from "@/components/ui/direction";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
@@ -128,7 +129,16 @@ function uid(): string {
 
 /* ---------- main component ---------- */
 
-export function TreeCanvas({
+/** Explicit `config.dir` wins; unset, the tree follows the page's direction. */
+export function TreeCanvas(props: Props) {
+  return (
+    <DirectionBoundary dir={props.config.dir}>
+      <TreeCanvasBody {...props} />
+    </DirectionBoundary>
+  );
+}
+
+function TreeCanvasBody({
   config, tree, onTreeChange,
   onNodeAdd, onNodeUpdate, onNodeRemove, onNodeMove, onNodeClick,
   highlightIds, className,
@@ -141,11 +151,7 @@ export function TreeCanvas({
     [tree, config.layout, config.siblingGap, config.levelGap],
   );
 
-  // Resolve direction (explicit config wins, otherwise the document direction).
-  // The document direction is read as an external store: the server snapshot
-  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
-  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
-  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
+  const dir: "ltr" | "rtl" = useDirection() ?? "ltr";
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -816,17 +822,6 @@ export function TreeCanvas({
 }
 
 /* ---------- helpers ---------- */
-
-function readDocumentDir(): "ltr" | "rtl" {
-  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
-}
-
-/** Re-render when something flips `dir` on <html> (e.g. a locale switch). */
-function subscribeDocumentDir(onChange: () => void): () => void {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
-  return () => observer.disconnect();
-}
 
 function ConnectorPath({
   a, b, style, axis,

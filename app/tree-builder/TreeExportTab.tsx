@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { BuilderFilesPanel, BuilderInstallPanel } from "@/components/shared/builder-export";
+import { BuilderFilesPanel, BuilderInstallPanel, isFile } from "@/components/shared/builder-export";
 import { DEFAULT_TRANSPORT, transportNpmDependencies, type TransportChoice } from "@/lib/codegen/transport";
 
 import type { TreeNode, TreeCanvasConfig } from "@/trees/types";
@@ -31,7 +31,7 @@ export function TreeExportTab({
   );
 
   const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
   // transport opt-ins are additive on top of the engine deps (R-56)
   const npmInstall = `npm install ${[...TREE_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
   const npmInstallDev = TREE_DEPENDENCIES.dev.length

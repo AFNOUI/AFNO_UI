@@ -17,11 +17,11 @@ export function SortableDropShadow({
   return (
     <div
       aria-hidden="true"
+      style={{ height }}
       className={cn(
         "rounded-md border border-primary/60 bg-primary/10 shadow-lg ring-1 ring-primary/20",
         animated && "animate-in fade-in zoom-in-95 duration-150",
       )}
-      style={{ height: Math.max(height, 42) }}
     />
   );
 }

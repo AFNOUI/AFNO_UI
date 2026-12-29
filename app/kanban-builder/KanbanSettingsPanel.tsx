@@ -99,11 +99,12 @@ export function KanbanSettingsPanel({ config, onChange }: Props) {
             <div className="space-y-1.5">
               <Label className="text-xs">Direction</Label>
               <Select
-                value={config.direction ?? "ltr"}
-                onValueChange={(v) => update("direction", v as "ltr" | "rtl")}
+                value={config.direction ?? "auto"}
+                onValueChange={(v) => update("direction", v === "auto" ? undefined : (v as "ltr" | "rtl"))}
               >
                 <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="auto">Auto (follow page)</SelectItem>
                   <SelectItem value="ltr">LTR (left-to-right)</SelectItem>
                   <SelectItem value="rtl">RTL (right-to-left)</SelectItem>
                 </SelectContent>

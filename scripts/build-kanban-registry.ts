@@ -83,6 +83,7 @@ const KANBAN_INSTALL = {
     "avatar",
     "progress",
     "use-toast",
+    "direction",
   ],
 } as const;
 

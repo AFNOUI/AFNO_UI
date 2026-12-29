@@ -12,16 +12,13 @@ import {
   type ListItem,
 } from "@/components/lab/dnd/variants/sortable-list";
 
-export function TrashDemo() {
-  const [items, setItems] = useState<ListItem[]>(
-    Array.from({ length: 6 }, (_, i) => ({
-      id: `tr${i}`,
-      label: `Item ${i + 1}`,
-    })),
-  );
-  const [trashed, setTrashed] = useState(0);
-
-  const Source = () => {
+function TrashSource({
+  items,
+  setItems,
+}: {
+  items: ListItem[];
+  setItems: (next: ListItem[]) => void;
+}) {
     const { active } = useDndContext();
     const { zoneProps, isOver, hoverIndex, slotSize, animationsEnabled } =
       useDropZone<{ list: "trash-source" }, { id: string }>({
@@ -89,19 +86,16 @@ export function TrashDemo() {
         )}
       </div>
     );
-  };
+}
 
-  const Trash = () => {
+function TrashBin({ trashed, onTrash }: { trashed: number; onTrash: (id: string) => void }) {
     const { zoneProps, isOver, isDragging } = useDropZone<
       { list: "trash" },
       { id: string }
     >({
       id: "trash",
       data: { list: "trash" },
-      onDrop: ({ item }) => {
-        setItems((cur) => cur.filter((i) => i.id !== item.data.id));
-        setTrashed((c) => c + 1);
-      },
+      onDrop: ({ item }) => onTrash(item.data.id),
     });
     return (
       <div
@@ -124,12 +118,25 @@ export function TrashDemo() {
         </span>
       </div>
     );
+}
+
+export function TrashDemo() {
+  const [items, setItems] = useState<ListItem[]>(
+    Array.from({ length: 6 }, (_, i) => ({
+      id: `tr${i}`,
+      label: `Item ${i + 1}`,
+    })),
+  );
+  const [trashed, setTrashed] = useState(0);
+  const trash = (id: string) => {
+    setItems((cur) => cur.filter((i) => i.id !== id));
+    setTrashed((c) => c + 1);
   };
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row">
-      <Source />
-      <Trash />
+      <TrashSource items={items} setItems={setItems} />
+      <TrashBin trashed={trashed} onTrash={trash} />
     </div>
   );
 }
@@ -144,50 +151,52 @@ interface Item { id: string; label: string }
 type TrashItemData = { id: string } & Record<string, unknown>;
 type TrashZoneData = { list: "trash" } & Record<string, unknown>;
 
+function TrashItem({ item }: { item: Item }) {
+  const { dragProps, isDragging } = useDraggable<TrashItemData>({
+    id: item.id, data: { id: item.id },
+    preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{item.label}</div>,
+  });
+  return (
+    <div {...dragProps} className={cn("flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
+      <GripVertical className="h-4 w-4 text-muted-foreground" />
+      <span>{item.label}</span>
+    </div>
+  );
+}
+
+function TrashBin({ trashed, onTrash }: { trashed: number; onTrash: (id: string) => void }) {
+  const { zoneProps, isOver } = useDropZone<TrashZoneData, TrashItemData>({
+    id: "trash", data: { list: "trash" },
+    onDrop: ({ item }) => onTrash(item.data.id),
+  });
+  return (
+    <div {...zoneProps}
+      className={cn("flex h-32 flex-col items-center justify-center rounded-lg border-2 border-dashed p-3 sm:h-40",
+        isOver ? "border-destructive bg-destructive/10" : "border-border bg-muted/20")}>
+      <Trash2 className={cn("h-8 w-8", isOver ? "text-destructive" : "text-muted-foreground")} />
+      <p className="mt-2 text-xs">Trashed: {trashed}</p>
+    </div>
+  );
+}
+
 export default function TrashZone() {
   const [items, setItems] = useState<Item[]>(
     Array.from({ length: 6 }, (_, i) => ({ id: \`tr\${i}\`, label: \`Item \${i + 1}\` }))
   );
   const [trashed, setTrashed] = useState(0);
-
-  const Trash = () => {
-    const { zoneProps, isOver } = useDropZone<TrashZoneData, TrashItemData>({
-      id: "trash", data: { list: "trash" },
-      onDrop: ({ item }) => {
-        setItems((prev) => prev.filter((i) => i.id !== item.data.id));
-        setTrashed((n) => n + 1);
-      },
-    });
-    return (
-      <div {...zoneProps}
-        className={cn("flex h-40 flex-col items-center justify-center rounded-lg border-2 border-dashed p-3",
-          isOver ? "border-destructive bg-destructive/10" : "border-border bg-muted/20")}>
-        <Trash2 className={cn("h-8 w-8", isOver ? "text-destructive" : "text-muted-foreground")} />
-        <p className="mt-2 text-xs">Trashed: {trashed}</p>
-      </div>
-    );
+  const trash = (id: string) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    setTrashed((n) => n + 1);
   };
 
   return (
-    <div className="flex gap-4">
-      <div className="flex-1 space-y-2 rounded-lg border-2 border-dashed border-transparent bg-muted/10 p-3">
-        {items.map((item) => {
-          const D = () => {
-            const { dragProps, isDragging } = useDraggable<TrashItemData>({
-              id: item.id, data: { id: item.id },
-              preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{item.label}</div>,
-            });
-            return (
-              <div {...dragProps} className={cn("flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
-                <GripVertical className="h-4 w-4 text-muted-foreground" />
-                <span>{item.label}</span>
-              </div>
-            );
-          };
-          return <D key={item.id} />;
-        })}
+    <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="flex-1 min-w-0 space-y-2 rounded-lg border-2 border-dashed border-transparent bg-muted/10 p-3">
+        {items.map((item) => (
+          <TrashItem key={item.id} item={item} />
+        ))}
       </div>
-      <div className="w-48"><Trash /></div>
+      <div className="w-full sm:w-48"><TrashBin trashed={trashed} onTrash={trash} /></div>
     </div>
   );
 }

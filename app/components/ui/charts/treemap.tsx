@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type TreemapVariant = "default" | "rounded" | "gradient" | "bordered" | "labeled";
 
 export function TreemapChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: TreemapVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
 

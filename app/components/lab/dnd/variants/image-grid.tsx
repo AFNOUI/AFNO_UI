@@ -55,7 +55,7 @@ function SwapTile({
         isPreview && !isDragging && "ring-1 ring-primary/30",
         isOver && !isDragging && "scale-105 ring-2 ring-primary",
       )}
-      style={{ background: `oklch(0.7 0.14 ${tile.hue})` }}
+      style={{ ...dragProps.style, background: `oklch(0.7 0.14 ${tile.hue})` }}
     >
       {tile.label}
     </div>
@@ -139,7 +139,7 @@ function GridTile({ tile, index }: { tile: Tile; index: number }) {
   return (
     <div {...dragProps}
       className={cn("flex aspect-square items-center justify-center rounded-lg text-xs font-medium text-white", isDragging && "opacity-30")}
-      style={{ background: \`oklch(0.7 0.14 \${tile.hue})\` }}>
+      style={{ ...dragProps.style, background: \`oklch(0.7 0.14 \${tile.hue})\` }}>
       {tile.label}
     </div>
   );

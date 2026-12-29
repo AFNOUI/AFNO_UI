@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { DirectionBoundary } from "@/components/ui/direction";
 
 import { KanbanCard } from "@/kanban/KanbanCard";
 import { KanbanCardDialog } from "@/kanban/KanbanCardDialog";
@@ -257,10 +258,9 @@ export function KanbanBoard({ config, cards, onCardsChange, onCardChange, onColu
 
   // Disable DnD entirely when the consumer hasn't enabled it OR didn't pass
   // an onCardsChange — there's nowhere to put the result.
-  const dir = config.direction ?? "ltr";
   const wrapped = (
-    <>
-      <div dir={dir} style={{ direction: dir }} className="w-full">
+    <DirectionBoundary dir={config.direction}>
+      <div className="w-full">
         {board}
       </div>
       <KanbanCardDialog
@@ -279,7 +279,7 @@ export function KanbanBoard({ config, cards, onCardsChange, onCardChange, onColu
           onSubmit={handleAddSubmit}
         />
       )}
-    </>
+    </DirectionBoundary>
   );
   if (!config.enableDnd || !onCardsChange) return <DndProvider reduceMotion={config.reduceMotion}>{wrapped}</DndProvider>;
   return <DndProvider reduceMotion={config.reduceMotion}>{wrapped}</DndProvider>;
@@ -303,14 +303,12 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
     for (const group of cardsByColumn.values()) for (const card of group) map.set(card.id, card);
     return map;
   }, [cardsByColumn]);
-  const dir = config.direction ?? "ltr";
-  const dirStyle: React.CSSProperties = { direction: dir };
   if (config.layout === "timeline") {
     // Horizontal time-bucket timeline. Each "column" is a time slice (week,
     // sprint, quarter, …). Cards are dropped into a slice by drag-and-drop.
     return (
       <ScrollArea className="w-full">
-        <div className="flex min-w-[900px] items-stretch gap-3 pb-4" style={dirStyle}>
+        <div className="flex min-w-[900px] items-stretch gap-3 pb-4">
           {config.columns.map((column, idx) => {
             const cols = cardsByColumn.get(column.id) ?? [];
             const isLast = idx === config.columns.length - 1;
@@ -318,7 +316,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
               <div key={column.id} className="flex w-[260px] flex-col">
                 <div
                   className={cn(
-                    "mb-2 flex items-center justify-between rounded-md border-l-4 bg-card px-2 py-1.5 shadow-sm",
+                    "mb-2 flex items-center justify-between rounded-md border-s-4 bg-card px-2 py-1.5 shadow-sm",
                     COLUMN_ACCENT[column.color ?? "muted"],
                   )}
                 >
@@ -372,7 +370,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
     const dows = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     return (
       <ScrollArea className="w-full">
-        <div className="grid min-w-[900px] gap-2" style={{ gridTemplateColumns: "repeat(7, minmax(120px, 1fr))", ...dirStyle }}>
+        <div className="grid min-w-[900px] gap-2" style={{ gridTemplateColumns: "repeat(7, minmax(120px, 1fr))" }}>
           {dows.map((dow) => (
             <div key={dow} className="rounded-lg border bg-muted/20 p-2">
               <div className="mb-2 px-1 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">{dow}</div>
@@ -403,7 +401,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
 
   if (config.layout === "compact") {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" style={dirStyle}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {config.columns.map((column) => {
           const cols = cardsByColumn.get(column.id) ?? [];
           const overWip =
@@ -453,7 +451,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
     const gridColumns = `120px repeat(${config.columns.length}, minmax(180px, 1fr))`;
     return (
       <ScrollArea className="w-full">
-        <div className="min-w-[900px] space-y-2 pb-2" style={dirStyle}>
+        <div className="min-w-[900px] space-y-2 pb-2">
           <div className="grid gap-2" style={{ gridTemplateColumns: gridColumns }}>
             <div />
             {config.columns.map((column) => {
@@ -520,7 +518,6 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
         columns={config.columns}
         onReorder={onColumnReorder}
         reduceMotion={config.reduceMotion}
-        dirStyle={dirStyle}
       >
         {config.columns.map((column, columnIndex) => {
           const cols = cardsByColumn.get(column.id) ?? [];
@@ -651,6 +648,7 @@ function Zone({
     axis,
     getItemIndex: (drag) => cards.findIndex((card) => card.id === drag.data.cardId),
   });
+  const { active } = useDndContext();
 
   const handleScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
     if (!infiniteScroll?.enabled || !onLoadMore) return;
@@ -674,7 +672,14 @@ function Zone({
   // real-sized gap exactly where the card will land — no overlapping/faded
   // duplicate, no two-cards-in-the-same-row artifact.
   const items: JSX.Element[] = [];
-  const showIndicatorAt = isOver && hoverIndex != null ? hoverIndex : -1;
+  // `hoverIndex` excludes the dragged card; the list below still contains it.
+  const sourceIdx = active ? cards.findIndex((card) => card.id === active.data.cardId) : -1;
+  const showIndicatorAt =
+    isOver && hoverIndex != null
+      ? sourceIdx >= 0 && hoverIndex >= sourceIdx
+        ? hoverIndex + 1
+        : hoverIndex
+      : -1;
   cards.forEach((card, idx) => {
     if (showIndicatorAt === idx) {
       items.push(
@@ -711,11 +716,13 @@ function Zone({
     );
   }
 
+  // The whole column is the zone, so the space below the last card drops at the end.
   return (
     <div
+      {...zoneProps}
       className={cn(
         className,
-        (infiniteScroll?.enabled || scrollable) && "overflow-y-auto overscroll-contain pr-1",
+        (infiniteScroll?.enabled || scrollable) && "overflow-y-auto overscroll-contain pe-1",
       )}
       style={
         infiniteScroll?.enabled || scrollable
@@ -726,17 +733,11 @@ function Zone({
     >
       {header}
       <div
-        {...zoneProps}
         className={cn(
           "relative",
           axis === "x" ? "flex flex-row gap-2 transition-colors" : "space-y-2 transition-colors",
           isOver && "bg-accent/30 rounded",
         )}
-        style={
-          axis !== "x" && isOver
-            ? { paddingBottom: Math.max(slotSize.height, 24) }
-            : undefined
-        }
       >
         {items.length === 0 ? <div className="min-h-[40px]" /> : items}
       </div>
@@ -912,14 +913,12 @@ function ColumnsRow({
   columns,
   onReorder,
   reduceMotion,
-  dirStyle,
   children,
 }: {
   enabled: boolean;
   columns: KanbanColumnConfig[];
   onReorder?: (fromIndex: number, toIndex: number) => void;
   reduceMotion?: boolean;
-  dirStyle: React.CSSProperties;
   children: React.ReactNode;
 }) {
   const handleDrop = useCallback((result: DropResult<ColumnDragData, Record<string, unknown>>) => {
@@ -983,7 +982,6 @@ function ColumnsRow({
       {...(enabled ? zoneProps : {})}
       data-column-collapse={showTarget ? "true" : "false"}
       className="flex min-w-[900px] items-start gap-4 pb-4"
-      style={dirStyle}
     >
       {items}
     </div>

@@ -12,6 +12,7 @@ import {
   ChartWrapper,
   BaseChartProps,
   parseChartData,
+  useChartDirection,
   valueScale,
 } from "../chart-primitives";
 
@@ -31,8 +32,9 @@ export function LineChart({
   variant = "default",
   title,
   className,
-  direction = "ltr",
+  direction: directionProp,
 }: { data: DataInput; variant?: LineVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const rawData = parseChartData(dataInput);
   const data = direction === "rtl" ? [...rawData].reverse() : rawData;
   const [hovered, setHovered] = useState<number | null>(null);

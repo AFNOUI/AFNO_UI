@@ -523,7 +523,7 @@ per combo, the override payload silently triples — treat that as a regression.
 **Known gap (deliberate)**: `ComponentInstall` / `CodePreview` still take a
 single `fullCode` string, so the gallery shows the bundle as one concatenated
 block via `buildFieldVariantPreview`. Real per-file tabs belong to the
-export-tab consistency pass — `.ai-brain/TASK_QUEUE.md` item 3.
+export-tab consistency pass (shipped in the variant-gallery work).
 
 **Caught while verifying this**: `forms.json`'s `stackInstall.{rhf,tanstack,
 action}.npmDependencies` still listed `axios` and `@tanstack/react-query`,
@@ -1157,3 +1157,17 @@ Verified clean in the same audit: all 174 tables/kanban/tree/dnd/charts variant 
 **Fix landed**: three tabs; the test was re-run against the reverted code and fails there (3 RTL cases).
 
 **Lesson encoded**: run every new regression test once against the code without the fix. A test that can't fail proves nothing.
+
+### 3.27 "Unset direction" forced LTR in every engine (2026-12-29)
+**Symptom**: kanban (`config.direction ?? "ltr"`), charts (`direction = "ltr"` default), carousel (no Embla `direction`) and the table/kanban templates (`direction: "ltr"`) all stayed LTR on an Arabic page; Radix menus/tabs/sliders defaulted to LTR keyboard order. Kanban/tables RTL toggles had been hidden because RTL "didn't work properly".
+
+**Fix landed**: one shared primitive, `app/components/ui/direction.tsx` (`DirectionBoundary` + `useDirection`; forms' `FormDirection` now wraps it). Explicit dir wins, unset follows the nearest ancestor `dir` live, and Radix's `DirectionProvider` is fed the resolved value. Templates no longer hardcode `"ltr"`; builders gained "Auto (follow page)". Every engine registry lists the `direction` ui component.
+
+**Lesson encoded**: a default of `"ltr"` is not neutral — "unset" must mean "inherit", or explicit LTR overrides an RTL page.
+
+### 3.28 DnD drops landed in the wrong slot (2026-12-29)
+**Symptom**: RTL horizontal reorder off by one (the sibling branch compared `coord > mid` with no RTL flip); dropping before the first item failed (hit-testing the "make room"-translated rects); wrapped chip rows and placeholder variants drifted (live reflow under the pointer); kanban's same-column shadow sat one card above the drop (indicator placed in the full list with an index that excludes the source); end-of-column drops depended on the grab point; long scrolled columns lost the drop when the footer slid under the pointer.
+
+**Fix landed**: per-drag slot snapshots + `edgeIndex` + one row resolver in `DndContext`; the zone falls back to the drag centre; kanban's whole column body is the zone and its indicator maps the index; table/variant shadows are exactly the item's size (no `Math.max`, no margins, `sourceRef` for handle-driven rows); the preview carries the source `dir`. Verified with a browser harness: every ordered move per zone, LTR/RTL, phone touch / tablet / desktop, zero layout shift.
+
+**Lesson encoded**: a drop test's oracle is "lands where the shadow shows", not a fixed target — and it must also run from a non-centre grab point, in a scrolled container, and across zones.
