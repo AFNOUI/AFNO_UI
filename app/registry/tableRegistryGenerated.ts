@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-12-29T12:02:10.811Z";
+export const tableRegistryGeneratedAt = "2026-12-29T17:46:35.300Z";
 
 export const tableInstall = {
   "npmDependencies": [

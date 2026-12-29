@@ -76,7 +76,7 @@ export default function CodePreview({
         className,
       )}
     >
-      <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-border bg-muted/30">
         <span className="text-sm font-medium">{title}</span>
 
         <div className="flex items-center gap-2">

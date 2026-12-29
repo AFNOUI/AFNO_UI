@@ -20,14 +20,15 @@ export function DirectionBoundary({ dir, children }: { dir?: Direction; children
     serverDir,
   );
   const resolved = dir ?? inherited;
-  const content = (
-    <div ref={ref} dir={dir} className="contents">
-      {children}
-    </div>
-  );
+  // Always rendered (unresolved = LTR, the HTML default) so resolving after
+  // hydration never swaps the element type and remounts the subtree.
   return (
     <DirectionContext.Provider value={resolved}>
-      {resolved ? <RadixDirectionProvider dir={resolved}>{content}</RadixDirectionProvider> : content}
+      <RadixDirectionProvider dir={resolved ?? "ltr"}>
+        <div ref={ref} dir={dir} className="contents">
+          {children}
+        </div>
+      </RadixDirectionProvider>
     </DirectionContext.Provider>
   );
 }

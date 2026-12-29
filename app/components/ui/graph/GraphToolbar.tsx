@@ -44,12 +44,12 @@ export function GraphToolbar({
       <div className="flex flex-wrap items-center gap-2">
         {showSearch && (
         <div className="relative flex-1 min-w-[180px]" title="Hides or dims nodes whose label doesn't contain this text.">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute start-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={filter.search}
             onChange={(e) => update("search", e.target.value)}
             placeholder="Search nodes…"
-            className="h-8 pl-7 text-xs"
+            className="h-8 ps-7 text-xs"
           />
         </div>
         )}
@@ -60,7 +60,7 @@ export function GraphToolbar({
           onValueChange={(v) => update("sort", { ...filter.sort, field: v as GraphFilterState["sort"]["field"] })}
         >
           <SelectTrigger className="h-8 w-[140px] text-xs" title="Re-orders the children of every parent by this metric.">
-            <ArrowUpDown className="h-3 w-3 mr-1" />
+            <ArrowUpDown className="h-3 w-3 me-1" />
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>
@@ -132,7 +132,7 @@ export function GraphToolbar({
 
       {showFilter && allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] uppercase tracking-widest text-muted-foreground mr-1">Tags</span>
+          <span className="text-[10px] uppercase tracking-widest text-muted-foreground me-1">Tags</span>
           {allTags.map((tag) => (
             <button
               type="button"
