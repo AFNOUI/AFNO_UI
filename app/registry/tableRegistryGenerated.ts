@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-12-29T10:59:55.654Z";
+export const tableRegistryGeneratedAt = "2026-12-29T12:02:10.811Z";
 
 export const tableInstall = {
   "npmDependencies": [
@@ -4618,41 +4618,37 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     return result;
   }, []);
 
-  // Auto-scroll while dragging near edges of the nearest scrollable ancestor of
-  // the active drop-zone. Axis-aware so horizontal lists scroll horizontally.
+  // Auto-scroll near an edge. Each axis scrolls its own nearest scroller under the
+  // pointer, so a card scrolls its column vertically and the board horizontally.
   useEffect(() => {
     if (!active) return;
     let rafId = 0;
     let lastX = active.clientX;
     let lastY = active.clientY;
 
-    const tick = () => {
-      const cache = dropZoneCacheRef.current;
-      const axis = (cache?.zone.axis ?? "y") as "x" | "y" | "both";
-      const targetEl = cache ? findScrollableAncestor(cache.zone.element, axis) : window;
-      const rect = getScrollRect(targetEl);
+    const edgeSpeed = (pos: number, start: number, end: number) => {
+      const fromStart = pos - start;
+      const fromEnd = end - pos;
+      if (fromStart > 0 && fromStart < AUTOSCROLL_EDGE) return -((AUTOSCROLL_EDGE - fromStart) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
+      if (fromEnd > 0 && fromEnd < AUTOSCROLL_EDGE) return ((AUTOSCROLL_EDGE - fromEnd) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
+      return 0;
+    };
 
-      let dx = 0;
-      let dy = 0;
-      if (axis === "y" || axis === "both") {
-        const distFromTop = lastY - rect.top;
-        const distFromBottom = rect.bottom - lastY;
-        if (distFromTop < AUTOSCROLL_EDGE && distFromTop > 0) {
-          dy = -((AUTOSCROLL_EDGE - distFromTop) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        } else if (distFromBottom < AUTOSCROLL_EDGE && distFromBottom > 0) {
-          dy = ((AUTOSCROLL_EDGE - distFromBottom) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        }
+    const tick = () => {
+      const origin =
+        (document.elementFromPoint(lastX, lastY) as HTMLElement | null) ?? dropZoneCacheRef.current?.zone.element ?? null;
+      const yTarget = findScrollableAncestor(origin, "y");
+      const xTarget = findScrollableAncestor(origin, "x");
+      const yRect = getScrollRect(yTarget);
+      const xRect = getScrollRect(xTarget);
+      const dy = edgeSpeed(lastY, yRect.top, yRect.bottom);
+      const dx = edgeSpeed(lastX, xRect.left, xRect.right);
+      if (xTarget === yTarget) {
+        if (dx !== 0 || dy !== 0) scrollBy(xTarget, dx, dy);
+      } else {
+        if (dy !== 0) scrollBy(yTarget, 0, dy);
+        if (dx !== 0) scrollBy(xTarget, dx, 0);
       }
-      if (axis === "x" || axis === "both") {
-        const distFromLeft = lastX - rect.left;
-        const distFromRight = rect.right - lastX;
-        if (distFromLeft < AUTOSCROLL_EDGE && distFromLeft > 0) {
-          dx = -((AUTOSCROLL_EDGE - distFromLeft) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        } else if (distFromRight < AUTOSCROLL_EDGE && distFromRight > 0) {
-          dx = ((AUTOSCROLL_EDGE - distFromRight) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        }
-      }
-      if (dx !== 0 || dy !== 0) scrollBy(targetEl, dx, dy);
       rafId = requestAnimationFrame(tick);
     };
 
