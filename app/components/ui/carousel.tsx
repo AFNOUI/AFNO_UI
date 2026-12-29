@@ -144,6 +144,7 @@ const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
       >
         <div
           ref={ref}
+          dir={direction}
           onKeyDownCapture={handleKeyDown}
           className={cn("relative w-full max-w-full min-w-0 overflow-hidden", className)}
           role="region"
