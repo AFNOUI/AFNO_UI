@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { cva } from "class-variance-authority";
@@ -5,19 +7,25 @@ import * as NavigationMenuPrimitive from "@radix-ui/react-navigation-menu";
 
 import { cn } from "@/lib/utils";
 
+import { useDirection } from "@/components/ui/direction";
+
 const NavigationMenu = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Root>
->(({ className, children, ...props }, ref) => (
-  <NavigationMenuPrimitive.Root
-    ref={ref}
-    className={cn("relative z-50 flex max-w-max flex-1 items-center justify-center", className)}
-    {...props}
-  >
-    {children}
-    <NavigationMenuViewport />
-  </NavigationMenuPrimitive.Root>
-));
+>(({ className, children, dir, ...props }, ref) => {
+  const pageDir = useDirection();
+  return (
+    <NavigationMenuPrimitive.Root
+      ref={ref}
+      dir={dir ?? pageDir}
+      className={cn("relative z-50 flex max-w-max flex-1 items-center justify-center", className)}
+      {...props}
+    >
+      {children}
+      <NavigationMenuViewport />
+    </NavigationMenuPrimitive.Root>
+  );
+});
 NavigationMenu.displayName = NavigationMenuPrimitive.Root.displayName;
 
 const NavigationMenuList = React.forwardRef<

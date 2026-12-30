@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-12-29T17:46:35.912Z";
+export const treeRegistryGeneratedAt = "2026-12-30T16:38:40.639Z";
 
 export const treeInstall = {
   "npmDependencies": [

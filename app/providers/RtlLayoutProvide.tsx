@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DirectionBoundary } from "@/components/ui/direction";
 import appI18n, { preferredLanguage } from "@/lib/i18n";
 
 const RTL_LANGUAGES = ["ar", "he", "fa", "ur"];
@@ -27,6 +26,5 @@ export function RtlLayoutProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
 
-  // Follows <html dir> live so Radix primitives (slider, tabs, menus) mirror too.
-  return <DirectionBoundary>{children}</DirectionBoundary>;
+  return <>{children}</>;
 }

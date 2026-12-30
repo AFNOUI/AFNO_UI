@@ -1,10 +1,17 @@
+"use client";
+
 import * as React from "react";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
 
 import { cn } from "@/lib/utils";
 
-const ContextMenu = ContextMenuPrimitive.Root;
+import { useDirection } from "@/components/ui/direction";
+
+function ContextMenu({ dir, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
+  const pageDir = useDirection();
+  return <ContextMenuPrimitive.Root dir={dir ?? pageDir} {...props} />;
+}
 const ContextMenuSub = ContextMenuPrimitive.Sub;
 const ContextMenuGroup = ContextMenuPrimitive.Group;
 const ContextMenuPortal = ContextMenuPrimitive.Portal;

@@ -1,8 +1,12 @@
+"use client";
+
 import * as React from "react";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import * as MenubarPrimitive from "@radix-ui/react-menubar";
 
 import { cn } from "@/lib/utils";
+
+import { useDirection } from "@/components/ui/direction";
 
 const MenubarSub = MenubarPrimitive.Sub;
 const MenubarMenu = MenubarPrimitive.Menu;
@@ -13,13 +17,17 @@ const MenubarRadioGroup = MenubarPrimitive.RadioGroup;
 const Menubar = React.forwardRef<
   React.ComponentRef<typeof MenubarPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Root>
->(({ className, ...props }, ref) => (
-  <MenubarPrimitive.Root
-    ref={ref}
-    className={cn("flex h-10 max-w-full items-center gap-x-1 overflow-x-auto rounded-md border bg-background p-1", className)}
-    {...props}
-  />
-));
+>(({ className, dir, ...props }, ref) => {
+  const pageDir = useDirection();
+  return (
+    <MenubarPrimitive.Root
+      ref={ref}
+      dir={dir ?? pageDir}
+      className={cn("flex h-10 max-w-full items-center gap-x-1 overflow-x-auto rounded-md border bg-background p-1", className)}
+      {...props}
+    />
+  );
+});
 Menubar.displayName = MenubarPrimitive.Root.displayName;
 
 const MenubarTrigger = React.forwardRef<

@@ -1,10 +1,21 @@
+"use client";
+
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 
 import { cn } from "@/lib/utils";
 
-const Accordion = AccordionPrimitive.Root;
+import { useDirection } from "@/components/ui/direction";
+
+const Accordion = React.forwardRef<
+  React.ComponentRef<typeof AccordionPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Root>
+>(({ dir, ...props }, ref) => {
+  const pageDir = useDirection();
+  return <AccordionPrimitive.Root ref={ref} dir={dir ?? pageDir} {...props} />;
+});
+Accordion.displayName = AccordionPrimitive.Root.displayName;
 
 const AccordionItem = React.forwardRef<
   React.ComponentRef<typeof AccordionPrimitive.Item>,

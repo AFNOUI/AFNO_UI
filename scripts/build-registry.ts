@@ -86,7 +86,7 @@ const components: RegistrySource[] = [
     // COMPONENTS
     {
         name: "accordion",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-accordion", "lucide-react"],
         files: [{ src: "app/components/ui/accordion.tsx", target: "components/ui/accordion.tsx" }],
     },
@@ -271,7 +271,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "dropdown-menu",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-dropdown-menu", "lucide-react"],
         files: [{ src: "app/components/ui/dropdown-menu.tsx", target: "components/ui/dropdown-menu.tsx" }],
     },
@@ -295,13 +295,13 @@ const components: RegistrySource[] = [
     },
     {
         name: "menubar",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-menubar", "lucide-react"],
         files: [{ src: "app/components/ui/menubar.tsx", target: "components/ui/menubar.tsx" }],
     },
     {
         name: "navigation-menu",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-navigation-menu", "lucide-react", "class-variance-authority"],
         files: [{ src: "app/components/ui/navigation-menu.tsx", target: "components/ui/navigation-menu.tsx" }],
     },
@@ -325,7 +325,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "radio-group",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-radio-group", "lucide-react"],
         files: [{ src: "app/components/ui/radio-group.tsx", target: "components/ui/radio-group.tsx" }],
     },
@@ -337,13 +337,13 @@ const components: RegistrySource[] = [
     },
     {
         name: "scroll-area",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-scroll-area"],
         files: [{ src: "app/components/ui/scroll-area.tsx", target: "components/ui/scroll-area.tsx" }],
     },
     {
         name: "select",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-select", "lucide-react"],
         files: [{ src: "app/components/ui/select.tsx", target: "components/ui/select.tsx" }],
     },
@@ -366,7 +366,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "slider",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-slider"],
         files: [{ src: "app/components/ui/slider.tsx", target: "components/ui/slider.tsx" }],
     },
@@ -384,7 +384,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "tabs",
-        registryDependencies: ["utils"],
+        registryDependencies: ["utils", "direction"],
         dependencies: ["@radix-ui/react-tabs"],
         files: [{ src: "app/components/ui/tabs.tsx", target: "components/ui/tabs.tsx" }],
     },
@@ -412,7 +412,7 @@ const components: RegistrySource[] = [
     },
     {
         name: "toggle-group",
-        registryDependencies: ["toggle", "utils"],
+        registryDependencies: ["toggle", "utils", "direction"],
         dependencies: ["@radix-ui/react-toggle-group", "class-variance-authority"],
         files: [{ src: "app/components/ui/toggle-group.tsx", target: "components/ui/toggle-group.tsx" }],
     },
