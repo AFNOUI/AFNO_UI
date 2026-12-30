@@ -83,8 +83,10 @@ export default function FormBuilder() {
 
   const workspace = useBuilderWorkspace<FormDraft>({
     id: "form",
-    deps: [formConfig, currentLayout, selectedTemplateKey],
-    snapshot: () => ({ config: formConfig, layout: currentLayout, templateKey: selectedTemplateKey }),
+    value: useMemo(
+      () => ({ config: formConfig, layout: currentLayout, templateKey: selectedTemplateKey }),
+      [formConfig, currentLayout, selectedTemplateKey],
+    ),
     label: workspaceLabel,
     // Picking a different template is starting over, so the saved build you
     // had open is released rather than left open to a stray Update.

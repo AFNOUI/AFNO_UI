@@ -25,7 +25,7 @@
  *   own defaults.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { WORKSPACE_DIRTY_DEBOUNCE_MS, WORKSPACE_MAX_DOCS, WORKSPACE_UNTITLED } from "./constants";
 import {
@@ -63,16 +63,13 @@ function normalizeIdentity(identity: WorkspaceIdentity): string | null {
 
 export function useBuilderWorkspace<T>({
     id,
-    snapshot,
-    deps,
+    value,
     label,
     identity,
     onRestore,
     validate,
     disabled = false,
 }: UseBuilderWorkspaceOptions<T>): BuilderWorkspaceApi<T> {
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are supplied by the caller by design
-    const value = useMemo(snapshot, deps);
     const docIdentity = normalizeIdentity(identity);
 
     const [docs, setDocs] = useState<WorkspaceDocMeta[]>([]);
@@ -92,13 +89,21 @@ export function useBuilderWorkspace<T>({
     const baselineIsIncomingRef = useRef(false);
 
     // These are almost always inline arrows. Reading them through refs keeps the
-    // mount effect running exactly once.
+    // mount effect running exactly once. Synced in a layout effect, which runs
+    // before every effect below and before any event handler.
     const validateRef = useRef(validate);
-    validateRef.current = validate;
     const onRestoreRef = useRef(onRestore);
-    onRestoreRef.current = onRestore;
     const labelRef = useRef(label);
-    labelRef.current = label;
+    const activeDocIdRef = useRef<string | null>(null);
+    const docsRef = useRef<WorkspaceDocMeta[]>([]);
+
+    useLayoutEffect(() => {
+        validateRef.current = validate;
+        onRestoreRef.current = onRestore;
+        labelRef.current = label;
+        activeDocIdRef.current = activeDocId;
+        docsRef.current = docs;
+    });
 
     // ── Track whether the build on screen has drifted from the saved one ────
     // Declared *before* the loader on purpose. Both run in the mount commit,
@@ -186,11 +191,6 @@ export function useBuilderWorkspace<T>({
             return;
         }
     }, [id, disabled]);
-
-    const activeDocIdRef = useRef<string | null>(null);
-    activeDocIdRef.current = activeDocId;
-    const docsRef = useRef<WorkspaceDocMeta[]>([]);
-    docsRef.current = docs;
 
     /**
      * Persist the index, then mirror it in React state — only on success, so

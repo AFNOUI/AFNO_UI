@@ -9,7 +9,7 @@ import {
   BookOpen,
   TextCursorInput,
 } from "lucide-react";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
@@ -72,8 +72,7 @@ export default function DataTableBuilder() {
   >(defaultTableRendererSources);
 
   const insights = useBuilderInsights(
-    () => getTableInsights(config, sampleData as { id: string; [k: string]: unknown }[]),
-    [config, sampleData],
+    useMemo(() => getTableInsights(config, sampleData as { id: string; [k: string]: unknown }[]), [config, sampleData]),
   );
 
   const activeTemplate = selectedTemplateKey ? tableTemplates[selectedTemplateKey] : undefined;
@@ -103,8 +102,10 @@ export default function DataTableBuilder() {
 
   const workspace = useBuilderWorkspace<TableDraft>({
     id: "table",
-    deps: [config, sampleData, rendererSources, selectedTemplateKey],
-    snapshot: () => ({ config, sampleData, rendererSources, templateKey: selectedTemplateKey }),
+    value: useMemo(
+      () => ({ config, sampleData, rendererSources, templateKey: selectedTemplateKey }),
+      [config, sampleData, rendererSources, selectedTemplateKey],
+    ),
     label: workspaceLabel,
     // Picking a different template is starting over, so the saved build you
     // had open is released rather than left open to a stray Update.

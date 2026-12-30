@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useState } from "react";
 import Fade from "embla-carousel-fade";
 import Autoplay from "embla-carousel-autoplay";
 import {
@@ -14,8 +14,7 @@ import { CarouselEngineBehavior } from "@/components/lab/carousel/CarouselEngine
 import { code, data } from "@/registry/carousel/carousel-premium-fade";
 
 export function CarouselPremiumFade() {
-  const autoplay = useRef(Autoplay({ delay: 3000, stopOnInteraction: false }));
-  const fade = useRef(Fade());
+  const [plugins] = useState(() => [Autoplay({ delay: 3000, stopOnInteraction: false }), Fade()]);
 
   const snippet = `import Fade from "embla-carousel-fade";
 import Autoplay from "embla-carousel-autoplay";
@@ -47,7 +46,7 @@ const data = ${JSON.stringify(data, null, 2)};
         <Carousel
           className="w-full"
           opts={{ loop: true }}
-          plugins={[autoplay.current, fade.current]}
+          plugins={plugins}
         >
           <CarouselContent>
             {data.map((i) => (

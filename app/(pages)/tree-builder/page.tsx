@@ -125,8 +125,7 @@ export default function TreeBuilder() {
 
   const workspace = useBuilderWorkspace<TreeDraft>({
     id: "tree",
-    deps: [activeKey, state],
-    snapshot: () => ({ variant: activeKey, tree, configPatch, layout }),
+    value: useMemo(() => ({ variant: activeKey, tree, configPatch, layout }), [activeKey, tree, configPatch, layout]),
     label: active.title,
     // Switching template is starting over, so the saved build you had open is
     // released rather than left open to a stray Update.
@@ -150,7 +149,7 @@ export default function TreeBuilder() {
     },
   });
 
-  const insights = useBuilderInsights(() => getTreeInsights(tree, mergedConfig), [tree, mergedConfig]);
+  const insights = useBuilderInsights(useMemo(() => getTreeInsights(tree, mergedConfig), [tree, mergedConfig]));
 
   const diff = useBuilderDiff({
     current: mergedConfig,
