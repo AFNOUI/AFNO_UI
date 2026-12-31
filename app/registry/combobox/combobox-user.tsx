@@ -5,7 +5,7 @@ export const data = [
   { value: "alice", name: "Alice Brown", email: "alice@example.com", avatar: "AB" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { User } from "lucide-react";
 import {
   Combobox,

@@ -4,7 +4,7 @@ export const data = [
   { value: "system", icon: "Laptop", label: "System" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Sun, Moon, Laptop } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {

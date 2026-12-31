@@ -297,7 +297,7 @@ The CLI is **stateless by design**. We do not write a `.afnoui-cache/` folder. T
 14. **CSV export with comma in cell** — quote escaping per RFC 4180 (handled in tableCodeGenerator’s utility emit).
 
 ### Kanban
-15. **Drop on a WIP-limit-full column** — `KanbanBoard` shows an inline warning, calls `onCardChange` with a rejection flag; the consumer decides whether to allow.
+15. **Drop on a WIP-limit-full column** — `wipMode: "warn"` (default) accepts the drop and flags the column (red border, ⚠, `n/limit`); `wipMode: "block"` makes a full column refuse cards from other columns (its zone `accepts()` returns false, so no drop target shows) while reordering inside it still works. Board, compact and swimlane layouts; the builder toggle is "Block drops into full columns".
 16. **Drag card off-screen / loses pointer** — `DndContext` listens to `pointerup` on `window`, not the source element, so loss of focus still ends the drag.
 17. **Card click while drag is starting** — activation distance threshold (default 4px) prevents accidental drag from a click.
 18. **Reordering during `loadMore` fetch** — the appended cards are merged behind the current sort; in-progress reorder is preserved.

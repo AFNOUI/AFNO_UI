@@ -5,8 +5,7 @@ export const data = [
   { action: "Invited team member", time: "1 day ago" },
 ];
 
-export const code = `import React from "react";
-import { ChevronDown } from "lucide-react";
+export const code = `import { ChevronDown } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,

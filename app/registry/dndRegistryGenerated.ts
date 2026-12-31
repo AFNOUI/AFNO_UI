@@ -11,7 +11,7 @@ export interface DndRegistryFile {
   description: string;
 }
 
-export const dndRegistryGeneratedAt = "2026-12-31T07:01:15.772Z";
+export const dndRegistryGeneratedAt = "2026-12-31T09:58:53.744Z";
 
 export const dndInstall = {
   "npmDependencies": [
@@ -522,7 +522,15 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     const handleUp = (event: PointerEvent) => {
       const cache = dropZoneCacheRef.current;
       const finalSnap = { ...(activeRef.current ?? snap), clientX: event.clientX, clientY: event.clientY };
-      if (cache) {
+      // Ask again on release: what the zone accepts can change mid-drag (e.g. a column
+      // filling up to its WIP limit while a card is held over it).
+      let acceptsNow = false;
+      try {
+        acceptsNow = !!cache && (!cache.zone.accepts || cache.zone.accepts(finalSnap));
+      } catch (err) {
+        console.error("[dnd] accepts handler threw:", err);
+      }
+      if (cache && acceptsNow) {
         // Trust the last visible hover index — that is exactly what the user
         // saw as the drop target.
         const lastHover = hoverRef.current;

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type HeatmapVariant = "default" | "rounded" | "gradient" | "labeled";
 

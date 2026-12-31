@@ -4,8 +4,7 @@ export const data = {
   description: "Your session has expired. Please log in again.",
 };
 
-export const code = `import React from "react";
-import { AlertCircle } from "lucide-react";
+export const code = `import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const data = ${JSON.stringify(data, null, 2)};

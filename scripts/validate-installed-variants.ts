@@ -145,6 +145,12 @@ function ensureTestProject() {
             moduleResolution: "bundler",
             jsx: "preserve",
             strict: true,
+            // The strict flags Vite's react-ts template ships with — consumers on
+            // Vite run `tsc -b` with these, so installed code must pass them.
+            verbatimModuleSyntax: true,
+            noUnusedLocals: true,
+            noUnusedParameters: true,
+            erasableSyntaxOnly: true,
             noEmit: true,
             skipLibCheck: true,
             esModuleInterop: true,

@@ -4,8 +4,7 @@ export const data = {
   descriptionTemplate: "Your site will be available at {subdomain}.example.com",
 };
 
-export const code = `import React from "react";
-import { Input } from "@/components/ui/input";
+export const code = `import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const data = ${JSON.stringify(data, null, 2)};

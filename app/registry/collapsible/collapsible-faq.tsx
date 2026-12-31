@@ -13,8 +13,7 @@ export const data = [
   },
 ];
 
-export const code = `import React from "react";
-import { Plus, Minus } from "lucide-react";
+export const code = `import { Plus, Minus } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,

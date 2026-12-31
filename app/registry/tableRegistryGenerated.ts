@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-12-31T07:01:14.398Z";
+export const tableRegistryGeneratedAt = "2026-12-31T09:58:52.748Z";
 
 export const tableInstall = {
   "npmDependencies": [
@@ -131,7 +131,7 @@ import {
   aggregate as aggregateValues,
   NUMERIC_COLUMN_TYPES,
 } from "./useTablePreview";
-import {
+import type {
   TableColumnConfig,
   TableBuilderConfig,
   TableRowClickConfig,
@@ -1538,7 +1538,7 @@ function TablePreviewBody({
                     </TableRow>
                     {config.enableColumnFilters && (
                       <TableRow className="bg-muted/20">
-                        {renderHeaderLeading().map((cell, i) => (
+                        {renderHeaderLeading().map((_cell, i) => (
                           // render placeholders; don't repeat content (checkbox should not show again)
                           <TableHead key={\`fp-\${i}\`} className="w-9" />
                         ))}
@@ -4808,7 +4808,15 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     const handleUp = (event: PointerEvent) => {
       const cache = dropZoneCacheRef.current;
       const finalSnap = { ...(activeRef.current ?? snap), clientX: event.clientX, clientY: event.clientY };
-      if (cache) {
+      // Ask again on release: what the zone accepts can change mid-drag (e.g. a column
+      // filling up to its WIP limit while a card is held over it).
+      let acceptsNow = false;
+      try {
+        acceptsNow = !!cache && (!cache.zone.accepts || cache.zone.accepts(finalSnap));
+      } catch (err) {
+        console.error("[dnd] accepts handler threw:", err);
+      }
+      if (cache && acceptsNow) {
         // Trust the last visible hover index — that is exactly what the user
         // saw as the drop target.
         const lastHover = hoverRef.current;

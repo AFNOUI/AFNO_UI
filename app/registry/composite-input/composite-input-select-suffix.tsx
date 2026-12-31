@@ -5,8 +5,7 @@ export const data = [
   { value: "oz", label: "oz" },
 ];
 
-export const code = `import React from "react";
-import {
+export const code = `import {
   Select,
   SelectItem,
   SelectValue,

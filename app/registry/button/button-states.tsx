@@ -4,8 +4,7 @@ export const data = [
   { state: "loading", text: "Loading", className: "animate-pulse" },
 ];
 
-export const code = `import React from "react";
-import { Button } from "@/components/ui/button";
+export const code = `import { Button } from "@/components/ui/button";
 
 const data = ${JSON.stringify(data, null, 2)};
 

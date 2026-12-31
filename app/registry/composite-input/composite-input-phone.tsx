@@ -7,7 +7,7 @@ export const data = [
   { value: "+33", label: "+33", flag: "🇫🇷" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import {
   Select,
   SelectItem,

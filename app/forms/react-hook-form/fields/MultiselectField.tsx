@@ -19,7 +19,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { MultiselectFieldConfig } from "../../types/types";
+import type { MultiselectFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 import { useId, useState } from "react";
 

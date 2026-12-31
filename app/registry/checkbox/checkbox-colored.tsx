@@ -5,8 +5,7 @@ export const data = [
   { label: "Error", colorClass: "border-destructive data-[state=checked]:bg-destructive", checkColorClass: "data-[state=checked]:text-white", textColorClass: "" },
 ];
 
-export const code = `import React from "react";
-import { Label } from "@/components/ui/label";
+export const code = `import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 

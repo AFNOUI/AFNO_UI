@@ -69,7 +69,7 @@ export const optionsTransport: OptionsTransport = async (request, signal) => {
 `
       : "";
 
-  return `import { BackendErrorResponse, BackendFieldError } from "@/hooks/useBackendErrors";${
+  return `import type { BackendErrorResponse, BackendFieldError } from "@/hooks/useBackendErrors";${
     transport.http === "axios"
       ? `\nimport type { OptionsTransport } from "@/components/forms/transport/types";`
       : ""

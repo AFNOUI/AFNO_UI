@@ -11,7 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { SwitchGroupFieldConfig } from "../../types/types";
+import type { SwitchGroupFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface SwitchGroupFieldProps {

@@ -18,8 +18,7 @@ export const data = [
   },
 ];
 
-export const code = `import React from "react";
-import { Settings, ChevronDown } from "lucide-react";
+export const code = `import { Settings, ChevronDown } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,

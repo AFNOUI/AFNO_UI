@@ -38,10 +38,11 @@ export function generatePageComponentCode(
   const { imports: providerImports, open: openProvider, close: closeProvider } =
     formTransportProviderWiring(transport);
 
+  const usesMemo = useHydration || schemaMode === 'runtime';
+
   const imports: string[] = [
-    `import { useMemo } from "react";`,
+    ...(usesMemo ? [`import { useMemo } from "react";`] : []),
     `import { ${FormComponent} } from "${importPath}";`,
-    `import { BackendErrorResponse } from "@/hooks/useBackendErrors";`,
     `import { useFormSubmit } from "./hooks";`,
     ...providerImports,
     `import { formConfig } from "./formConfig";`,

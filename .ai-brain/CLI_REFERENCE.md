@@ -85,7 +85,9 @@ keep-your-file default.
 1. Asserts `package.json` exists.
 2. Ensures Tailwind is installed (auto-detects Tailwind v4 vs v3 from `package.json`). When it is missing, installs `tailwindcss` + `@tailwindcss/postcss` and creates `postcss.config.mjs` (an existing PostCSS config is never edited — the log says what to add).
 3. Writes `afnoui.json` with auto-detected aliases.
-4. Confirms / writes `globals.css` with the AfnoUI theme tokens (`@theme` block for v4, `:root` vars for v3). "Already themed" means the AfnoUI tokens (`--primary`, plus `--color-primary` on v4) are present — any `@theme` / `:root` is not enough. With `--yes` the theme is merged into your file; an untouched create-next-app starter `globals.css` is replaced instead, because its own `--background` / `--foreground` would override the theme. A project whose theme is missing counts as partially initialized, so re-running `init --yes` repairs it.
+4. Confirms / writes `globals.css` with the AfnoUI theme tokens (`@theme` block for v4, `:root` vars for v3). "Already themed" means the AfnoUI tokens (`--primary`, plus `--color-primary` on v4) are present — any `@theme` / `:root` is not enough. With `--yes` the theme is merged into your file; an untouched starter stylesheet (create-next-app with or without Tailwind, create-vite react-ts) is replaced instead, because its unlayered rules would override the theme. A project whose theme is missing counts as partially initialized, so re-running `init --yes` repairs it.
+   - **Which stylesheet:** the first that exists of `app/globals.css` (or `src/app/`), `styles/globals.css` (Pages Router), `src/index.css` (Vite — `main.tsx` imports it), `src/globals.css`, `globals.css`, `index.css`. With none, it is created where that kind of project keeps it (`app/globals.css`, `styles/globals.css` for a Pages-only Next app, `src/index.css` otherwise).
+   - **Tailwind v3:** the stylesheet gets the `@tailwind` directives + AfnoUI variables, and the theme goes in `tailwind.afnoui.preset.js` (CommonJS or ESM to match the package). Your existing `tailwind.config.*` only gains `presets: [...]` — content globs, theme and plugins stay yours; a config shape it can't edit safely is left alone with the exact line to add. With no config, a complete one is written. `--force` rewrites both. A stray `tailwind.config.ts` that AfnoUI ≤ 1.0.27 wrote next to your own config is removed. `doctor` checks the preset is wired.
 5. Generates `lib/utils.ts` with the `cn` helper.
 6. Fetches every entry from `index.json` and installs the matching UI primitive.
 7. If `--dnd` is set, also installs the Pointer DnD engine (`components/dnd/*` + `lucide-react`).
@@ -384,7 +386,7 @@ npx afnoui list variants --json | jq '.[] | select(startswith("charts/bar/"))'
 1. `cn` helper exists at `aliases.utils` path.
 2. A `globals.css` file is reachable from the project root.
 3. Tailwind directives are present (v4: `@import "tailwindcss"`; v3: `@tailwind`).
-4. The AfnoUI theme tokens are present (without them every component renders unstyled; fix with `npx afnoui init --yes`).
+4. The AfnoUI theme tokens are present (without them every component renders unstyled; fix with `npx afnoui init --yes`). On Tailwind v3, also that the AfnoUI preset is wired into the config Tailwind loads.
 5. Registry URL responds to `GET /index.json` within the circuit-breaker window.
 
 **Exit code:** `0` (all green) or `1` (at least one check failed).

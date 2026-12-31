@@ -48,8 +48,7 @@ export const data = {
 };
 
 const dataStr = JSON.stringify(data, null, 2);
-export const code = `import React from "react";
-import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarLabel, MenubarSeparator } from "@/components/ui/menubar";
+export const code = `import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarLabel, MenubarSeparator } from "@/components/ui/menubar";
 
 const data = ${dataStr};
 

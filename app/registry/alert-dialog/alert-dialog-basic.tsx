@@ -10,8 +10,7 @@ export const data = {
   actionText: "Continue",
 };
 
-export const code = `import React from "react";
-import { Button } from "@/components/ui/button";
+export const code = `import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogTitle,

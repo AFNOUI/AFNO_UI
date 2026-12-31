@@ -27,7 +27,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { MultiComboboxFieldConfig } from "../../types/types";
+import type { MultiComboboxFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface MultiComboboxFieldProps {

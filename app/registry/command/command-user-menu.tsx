@@ -16,8 +16,7 @@ export const data = {
   logout: { icon: "LogOut", label: "Log Out", destructive: true },
 };
 
-export const code = `import React from "react";
-import { User, Settings, Bell, MessageSquare, Mail, LogOut } from "lucide-react";
+export const code = `import { User, Settings, Bell, MessageSquare, Mail, LogOut } from "lucide-react";
 import {
   Command,
   CommandItem,

@@ -16,7 +16,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { SelectFieldConfig } from "../../types/types";
+import type { SelectFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface SelectFieldProps {

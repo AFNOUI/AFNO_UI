@@ -6,7 +6,7 @@ export const data = [
   { value: "INR", label: "INR" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import {
   Select,
   SelectItem,

@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 
 import {
   AnimStyle,
-  BaseChartProps,
+  type BaseChartProps,
   CHART_COLORS,
   ChartWrapper,
-  DataInput,
+  type DataInput,
   mirrorX,
   parseChartData,
   useChartDirection,

@@ -201,6 +201,15 @@ export function KanbanSettingsPanel({ config, onChange }: Props) {
               <Label className="text-xs">WIP limits</Label>
               <Switch checked={config.enableWipLimits} onCheckedChange={(v) => update("enableWipLimits", v)} />
             </div>
+            {config.enableWipLimits && (
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col">
+                  <Label className="text-xs">Block drops into full columns</Label>
+                  <span className="text-[10px] text-muted-foreground">Off: a full column is only flagged</span>
+                </div>
+                <Switch checked={config.wipMode === "block"} onCheckedChange={(v) => update("wipMode", v ? "block" : "warn")} />
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <Label className="text-xs">Column totals</Label>
               <Switch checked={config.showColumnTotals} onCheckedChange={(v) => update("showColumnTotals", v)} />

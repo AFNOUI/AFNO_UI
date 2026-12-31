@@ -3,8 +3,7 @@ export const data = [
   { value: "http", label: "http://" },
 ];
 
-export const code = `import React from "react";
-import {
+export const code = `import {
   Select,
   SelectItem,
   SelectValue,

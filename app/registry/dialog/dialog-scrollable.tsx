@@ -15,8 +15,7 @@ export const data = {
 };
 
 const dataStr = JSON.stringify(data, null, 2);
-export const code = `import React from "react";
-import { FileText } from "lucide-react";
+export const code = `import { FileText } from "lucide-react";
 import {
   Dialog,
   DialogContent,

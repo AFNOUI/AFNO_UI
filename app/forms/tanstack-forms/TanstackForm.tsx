@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { useStore } from "@tanstack/react-store";
-import type { AnyFormState } from "@tanstack/react-form";
+import { useStore, type AnyFormState } from "@tanstack/react-form";
 import { ChevronLeft, ChevronRight, AlertCircle, Check, AlertTriangle, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";

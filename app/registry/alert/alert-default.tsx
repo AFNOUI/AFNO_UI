@@ -4,8 +4,7 @@ export const data = {
   description: "You can add components to your app using the cli.",
 };
 
-export const code = `import React from "react";
-import { Info } from "lucide-react";
+export const code = `import { Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const data = ${JSON.stringify(data, null, 2)};

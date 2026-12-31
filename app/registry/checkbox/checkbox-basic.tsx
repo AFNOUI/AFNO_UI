@@ -5,18 +5,11 @@ export const data = [
   { id: "disabled-checked", label: "Disabled checked", disabled: true, checked: true },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const data = ${JSON.stringify(data, null, 2)};
-
-interface CheckboxItem {
-  id: string;
-  label: string;
-  checked?: boolean;
-  disabled?: boolean;
-}
 
 export default function CheckboxBasicExample() {
   const [checkedStates, setCheckedStates] = useState<Record<string, boolean>>({

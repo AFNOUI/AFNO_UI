@@ -6,8 +6,7 @@ export const data = {
   cvcMaxLength: 4,
 };
 
-export const code = `import React from "react";
-import { Input } from "@/components/ui/input";
+export const code = `import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const data = ${JSON.stringify(data, null, 2)};

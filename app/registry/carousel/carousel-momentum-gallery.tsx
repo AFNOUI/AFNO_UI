@@ -5,8 +5,7 @@ export const data = [
   { width: 70, id: 3 },
 ];
 
-export const code = `import React from "react";
-import Autoplay from "embla-carousel-autoplay";
+export const code = `import Autoplay from "embla-carousel-autoplay";
 import {
   Carousel,
   CarouselContent,

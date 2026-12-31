@@ -79,7 +79,7 @@ import {
   aggregate as aggregateValues,
   NUMERIC_COLUMN_TYPES,
 } from "@/table-builder/hooks/useTablePreview";
-import {
+import type {
   TableColumnConfig,
   TableBuilderConfig,
   TableRowClickConfig,
@@ -1486,7 +1486,7 @@ function TablePreviewBody({
                     </TableRow>
                     {config.enableColumnFilters && (
                       <TableRow className="bg-muted/20">
-                        {renderHeaderLeading().map((cell, i) => (
+                        {renderHeaderLeading().map((_cell, i) => (
                           // render placeholders; don't repeat content (checkbox should not show again)
                           <TableHead key={`fp-${i}`} className="w-9" />
                         ))}

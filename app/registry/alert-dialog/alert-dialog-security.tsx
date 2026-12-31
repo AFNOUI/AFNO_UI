@@ -15,8 +15,7 @@ export const data = {
   actionText: "Send Verification",
 };
 
-export const code = `import React from "react";
-import { Shield } from "lucide-react";
+export const code = `import { Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
