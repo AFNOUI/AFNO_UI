@@ -8,7 +8,7 @@ export const data = [
   { value: "au", label: "Australia", flag: "🇦🇺" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Globe } from "lucide-react";
 import {
   Combobox,

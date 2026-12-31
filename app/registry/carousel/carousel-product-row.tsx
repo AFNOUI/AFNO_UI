@@ -1,7 +1,6 @@
 export const data = [1, 2, 3, 4, 5, 6];
 
-export const code = `import React from "react";
-import {
+export const code = `import {
   Carousel,
   CarouselContent,
   CarouselItem,

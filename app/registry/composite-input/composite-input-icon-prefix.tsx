@@ -4,8 +4,7 @@ export const data = [
   { id: "website", icon: "Globe", label: "Website", placeholder: "www.example.com" },
 ];
 
-export const code = `import React from "react";
-import { Search, Mail, Globe } from "lucide-react";
+export const code = `import { Search, Mail, Globe } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 

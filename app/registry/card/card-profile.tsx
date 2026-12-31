@@ -20,8 +20,7 @@ export const data = [
   },
 ];
 
-export const code = `import React from "react";
-import { MapPin, Star, Clock } from "lucide-react";
+export const code = `import { MapPin, Star, Clock } from "lucide-react";
 import {
   Card,
   CardTitle,

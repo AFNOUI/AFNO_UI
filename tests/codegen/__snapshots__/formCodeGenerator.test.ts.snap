@@ -226,7 +226,7 @@ export const BASE_HEADERS = {} as Record<string, string>;
       "path": "forms/constants.ts",
     },
     {
-      "code": "import { FormConfig } from "../components/forms/types/types";
+      "code": "import type { FormConfig } from "../components/forms/types/types";
 
 export const formConfig: FormConfig = {
   "id": "profile",
@@ -366,7 +366,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -464,7 +464,6 @@ export const formService = {
     {
       "code": "import { useMemo } from "react";
 import { ActionForm } from "../components/forms/action-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";
@@ -744,7 +743,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -1128,7 +1127,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1553,
+      "codeBytes": 1558,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
@@ -1146,19 +1145,19 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/fields/index.ts",
     },
     {
-      "codeBytes": 6499,
+      "codeBytes": 6504,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/react-hook-form/fields/MultiselectField.tsx",
     },
     {
-      "codeBytes": 1869,
+      "codeBytes": 1874,
       "language": "tsx",
       "name": "SelectField.tsx",
       "path": "components/forms/react-hook-form/fields/SelectField.tsx",
     },
     {
-      "codeBytes": 1301,
+      "codeBytes": 1306,
       "language": "tsx",
       "name": "TextareaField.tsx",
       "path": "components/forms/react-hook-form/fields/TextareaField.tsx",
@@ -1188,7 +1187,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/ReactHookFormField.tsx",
     },
     {
-      "codeBytes": 6882,
+      "codeBytes": 6887,
       "language": "typescript",
       "name": "useReactHookForm.ts",
       "path": "components/forms/react-hook-form/useReactHookForm.ts",
@@ -1200,7 +1199,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/types.ts",
     },
     {
-      "codeBytes": 4764,
+      "codeBytes": 4779,
       "language": "tsx",
       "name": "form.tsx",
       "path": "components/ui/form.tsx",
@@ -1248,7 +1247,7 @@ export const BASE_HEADERS = {} as Record<string, string>;
       "path": "forms/constants.ts",
     },
     {
-      "code": "import { FormConfig } from "../components/forms/types/types";
+      "code": "import type { FormConfig } from "../components/forms/types/types";
 
 export const formConfig: FormConfig = {
   "id": "profile",
@@ -1388,7 +1387,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -1486,7 +1485,6 @@ export const formService = {
     {
       "code": "import { useMemo } from "react";
 import { ReactHookForm } from "../components/forms/react-hook-form";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";
@@ -1616,7 +1614,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/react-hook-form/fields/AsyncSelectField.tsx",
     },
     {
-      "codeBytes": 1553,
+      "codeBytes": 1558,
       "language": "tsx",
       "name": "CheckboxField.tsx",
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
@@ -1628,19 +1626,19 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/react-hook-form/fields/DateField.tsx",
     },
     {
-      "codeBytes": 6499,
+      "codeBytes": 6504,
       "language": "tsx",
       "name": "MultiselectField.tsx",
       "path": "components/forms/react-hook-form/fields/MultiselectField.tsx",
     },
     {
-      "codeBytes": 1869,
+      "codeBytes": 1874,
       "language": "tsx",
       "name": "SelectField.tsx",
       "path": "components/forms/react-hook-form/fields/SelectField.tsx",
     },
     {
-      "codeBytes": 1301,
+      "codeBytes": 1306,
       "language": "tsx",
       "name": "TextareaField.tsx",
       "path": "components/forms/react-hook-form/fields/TextareaField.tsx",
@@ -1658,7 +1656,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/types.ts",
     },
     {
-      "codeBytes": 4764,
+      "codeBytes": 4779,
       "language": "tsx",
       "name": "form.tsx",
       "path": "components/ui/form.tsx",
@@ -1760,7 +1758,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -2177,7 +2175,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/index.ts",
     },
     {
-      "codeBytes": 13911,
+      "codeBytes": 13871,
       "language": "tsx",
       "name": "TanstackForm.tsx",
       "path": "components/forms/tanstack-forms/TanstackForm.tsx",
@@ -2255,7 +2253,7 @@ export const BASE_HEADERS = {} as Record<string, string>;
       "path": "forms/constants.ts",
     },
     {
-      "code": "import { FormConfig } from "../components/forms/types/types";
+      "code": "import type { FormConfig } from "../components/forms/types/types";
 
 export const formConfig: FormConfig = {
   "id": "profile",
@@ -2395,7 +2393,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -2493,7 +2491,6 @@ export const formService = {
     {
       "code": "import { useMemo } from "react";
 import { TanstackForm } from "../components/forms/tanstack-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";
@@ -2773,7 +2770,7 @@ export function useFormSubmit() {
       "path": "forms/hooks.ts",
     },
     {
-      "code": "import { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
+      "code": "import type { BackendErrorResponse, BackendFieldError } from "../components/forms/hooks/useBackendErrors";
 import { API_BASE, SUBMIT_PATH, BASE_HEADERS } from "./constants";
 
 /**
@@ -3053,9 +3050,7 @@ export default function MyFormPage() {
 `;
 
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > action / config / compile-time — locked snapshot 1`] = `
-"import { useMemo } from "react";
-import { ActionForm } from "../components/forms/action-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
+"import { ActionForm } from "../components/forms/action-forms";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { formSchema } from "./formSchema";
@@ -3081,7 +3076,6 @@ export default function MyFormPage() {
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > action / config / runtime — locked snapshot 1`] = `
 "import { useMemo } from "react";
 import { ActionForm } from "../components/forms/action-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";
@@ -3219,9 +3213,7 @@ export default function MyFormPage() {
 `;
 
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > rhf / config / compile-time — locked snapshot 1`] = `
-"import { useMemo } from "react";
-import { ReactHookForm } from "../components/forms/react-hook-form";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
+"import { ReactHookForm } from "../components/forms/react-hook-form";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { formSchema } from "./formSchema";
@@ -3247,7 +3239,6 @@ export default function MyFormPage() {
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > rhf / config / runtime — locked snapshot 1`] = `
 "import { useMemo } from "react";
 import { ReactHookForm } from "../components/forms/react-hook-form";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";
@@ -3370,9 +3361,7 @@ export default function MyFormPage() {
 `;
 
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > tanstack / config / compile-time — locked snapshot 1`] = `
-"import { useMemo } from "react";
-import { TanstackForm } from "../components/forms/tanstack-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
+"import { TanstackForm } from "../components/forms/tanstack-forms";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { formSchema } from "./formSchema";
@@ -3398,7 +3387,6 @@ export default function MyFormPage() {
 exports[`formCodeGenerator / generatePageComponentCode (per stack × per mode × per schema) > tanstack / config / runtime — locked snapshot 1`] = `
 "import { useMemo } from "react";
 import { TanstackForm } from "../components/forms/tanstack-forms";
-import { BackendErrorResponse } from "../components/forms/hooks/useBackendErrors";
 import { useFormSubmit } from "./hooks";
 import { formConfig } from "./formConfig";
 import { buildZodSchema } from "../components/forms/utils/zodSchemaBuilder";

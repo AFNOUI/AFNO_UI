@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, mirrorX, parseChartData, MULTI_COLORS, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, mirrorX, parseChartData, MULTI_COLORS, useChartDirection } from "../chart-primitives";
 
 export type SankeyVariant = "default" | "curved" | "gradient";
 

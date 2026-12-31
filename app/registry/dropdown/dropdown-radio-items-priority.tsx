@@ -8,7 +8,7 @@ export const data = {
 };
 
 const dataStr = JSON.stringify(data, null, 2);
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Flag } from "lucide-react";
 import {
   DropdownMenu,

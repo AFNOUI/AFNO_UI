@@ -5,8 +5,7 @@ export const data = [
   { icon: "Settings", label: "Settings" },
 ];
 
-export const code = `import React from "react";
-import { Plus, Search, FileText, Settings } from "lucide-react";
+export const code = `import { Plus, Search, FileText, Settings } from "lucide-react";
 
 const data = ${JSON.stringify(data, null, 2)};
 

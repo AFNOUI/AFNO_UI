@@ -21,7 +21,6 @@ export const data = {
 
 const dataStr = JSON.stringify(data, null, 2);
 export const code =
-  'import React from "react";\n' +
   'import { Menubar, MenubarMenu, MenubarTrigger, MenubarContent, MenubarItem, MenubarShortcut, MenubarSeparator } from "@/components/ui/menubar";\n\n' +
   "const data = " +
   dataStr +

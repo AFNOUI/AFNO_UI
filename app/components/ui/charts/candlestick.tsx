@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, CandleDataInput, mirrorX, parseCandleData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartTooltip, ChartWrapper, type CandleDataInput, mirrorX, parseCandleData, useChartDirection } from "../chart-primitives";
 
 export type CandlestickVariant = "default" | "hollow" | "colored" | "minimal" | "heikin-ashi";
 

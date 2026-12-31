@@ -3,8 +3,7 @@ export const data = [
   "Development", "Analytics", "Product", "AI/ML"
 ];
 
-export const code = `import React from "react";
-import { Label } from "@/components/ui/label";
+export const code = `import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export default function CheckboxGroupExample() {

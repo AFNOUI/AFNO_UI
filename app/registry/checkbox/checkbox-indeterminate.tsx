@@ -5,7 +5,7 @@ export const data = [
   { id: "4", label: "Testing", checked: false },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 

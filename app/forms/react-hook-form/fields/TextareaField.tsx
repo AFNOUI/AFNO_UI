@@ -10,7 +10,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { TextareaFieldConfig } from "../../types/types";
+import type { TextareaFieldConfig } from "../../types/types";
 
 interface TextareaFieldProps {
   config: TextareaFieldConfig;

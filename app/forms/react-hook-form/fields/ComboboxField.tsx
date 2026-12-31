@@ -26,7 +26,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ComboboxFieldConfig } from "../../types/types";
+import type { ComboboxFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface ComboboxFieldProps {

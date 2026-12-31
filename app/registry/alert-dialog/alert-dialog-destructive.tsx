@@ -18,8 +18,7 @@ export const data = {
   },
 };
 
-export const code = `import React from "react";
-import { Trash2, AlertTriangle } from "lucide-react";
+export const code = `import { Trash2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,

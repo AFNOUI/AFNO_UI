@@ -12,7 +12,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { RadioFieldConfig } from "../../types/types";
+import type { RadioFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 import { cn } from "@/lib/utils";
 

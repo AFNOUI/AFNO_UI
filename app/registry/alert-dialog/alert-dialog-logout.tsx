@@ -11,8 +11,7 @@ export const data = {
   actionText: "Sign out",
 };
 
-export const code = `import React from "react";
-import { LogOut } from "lucide-react";
+export const code = `import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,

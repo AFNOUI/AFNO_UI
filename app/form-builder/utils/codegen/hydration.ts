@@ -39,7 +39,7 @@ export function generateHydrationHookCode(hydratedFieldNames: string[], config: 
   }).join("\n");
 
   return `import { useState, useEffect } from "react";
-import { FormHydration } from "@/components/forms/hydration";
+import type { FormHydration } from "@/components/forms/hydration";
 
 interface HydrationState {
   hydration: FormHydration;

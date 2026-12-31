@@ -3,7 +3,7 @@ export const data = {
   defaultPassword: "supersecret123",
 };
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Link, Copy, Check, Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

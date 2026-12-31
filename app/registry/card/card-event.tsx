@@ -10,8 +10,7 @@ export const data = {
   extraCount: 3,
 };
 
-export const code = `import React from "react";
-import { Clock, MapPin } from "lucide-react";
+export const code = `import { Clock, MapPin } from "lucide-react";
 import {
   Card,
   CardTitle,

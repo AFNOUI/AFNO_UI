@@ -15,8 +15,7 @@ export const data = {
   logout: { icon: "LogOut", label: "Log out", shortcut: "⇧⌘Q" },
 };
 
-export const code = `import React from "react";
-import { ChevronDown, User, CreditCard, Settings, Bell, UserPlus, Plus, GitBranch, Cloud, LifeBuoy, LogOut } from "lucide-react";
+export const code = `import { ChevronDown, User, CreditCard, Settings, Bell, UserPlus, Plus, GitBranch, Cloud, LifeBuoy, LogOut } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,

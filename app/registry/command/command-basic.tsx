@@ -11,8 +11,7 @@ export const data = {
   ],
 };
 
-export const code = `import React from "react";
-import { Calendar, Smile, Calculator, User, CreditCard, Settings } from "lucide-react";
+export const code = `import { Calendar, Smile, Calculator, User, CreditCard, Settings } from "lucide-react";
 import {
   Command,
   CommandItem,

@@ -31,8 +31,7 @@ export const data = [
   },
 ];
 
-export const code = `import React from "react";
-import { Zap, Crown, Rocket, Check } from "lucide-react";
+export const code = `import { Zap, Crown, Rocket, Check } from "lucide-react";
 import {
   Card,
   CardTitle,

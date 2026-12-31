@@ -19,7 +19,7 @@
  * cards (e.g. only `priority === "urgent"`).
  */
 
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type KanbanComplexity = "basic" | "intermediate" | "advanced" | "expert";
 
@@ -37,7 +37,7 @@ export type KanbanCardField =
   export interface KanbanColumnConfig {
     id: string;
     title: string;
-    /** Optional WIP limit. Visual warning when exceeded. */
+    /** Optional WIP limit. Exceeding it is flagged, or refused when `wipMode` is "block". */
     wipLimit?: number;
     /** Tailwind/semantic color token for the column accent. */
     color?: string;
@@ -101,6 +101,8 @@ export interface KanbanBuilderConfig {
   enableAddCard: boolean;
   /** Show column WIP limits + warnings. */
   enableWipLimits: boolean;
+  /** "warn" (default) flags a column over its limit; "block" stops cards being dropped into a full column. */
+  wipMode?: "warn" | "block";
   /** When layout=swimlane, group cards by this key. */
   swimlaneKey?: "assignee" | "priority" | "swimlane";
   /** Show a header strip with column-level totals. */

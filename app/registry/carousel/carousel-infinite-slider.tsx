@@ -4,8 +4,7 @@ export const data = [
   { title: "Third", subtitle: "Standard sliding effect" },
 ];
 
-export const code = `import React from "react";
-import {
+export const code = `import {
   Carousel,
   CarouselContent,
   CarouselItem,

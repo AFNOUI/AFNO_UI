@@ -31,7 +31,6 @@ const dataStr = JSON.stringify(data, null, 2);
 
 export const code = `"use client";
 
-import { Settings } from "lucide-react";
 import {
   Tooltip,
   TooltipArrow,

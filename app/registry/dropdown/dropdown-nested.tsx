@@ -30,8 +30,7 @@ export const data = {
   ],
 };
 
-export const code = `import React from "react";
-import { Edit, Copy, Share2, Download, Mail, MessageSquare, FileText, Archive, Trash2 } from "lucide-react";
+export const code = `import { Edit, Copy, Share2, Download, Mail, MessageSquare, FileText, Archive, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,

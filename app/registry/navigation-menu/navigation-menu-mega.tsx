@@ -14,13 +14,10 @@ export const data = {
 
 const dataStr = JSON.stringify(data, null, 2);
 export const code =
-  'import React from "react";\n' +
-  'import { Zap, Shield, Code } from "lucide-react";\n' +
   'import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuContent, NavigationMenuTrigger, navigationMenuTriggerStyle } from "@/components/ui/navigation-menu";\n\n' +
   "const data = " +
   dataStr +
   ";\n\n" +
-  "const solutionIcons = { Zap, Shield, Code };\n\n" +
   "export default function NavigationMenuMegaExample() {\n" +
   "  return (\n" +
   "    <NavigationMenu>\n" +

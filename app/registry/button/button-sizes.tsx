@@ -4,8 +4,7 @@ export const data = [
   { size: "lg" as const, text: "Large" },
 ];
 
-export const code = `import React from "react";
-import { Button } from "@/components/ui/button";
+export const code = `import { Button } from "@/components/ui/button";
 
 const data = ${JSON.stringify(data, null, 2)} as const;
 

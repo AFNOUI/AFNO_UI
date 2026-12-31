@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartTooltip, ChartWrapper, type DataInput, MULTI_COLORS, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type RadarVariant = "default" | "filled" | "dots" | "multi" | "rounded" | "glow";
 

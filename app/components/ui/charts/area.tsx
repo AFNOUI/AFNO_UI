@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, mirrorX, parseChartData, useChartDirection, valueScale } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartTooltip, ChartWrapper, type DataInput, mirrorX, parseChartData, useChartDirection, valueScale } from "../chart-primitives";
 
 export type AreaVariant = "default" | "gradient" | "stacked" | "stepped" | "sparkline" | "range" | "glow";
 
