@@ -138,7 +138,7 @@ export function BucketsDemo() {
 export const bucketsSnippet = `import { useState } from "react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 type Priority = "low" | "medium" | "high";
 interface Task { id: string; label: string; priority: Priority }
@@ -176,6 +176,14 @@ function Bucket({ priority, tasks, onDrop }: { priority: Priority; tasks: Task[]
 }
 
 export default function Buckets() {
+  return (
+    <DndProvider>
+      <BucketsBoard />
+    </DndProvider>
+  );
+}
+
+function BucketsBoard() {
   const [tasks, setTasks] = useState<Task[]>([
     { id: "1", label: "Fix bug", priority: "high" },
     { id: "2", label: "Write docs", priority: "medium" },

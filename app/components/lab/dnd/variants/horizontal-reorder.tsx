@@ -146,7 +146,7 @@ export function HorizontalReorderDemo() {
 export const horizontalReorderSnippet = `import { useState } from "react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone, useDndContext } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone, useDndContext } from "../../components/dnd";
 
 interface ListItem { id: string; label: string }
 type PillDragData = { id: string; fromIndex: number } & Record<string, unknown>;
@@ -184,6 +184,14 @@ function PillItem({ item, index, collapsed }: { item: ListItem; index: number; c
 }
 
 export default function HorizontalReorder() {
+  return (
+    <DndProvider>
+      <HorizontalReorderBoard />
+    </DndProvider>
+  );
+}
+
+function HorizontalReorderBoard() {
   const [items, setItems] = useState<ListItem[]>([
     { id: "p1", label: "TypeScript" },
     { id: "p2", label: "React" },

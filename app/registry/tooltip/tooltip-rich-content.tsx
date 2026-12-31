@@ -26,6 +26,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,14 @@ import { Button } from "@/components/ui/button";
 const data = ${dataStr};
 
 export default function TooltipRichContentExample() {
+  return (
+    <TooltipProvider>
+      <TooltipRichContentContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipRichContentContent() {
   return (
     <div className="flex flex-wrap gap-6 justify-center py-4">
       <Tooltip>

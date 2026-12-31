@@ -119,7 +119,7 @@ export const imageGridSnippet = `import { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 interface Tile { id: string; hue: number; label: string }
 type TileDragData = { id: string; fromIndex: number } & Record<string, unknown>;
@@ -146,6 +146,14 @@ function GridTile({ tile, index }: { tile: Tile; index: number }) {
 }
 
 export default function ImageGrid() {
+  return (
+    <DndProvider>
+      <ImageGridBoard />
+    </DndProvider>
+  );
+}
+
+function ImageGridBoard() {
   const [tiles, setTiles] = useState<Tile[]>(
     Array.from({ length: 8 }, (_, i) => ({ id: \`t\${i}\`, hue: (i * 45) % 360, label: \`#\${i + 1}\` }))
   );

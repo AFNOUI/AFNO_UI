@@ -212,7 +212,7 @@ export function MultiListDemo() {
 export const multiListSnippet = `import { useState } from "react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 interface Item { id: string; label: string }
 type TransferDragData = { id: string; fromList: string } & Record<string, unknown>;
@@ -256,6 +256,14 @@ function TransferList({ id, title, items, onDrop }: {
 }
 
 export default function MultiList() {
+  return (
+    <DndProvider>
+      <MultiListBoard />
+    </DndProvider>
+  );
+}
+
+function MultiListBoard() {
   const [available, setAvailable] = useState<Item[]>([{ id: "u1", label: "Alice" }, { id: "u2", label: "Marcus" }]);
   const [selected, setSelected] = useState<Item[]>([{ id: "u3", label: "Hana" }]);
   const lists: Record<string, Item[]> = { available, selected };

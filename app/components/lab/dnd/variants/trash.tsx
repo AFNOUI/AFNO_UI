@@ -145,7 +145,7 @@ export const trashSnippet = `import { useState } from "react";
 import { Trash2, GripVertical } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 interface Item { id: string; label: string }
 type TrashItemData = { id: string } & Record<string, unknown>;
@@ -180,6 +180,14 @@ function TrashBin({ trashed, onTrash }: { trashed: number; onTrash: (id: string)
 }
 
 export default function TrashZone() {
+  return (
+    <DndProvider>
+      <TrashZoneBoard />
+    </DndProvider>
+  );
+}
+
+function TrashZoneBoard() {
   const [items, setItems] = useState<Item[]>(
     Array.from({ length: 6 }, (_, i) => ({ id: \`tr\${i}\`, label: \`Item \${i + 1}\` }))
   );

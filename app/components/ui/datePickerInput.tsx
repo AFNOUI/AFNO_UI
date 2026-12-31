@@ -43,14 +43,18 @@ interface DatePickerInputProps {
 /** Custom date picker matching the form preview calendar UI */
 export function DatePickerInput({ value, onChange, label, placeholder }: DatePickerInputProps) {
   const currentDate = value ? new Date(value) : undefined;
-  const [calMonth, setCalMonth] = useState<Date>(currentDate || new Date());
+  // Set when the picker opens, never during render (reading the clock while rendering
+  // breaks prerendering under Next cacheComponents).
+  const [calMonth, setCalMonth] = useState<Date | null>(null);
+  const viewMonth = calMonth ?? currentDate;
+  const shiftMonth = (next: (month: Date) => Date) => setCalMonth((prev) => next(prev ?? currentDate ?? new Date()));
   const dir = useDirection();
   const years = useMemo(() => generateYears(1920, 2100), []);
 
   return (
     <div className="space-y-1">
       {label && <Label className="text-xs">{label}</Label>}
-      <Popover>
+      <Popover onOpenChange={(open) => open && setCalMonth((m) => m ?? currentDate ?? new Date())}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
@@ -72,15 +76,15 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
                 size="icon"
                 className="h-8 w-8"
                 type="button"
-                onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
+                onClick={() => shiftMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1))}
               >
                 <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
               </Button>
               <div className="flex items-center gap-1">
                 <Select
                   dir={dir}
-                  value={String(calMonth.getMonth())}
-                  onValueChange={(v) => setCalMonth(prev => new Date(prev.getFullYear(), Number(v)))}
+                  value={viewMonth ? String(viewMonth.getMonth()) : undefined}
+                  onValueChange={(v) => shiftMonth((m) => new Date(m.getFullYear(), Number(v)))}
                 >
                   <SelectTrigger className="h-8 w-[110px] text-xs">
                     <SelectValue />
@@ -93,8 +97,8 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
                 </Select>
                 <Select
                   dir={dir}
-                  value={String(calMonth.getFullYear())}
-                  onValueChange={(v) => setCalMonth(prev => new Date(Number(v), prev.getMonth()))}
+                  value={viewMonth ? String(viewMonth.getFullYear()) : undefined}
+                  onValueChange={(v) => shiftMonth((m) => new Date(Number(v), m.getMonth()))}
                 >
                   <SelectTrigger className="h-8 w-[80px] text-xs">
                     <SelectValue />
@@ -113,7 +117,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
                 size="icon"
                 className="h-8 w-8"
                 type="button"
-                onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
+                onClick={() => shiftMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1))}
               >
                 <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </Button>
@@ -122,7 +126,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
             <Calendar
               dir={dir}
               mode="single"
-              month={calMonth}
+              month={viewMonth}
               onMonthChange={setCalMonth}
               selected={currentDate}
               onSelect={(date) => {

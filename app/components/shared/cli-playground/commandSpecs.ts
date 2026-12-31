@@ -221,7 +221,18 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
                 label: "Static JSX page",
                 note: "Hand-unroll each field as literal JSX instead of a formConfig.ts read by a generic renderer.",
                 detail:
-                    "**The default (nothing passed) is JSON Config** — a `formConfig.ts` field array plus a generic `<ReactHookForm config={...}/>` that reads it at runtime. `--static` skips `formConfig.ts` and the runtime dispatcher entirely, at the cost of the page being longer and needing a manual edit per field. Falls back to the config version, with a warning, if the variant ships no static bundle.",
+                    "**The default (nothing passed) is JSON Config** — a `formConfig.ts` field array plus a generic `<ReactHookForm config={...}/>` that reads it at runtime. `--static` skips `formConfig.ts` and the runtime dispatcher entirely, at the cost of the page being longer and needing a manual edit per field. Falls back to the config version, with a warning, if the variant ships no static bundle. The choice is recorded and sticks on a later plain `add`.",
+                relevantWhen: (ctx) => argsIncludeCategory(ctx.args, "forms"),
+            },
+            {
+                id: "no-static",
+                flag: "--no-static",
+                kind: "boolean",
+                label: "Back to JSON Config",
+                note: "Re-install a form that was added with --static as the JSON-config page.",
+                detail:
+                    "A form's stack and `--static` mode are recorded in `afnoui.json` and kept on a later plain `add`, like its transport. Pass `--no-static` (or a stack flag, for the stack) to change them.",
+                conflictsWith: ["static"],
                 relevantWhen: (ctx) => argsIncludeCategory(ctx.args, "forms"),
             },
         ],

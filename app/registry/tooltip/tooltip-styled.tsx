@@ -10,12 +10,20 @@ const dataStr = JSON.stringify(data, null, 2);
 
 export const code = `"use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 const data = ${dataStr};
 
 export default function TooltipStyledExample() {
+  return (
+    <TooltipProvider>
+      <TooltipStyledContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipStyledContent() {
   return (
     <div className="flex flex-wrap gap-4 justify-center py-4">
       <Tooltip>

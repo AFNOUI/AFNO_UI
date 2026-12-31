@@ -37,12 +37,21 @@ import {
   TooltipArrow,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 const data = ${dataStr};
 
 export default function TooltipArrowsExample() {
+  return (
+    <TooltipProvider>
+      <TooltipArrowsContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipArrowsContent() {
   return (
     <div className="flex flex-wrap gap-6 justify-center py-8">
       <Tooltip>

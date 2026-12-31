@@ -11,7 +11,7 @@ const dataStr = JSON.stringify(data, null, 2);
 
 export const code = `"use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 type Side = "top" | "right" | "bottom" | "left";
@@ -19,6 +19,14 @@ type Side = "top" | "right" | "bottom" | "left";
 const data: { positions: { id: string; label: string; side: Side; text: string }[] } = ${dataStr};
 
 export default function TooltipPositionsExample() {
+  return (
+    <TooltipProvider>
+      <TooltipPositionsContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipPositionsContent() {
   return (
     <div className="flex flex-wrap gap-4 justify-center py-8">
       {data.positions.map((pos) => (

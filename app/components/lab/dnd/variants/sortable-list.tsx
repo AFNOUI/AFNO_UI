@@ -154,7 +154,7 @@ export const sortableListSnippet = `import { useState } from "react";
 import { GripVertical } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone, useDndContext } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone, useDndContext } from "../../components/dnd";
 
 interface ListItem { id: string; label: string }
 type RowDragData = { id: string; fromIndex: number } & Record<string, unknown>;
@@ -191,6 +191,14 @@ function SortableRow({ item, index, collapsed }: { item: ListItem; index: number
 }
 
 export default function SortableList() {
+  return (
+    <DndProvider>
+      <SortableListBoard />
+    </DndProvider>
+  );
+}
+
+function SortableListBoard() {
   const [items, setItems] = useState<ListItem[]>([
     { id: "a", label: "Write product spec" },
     { id: "b", label: "Design system audit" },
