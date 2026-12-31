@@ -124,7 +124,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 11578,
+      "codeBytes": 11977,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/action-forms/fields/DateField.tsx",
@@ -606,7 +606,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > action /
       "path": "components/forms/action-forms/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 11578,
+      "codeBytes": 11977,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/action-forms/fields/DateField.tsx",
@@ -1134,7 +1134,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / co
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 12915,
+      "codeBytes": 13302,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/react-hook-form/fields/DateField.tsx",
@@ -1622,7 +1622,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > rhf / st
       "path": "components/forms/react-hook-form/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 12915,
+      "codeBytes": 13302,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/react-hook-form/fields/DateField.tsx",
@@ -2135,7 +2135,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 13654,
+      "codeBytes": 14059,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/tanstack-forms/fields/DateField.tsx",
@@ -2629,7 +2629,7 @@ exports[`formCodeGenerator / generateAllFiles (per stack × per mode) > tanstack
       "path": "components/forms/tanstack-forms/fields/CheckboxField.tsx",
     },
     {
-      "codeBytes": 13654,
+      "codeBytes": 14059,
       "language": "tsx",
       "name": "DateField.tsx",
       "path": "components/forms/tanstack-forms/fields/DateField.tsx",

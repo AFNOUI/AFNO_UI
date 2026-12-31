@@ -15,12 +15,21 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 const data = ${dataStr};
 
 export default function TooltipShortcutsExample() {
+  return (
+    <TooltipProvider>
+      <TooltipShortcutsContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipShortcutsContent() {
   return (
     <div className="flex flex-wrap items-center gap-2 p-4 border rounded-lg bg-muted/30">
       <Tooltip>

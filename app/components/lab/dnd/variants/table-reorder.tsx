@@ -247,7 +247,7 @@ export const tableReorderSnippet = `import { useRef, useState } from "react";
 import { GripVertical, Pencil } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone, useDndContext } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone, useDndContext } from "../../components/dnd";
 import { Switch } from "../../components/ui/switch";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -291,6 +291,14 @@ function ReorderRow({ row, index, collapsed, onToggle }: {
 }
 
 export default function TableRowReorder() {
+  return (
+    <DndProvider>
+      <TableRowReorderBoard />
+    </DndProvider>
+  );
+}
+
+function TableRowReorderBoard() {
   const [rows, setRows] = useState<TableRow[]>([
     { id: "owner", key: "owner", display: "OWNER", status: true, type: "System Default", usage: "—" },
     { id: "3pl", key: "3pl", display: "3PL", status: true, type: "System Default", usage: "—" },

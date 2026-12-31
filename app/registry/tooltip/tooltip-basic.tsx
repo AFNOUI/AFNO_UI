@@ -35,12 +35,21 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 const data = ${dataStr} as const;
 
 export default function TooltipBasicExample() {
+  return (
+    <TooltipProvider>
+      <TooltipBasicContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipBasicContent() {
   return (
     <div className="flex flex-wrap gap-4">
       <Tooltip>

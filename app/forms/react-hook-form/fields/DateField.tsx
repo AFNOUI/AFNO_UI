@@ -151,8 +151,10 @@ export function DateField({ config }: DateFieldProps) {
     [config, minDate, maxDate],
   );
 
-  // Calendar month navigation state
-  const [calMonth, setCalMonth] = useState<Date>(new Date());
+  // Calendar month navigation state. Set when the picker first opens, never during
+  // render: reading the clock while rendering breaks prerendering (Next cacheComponents).
+  const [calMonth, setCalMonth] = useState<Date | null>(null);
+  const shiftMonth = (next: (month: Date) => Date) => setCalMonth((prev) => next(prev ?? new Date()));
 
   // Auto-clear if linked date makes current value invalid
   useEffect(() => {
@@ -191,6 +193,7 @@ export function DateField({ config }: DateFieldProps) {
           field.onChange(d.toISOString());
         };
 
+        const viewMonth = calMonth ?? currentDate;
         const handleHourChange = (h: number) =>
           setTime(is12h ? to24Hour(h, ampm) : h, minutes, seconds);
         const handleAmPmChange = (period: "AM" | "PM") =>
@@ -204,7 +207,7 @@ export function DateField({ config }: DateFieldProps) {
                 {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
-            <Popover>
+            <Popover onOpenChange={(open) => open && setCalMonth((m) => m ?? new Date())}>
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
@@ -238,15 +241,15 @@ export function DateField({ config }: DateFieldProps) {
                         className="h-8 w-8"
                         type="button"
                         aria-label="Previous month"
-                        onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
+                        onClick={() => shiftMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1))}
                       >
                         <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                       </Button>
                       <div className="flex items-center gap-1">
                         <Select
                           dir={dir}
-                          value={String(calMonth.getMonth())}
-                          onValueChange={(v) => setCalMonth(prev => new Date(prev.getFullYear(), Number(v)))}
+                          value={viewMonth ? String(viewMonth.getMonth()) : undefined}
+                          onValueChange={(v) => shiftMonth((m) => new Date(m.getFullYear(), Number(v)))}
                         >
                           <SelectTrigger className="h-8 w-[110px] text-xs">
                             <SelectValue />
@@ -259,8 +262,8 @@ export function DateField({ config }: DateFieldProps) {
                         </Select>
                         <Select
                           dir={dir}
-                          value={String(calMonth.getFullYear())}
-                          onValueChange={(v) => setCalMonth(prev => new Date(Number(v), prev.getMonth()))}
+                          value={viewMonth ? String(viewMonth.getFullYear()) : undefined}
+                          onValueChange={(v) => shiftMonth((m) => new Date(Number(v), m.getMonth()))}
                         >
                           <SelectTrigger className="h-8 w-[80px] text-xs">
                             <SelectValue />
@@ -280,7 +283,7 @@ export function DateField({ config }: DateFieldProps) {
                         className="h-8 w-8"
                         type="button"
                         aria-label="Next month"
-                        onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
+                        onClick={() => shiftMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1))}
                       >
                         <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                       </Button>
@@ -289,7 +292,7 @@ export function DateField({ config }: DateFieldProps) {
                     <Calendar
                       dir={dir}
                       mode="single"
-                      month={calMonth}
+                      month={viewMonth}
                       onMonthChange={setCalMonth}
                       selected={currentDate}
                       onSelect={(date) => {

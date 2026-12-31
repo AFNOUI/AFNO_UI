@@ -133,7 +133,7 @@ export const filesSnippet = `import { useState } from "react";
 import { Folder, FolderOpen, FileText } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 interface FileItem { id: string; label: string; folderId: string | null }
 type FileDragData = { id: string } & Record<string, unknown>;
@@ -169,6 +169,14 @@ function FolderDrop({ id, name, count, onDrop }: { id: string; name: string; cou
 }
 
 export default function FileDrop() {
+  return (
+    <DndProvider>
+      <FileDropBoard />
+    </DndProvider>
+  );
+}
+
+function FileDropBoard() {
   const [files, setFiles] = useState<FileItem[]>([
     { id: "f1", label: "report.pdf", folderId: null },
     { id: "f2", label: "logo.png", folderId: null },
