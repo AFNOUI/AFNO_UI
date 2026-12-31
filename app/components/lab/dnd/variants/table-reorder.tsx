@@ -209,35 +209,39 @@ export function TableRowReorderDemo() {
           <span className="text-base leading-none">+</span> Add Value
         </Button>
       </div>
-      <div className="grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 border-y bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <div />
-        <div>Key</div>
-        <div>Display Value</div>
-        <div>Status</div>
-        <div>Type</div>
-        <div>Position</div>
-        <div>Usage</div>
-        <div>Actions</div>
-      </div>
-      <div {...zoneProps}>
-        {rows.map((row, i) => (
-          <TableReorderRow
-            key={row.id}
-            row={row}
-            index={i}
-            collapsed={showTarget && row.id === active?.data.id}
-            slotHeight={slotSize.height}
-            showSlot={showTarget && targetIndex === i}
-            onToggle={toggle}
-          />
-        ))}
-        {showTarget && targetIndex === rows.length && (
-          <div
-            aria-hidden
-            className="rounded-md border border-primary/60 bg-primary/10"
-            style={{ height: slotSize.height }}
-          />
-        )}
+      <div className="overflow-x-auto">
+        <div className="min-w-[640px]">
+          <div className="grid grid-cols-[28px_1.2fr_1.2fr_0.8fr_1fr_0.6fr_0.6fr_0.6fr] items-center gap-3 border-y bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div />
+            <div>Key</div>
+            <div>Display Value</div>
+            <div>Status</div>
+            <div>Type</div>
+            <div>Position</div>
+            <div>Usage</div>
+            <div>Actions</div>
+          </div>
+          <div {...zoneProps}>
+            {rows.map((row, i) => (
+              <TableReorderRow
+                key={row.id}
+                row={row}
+                index={i}
+                collapsed={showTarget && row.id === active?.data.id}
+                slotHeight={slotSize.height}
+                showSlot={showTarget && targetIndex === i}
+                onToggle={toggle}
+              />
+            ))}
+            {showTarget && targetIndex === rows.length && (
+              <div
+                aria-hidden
+                className="rounded-md border border-primary/60 bg-primary/10"
+                style={{ height: slotSize.height }}
+              />
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -326,16 +330,18 @@ function TableRowReorderBoard() {
   const showTarget = isOver && targetIndex !== null;
 
   return (
-    <div {...zoneProps} className="rounded-xl border bg-card">
-      {rows.map((row, i) => (
-        <div key={row.id}>
-          {showTarget && targetIndex === i && (
-            <div className="rounded-md border border-primary/60 bg-primary/10" style={{ height: slotSize.height }} />
-          )}
-          <ReorderRow row={row} index={i} collapsed={showTarget && row.id === activeData?.id}
-            onToggle={(id) => setRows((c) => c.map((r) => r.id === id ? { ...r, status: !r.status } : r))} />
-        </div>
-      ))}
+    <div className="overflow-x-auto rounded-xl border bg-card">
+      <div {...zoneProps} className="min-w-[640px]">
+        {rows.map((row, i) => (
+          <div key={row.id}>
+            {showTarget && targetIndex === i && (
+              <div className="rounded-md border border-primary/60 bg-primary/10" style={{ height: slotSize.height }} />
+            )}
+            <ReorderRow row={row} index={i} collapsed={showTarget && row.id === activeData?.id}
+              onToggle={(id) => setRows((c) => c.map((r) => r.id === id ? { ...r, status: !r.status } : r))} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

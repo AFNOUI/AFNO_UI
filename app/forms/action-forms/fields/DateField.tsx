@@ -143,7 +143,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
             type="button"
             variant="outline"
             className={cn(
-              "w-full ps-3 text-start font-normal",
+              "w-full justify-start ps-3 text-start font-normal",
               !cur && "text-muted-foreground",
             )}
             disabled={config.disabled}

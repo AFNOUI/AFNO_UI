@@ -13,7 +13,7 @@ export interface RegistryFile {
   category: 'core' | 'hook' | 'util' | 'field';
 }
 
-export const formRegistryGeneratedAt = '2026-12-31T05:16:38.327Z';
+export const formRegistryGeneratedAt = '2026-12-31T07:01:12.399Z';
 
 /**
  * Single source of truth for per-stack install metadata.
@@ -1836,7 +1836,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
             type="button"
             variant="outline"
             className={cn(
-              "w-full ps-3 text-start font-normal",
+              "w-full justify-start ps-3 text-start font-normal",
               !cur && "text-muted-foreground",
             )}
             disabled={config.disabled}
@@ -5492,7 +5492,7 @@ export function DateField({ config }: DateFieldProps) {
                     variant="outline"
                     aria-required={config.required || undefined}
                     className={cn(
-                      "w-full ps-3 text-start font-normal",
+                      "w-full justify-start ps-3 text-start font-normal",
                       !field.value && "text-muted-foreground"
                     )}
                     disabled={config.disabled}
@@ -9443,7 +9443,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                   type="button"
                   variant="outline"
                   className={cn(
-                    "w-full ps-3 text-start font-normal",
+                    "w-full justify-start ps-3 text-start font-normal",
                     !cur && "text-muted-foreground",
                   )}
                   disabled={config.disabled}
