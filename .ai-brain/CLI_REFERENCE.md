@@ -53,7 +53,7 @@ These attach to the root program and propagate to every sub-command.
 | `--dry-run` | Preview every write and every `npm/yarn/pnpm install` without touching disk or the package manager. Combine with any command. |
 | `--debug`   | Print stack traces, the registry fetch URLs, the detected package manager, and verbose write-skipped reasons. |
 | `--force`   | Overwrite managed files even when the user edited them locally. Required to re-bootstrap an already-initialized project with `init`. |
-| `-y`, `--yes` | Never stop to ask — for CI and scripts. Questions that ask whether to go ahead are answered yes (`transport`'s rewrite, `clean`'s confirmation, adding the theme to a `globals.css` that lacks it — merged, not replaced). Questions that would replace your work keep your version (edited engine/variant files, `clean`'s optional folders). On `add` / `update` only `--force` replaces edited files. Two exceptions are the confirmed action itself: `transport --yes` rewrites that variant's transport-owned files even if edited, and `clean --yes` deletes the UI folder. An engine file with **no** recorded hash (installed before tracking) is treated as CLI-owned and refreshed — the log says so. Works before or after the subcommand. |
+| `-y`, `--yes` | Never stop to ask — for CI and scripts. Questions that ask whether to go ahead are answered yes (`transport`'s rewrite, `clean`'s confirmation, adding the theme to a `globals.css` that lacks it — merged, not replaced, except an untouched create-next-app starter, which holds no work of yours and is replaced). Questions that would replace your work keep your version (edited engine/variant files, `clean`'s optional folders). On `add` / `update` only `--force` replaces edited files. Two exceptions are the confirmed action itself: `transport --yes` rewrites that variant's transport-owned files even if edited, and `clean --yes` deletes the UI folder. An engine file with **no** recorded hash (installed before tracking) is treated as CLI-owned and refreshed — the log says so. Works before or after the subcommand. |
 
 Without `--yes`, a command that must confirm (`transport`, `clean`) **refuses**
 in a non-interactive shell rather than guessing; every other prompt takes its
@@ -83,9 +83,9 @@ keep-your-file default.
 **What it does (in order):**
 
 1. Asserts `package.json` exists.
-2. Ensures Tailwind is installed (auto-detects Tailwind v4 vs v3 from `package.json`).
+2. Ensures Tailwind is installed (auto-detects Tailwind v4 vs v3 from `package.json`). When it is missing, installs `tailwindcss` + `@tailwindcss/postcss` and creates `postcss.config.mjs` (an existing PostCSS config is never edited — the log says what to add).
 3. Writes `afnoui.json` with auto-detected aliases.
-4. Confirms / writes `globals.css` with theme tokens (`@theme` block for v4, `:root` vars for v3).
+4. Confirms / writes `globals.css` with the AfnoUI theme tokens (`@theme` block for v4, `:root` vars for v3). "Already themed" means the AfnoUI tokens (`--primary`, plus `--color-primary` on v4) are present — any `@theme` / `:root` is not enough. With `--yes` the theme is merged into your file; an untouched create-next-app starter `globals.css` is replaced instead, because its own `--background` / `--foreground` would override the theme. A project whose theme is missing counts as partially initialized, so re-running `init --yes` repairs it.
 5. Generates `lib/utils.ts` with the `cn` helper.
 6. Fetches every entry from `index.json` and installs the matching UI primitive.
 7. If `--dnd` is set, also installs the Pointer DnD engine (`components/dnd/*` + `lucide-react`).
@@ -384,7 +384,8 @@ npx afnoui list variants --json | jq '.[] | select(startswith("charts/bar/"))'
 1. `cn` helper exists at `aliases.utils` path.
 2. A `globals.css` file is reachable from the project root.
 3. Tailwind directives are present (v4: `@import "tailwindcss"`; v3: `@tailwind`).
-4. Registry URL responds to `GET /index.json` within the circuit-breaker window.
+4. The AfnoUI theme tokens are present (without them every component renders unstyled; fix with `npx afnoui init --yes`).
+5. Registry URL responds to `GET /index.json` within the circuit-breaker window.
 
 **Exit code:** `0` (all green) or `1` (at least one check failed).
 

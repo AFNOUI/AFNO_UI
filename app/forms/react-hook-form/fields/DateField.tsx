@@ -216,7 +216,7 @@ export function DateField({ config }: DateFieldProps) {
                     variant="outline"
                     aria-required={config.required || undefined}
                     className={cn(
-                      "w-full ps-3 text-start font-normal",
+                      "w-full justify-start ps-3 text-start font-normal",
                       !field.value && "text-muted-foreground"
                     )}
                     disabled={config.disabled}

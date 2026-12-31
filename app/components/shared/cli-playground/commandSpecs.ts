@@ -533,7 +533,7 @@ export const CLI_COMMANDS: CliCommandSpec[] = [
         command: "doctor",
         label: "doctor",
         icon: Stethoscope,
-        tagline: "Health-check the project: Tailwind, globals.css, the cn helper, registry reachability.",
+        tagline: "Health-check the project: Tailwind, the AfnoUI theme in globals.css, the cn helper, registry reachability.",
         whenToUse:
             "Before running `add` in CI, or when an install behaved strangely and you want to know whether the project or the network is at fault.",
         whatItDoes: [

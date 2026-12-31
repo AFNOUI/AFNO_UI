@@ -90,7 +90,7 @@ const sprintBoard: KanbanTemplate = {
   complexity: "advanced",
   config: {
     title: "Sprint 24 — Q2 Kickoff",
-    subtitle: "WIP limits enforced per lane",
+    subtitle: "WIP limits flagged per lane",
     layout: "board",
     columns: [
       { id: "backlog", title: "Backlog", color: "muted" },
@@ -255,7 +255,7 @@ const denseBacklog: KanbanTemplate = {
   complexity: "expert",
   config: {
     title: "Engineering Backlog",
-    subtitle: "WIP limits enforced — drag to refine",
+    subtitle: "WIP limits flagged — drag to refine",
     layout: "board",
     columns: [
       { id: "backlog", title: "Backlog", color: "muted" },
