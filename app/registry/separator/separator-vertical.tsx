@@ -18,7 +18,7 @@ const icons: Record<string, React.ComponentType<React.SVGProps<SVGSVGElement>>> 
 
 export default function SeparatorVerticalExample() {
   return (
-    <div className="flex h-10 items-center space-x-4">
+    <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
       {buttons.map((btn, i) => {
         const Icon = icons[btn.icon];
         return (

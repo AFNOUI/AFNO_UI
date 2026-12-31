@@ -14,7 +14,7 @@ export function ScrollAreaBoth() {
       code={`const data = ${JSON.stringify(data, null, 2)};\n\n<ScrollArea><ScrollBar orientation="horizontal" /></ScrollArea>`}
       fullCode={code}
     >
-      <ScrollArea className="h-[200px] w-[350px] rounded-md border">
+      <ScrollArea className="h-[200px] w-full max-w-[350px] rounded-md border">
         <div className="p-4">
           <table className="w-[500px]">
             <thead>

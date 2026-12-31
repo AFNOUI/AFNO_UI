@@ -30,7 +30,7 @@ export function TreeExportTab({
     [config, tree, rendererSources, transport],
   );
 
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
   const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
   // transport opt-ins are additive on top of the engine deps (R-56)
   const npmInstall = `npm install ${[...TREE_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
@@ -59,7 +59,7 @@ export function TreeExportTab({
       <BuilderFilesPanel
         subject="tree"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
     </div>

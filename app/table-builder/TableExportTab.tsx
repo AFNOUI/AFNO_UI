@@ -83,7 +83,7 @@ export function TableExportTab({
     () => [...generated, ...sharedNeeded],
     [generated, sharedNeeded],
   );
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
   // A client-side table emits no services.ts, so the transport opt-ins would be
   // dependencies nothing imports. Report what the generated code actually needs.
   const hasDataLayer = generatesDataLayer(effectiveConfig, dataMode);
@@ -196,7 +196,7 @@ export function TableExportTab({
       <BuilderFilesPanel
         subject="table"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
     </div>

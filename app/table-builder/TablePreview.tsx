@@ -629,7 +629,7 @@ function SortableRow({
         })}
       </TableRow>
       {isExpanded && config.enableExpandableRows && (
-        <TableRow className="bg-muted/30 hover:bg-muted/30">
+        <TableRow className={cn("bg-muted/30 hover:bg-muted/30", isDragging && dndTable?.isDragging && "hidden")}>
           <TableCell
             colSpan={
               visibleCols.length +
@@ -851,18 +851,21 @@ function DndGhostRow({ index }: { index: number }) {
   );
 }
 
+/** `slots`: whether this layout renders ghost rows; without them the source row stays in place. */
 function DndTableBody({
-  enabled,
+  slots,
   rowIds,
   onMove,
+  enabled,
   colSpan,
   children,
 }: {
+  slots: boolean;
+  colSpan: number;
   enabled: boolean;
   rowIds: string[];
-  onMove: (rowId: string, toIndex: number) => void;
-  colSpan: number;
   children: React.ReactNode;
+  onMove: (rowId: string, toIndex: number) => void;
 }) {
   const handleDrop = useCallback(
     (result: DropResult<{ rowId: string }>) => {
@@ -889,7 +892,7 @@ function DndTableBody({
         ? hoverIndex + 1
         : hoverIndex;
   const shouldShowTarget =
-    isOver && targetIndex !== null && targetIndex !== activeIndex;
+    slots && isOver && targetIndex !== null && targetIndex !== activeIndex;
   const ctxValue = useMemo(
     () => ({
       isDragging: !!isDragging && shouldShowTarget,
@@ -1552,9 +1555,10 @@ function TablePreviewBody({
                     )}
                   </TableHeader>
                   <DndTableBody
+                    slots={!grouped}
+                    onMove={moveRow}
                     enabled={config.enableDnD}
                     rowIds={paged.map((r) => r.id as string)}
-                    onMove={moveRow}
                     colSpan={
                       visibleCols.length +
                       (config.enableDnD ? 1 : 0) +

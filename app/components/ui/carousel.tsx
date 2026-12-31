@@ -44,9 +44,10 @@ function useCarousel() {
 }
 
 const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & CarouselProps>(
-  ({ orientation = "horizontal", opts, setApi, plugins, className, children, ...props }, ref) => {
+  ({ orientation = "horizontal", opts, setApi, plugins, className, children, dir, ...props }, ref) => {
     const pageDirection = useDirection();
-    const direction = opts?.direction ?? pageDirection ?? "ltr";
+    const explicitDir = dir === "ltr" || dir === "rtl" ? dir : undefined;
+    const direction = opts?.direction ?? explicitDir ?? pageDirection ?? "ltr";
     const [carouselRef, api] = useEmblaCarousel(
       {
         ...opts,
@@ -92,6 +93,8 @@ const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
           : ["ArrowLeft", "ArrowRight"];
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const target = event.target as HTMLElement;
+        if (target.isContentEditable || target.closest("input, textarea, select")) return;
         if (event.key === prevKey) {
           event.preventDefault();
           scrollPrev();

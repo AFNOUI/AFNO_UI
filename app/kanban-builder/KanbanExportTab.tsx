@@ -33,7 +33,7 @@ export function KanbanExportTab({ config, cards, rendererSources }: Props) {
     [],
   );
   const allFiles = useMemo(() => [...generated, ...sharedNeeded], [generated, sharedNeeded]);
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
 
   if (config.columns.length === 0) {
     return (
@@ -78,7 +78,7 @@ export function KanbanExportTab({ config, cards, rendererSources }: Props) {
       <BuilderFilesPanel
         subject="board"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
 

@@ -89,7 +89,7 @@ function FilesPanel({
     return [...generated, ...shared, ...toolbar];
   }, [template, tree, transport]);
 
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
   const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
   const npmInstall = `npm install ${[...TREE_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
   // Declared in TREE_DEPENDENCIES but never surfaced until the shared install panel.
@@ -128,7 +128,7 @@ function FilesPanel({
       <BuilderFilesPanel
         subject="tree"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
 

@@ -12,9 +12,14 @@ const ScrollArea = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
 >(({ className, children, dir, ...props }, ref) => {
   const pageDir = useDirection();
+  const scrollsX = React.Children.toArray(children).some(
+    (child) => React.isValidElement<{ orientation?: string }>(child) && child.type === ScrollBar && child.props.orientation === "horizontal",
+  );
   return (
     <ScrollAreaPrimitive.Root ref={ref} dir={dir ?? pageDir} className={cn("relative overflow-hidden", className)} {...props}>
-      <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] [&>div]:block!">{children}</ScrollAreaPrimitive.Viewport>
+      <ScrollAreaPrimitive.Viewport className={cn("h-full w-full rounded-[inherit]", !scrollsX && "[&>div]:block!")}>
+        {children}
+      </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>

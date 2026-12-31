@@ -774,7 +774,7 @@ export const tableTemplates: Record<string, TableTemplate> = {
     config: {
       ...defaultBase,
       title: "Financial Performance",
-      description: "Pinned ID column, sticky actions on the right, grouped numeric headers.",
+      description: "Pinned ID column, sticky actions at the end, grouped numeric headers.",
       enableRowSelection: true,
       enableExport: true,
       enableColumnFilters: true,

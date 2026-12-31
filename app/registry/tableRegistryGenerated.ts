@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-12-30T16:38:39.365Z";
+export const tableRegistryGeneratedAt = "2026-12-31T03:37:04.775Z";
 
 export const tableInstall = {
   "npmDependencies": [
@@ -681,7 +681,7 @@ function SortableRow({
         })}
       </TableRow>
       {isExpanded && config.enableExpandableRows && (
-        <TableRow className="bg-muted/30 hover:bg-muted/30">
+        <TableRow className={cn("bg-muted/30 hover:bg-muted/30", isDragging && dndTable?.isDragging && "hidden")}>
           <TableCell
             colSpan={
               visibleCols.length +
@@ -903,18 +903,21 @@ function DndGhostRow({ index }: { index: number }) {
   );
 }
 
+/** \`slots\`: whether this layout renders ghost rows; without them the source row stays in place. */
 function DndTableBody({
-  enabled,
+  slots,
   rowIds,
   onMove,
+  enabled,
   colSpan,
   children,
 }: {
+  slots: boolean;
+  colSpan: number;
   enabled: boolean;
   rowIds: string[];
-  onMove: (rowId: string, toIndex: number) => void;
-  colSpan: number;
   children: React.ReactNode;
+  onMove: (rowId: string, toIndex: number) => void;
 }) {
   const handleDrop = useCallback(
     (result: DropResult<{ rowId: string }>) => {
@@ -941,7 +944,7 @@ function DndTableBody({
         ? hoverIndex + 1
         : hoverIndex;
   const shouldShowTarget =
-    isOver && targetIndex !== null && targetIndex !== activeIndex;
+    slots && isOver && targetIndex !== null && targetIndex !== activeIndex;
   const ctxValue = useMemo(
     () => ({
       isDragging: !!isDragging && shouldShowTarget,
@@ -1604,9 +1607,10 @@ function TablePreviewBody({
                     )}
                   </TableHeader>
                   <DndTableBody
+                    slots={!grouped}
+                    onMove={moveRow}
                     enabled={config.enableDnD}
                     rowIds={paged.map((r) => r.id as string)}
-                    onMove={moveRow}
                     colSpan={
                       visibleCols.length +
                       (config.enableDnD ? 1 : 0) +
@@ -4473,6 +4477,31 @@ function measureZone(zoneEl: HTMLElement): ZoneLayout {
 }
 
 /**
+ * The cached layout once items were added mid-drag (e.g. a column loading more).
+ * Appended items in a vertical list are placed after the last known one with the
+ * list's own gap, so a placeholder shown now can't skew them; else re-measure.
+ */
+function refreshLayout(zoneEl: HTMLElement, layout: ZoneLayout, axis: "x" | "y" | "grid"): ZoneLayout {
+  const items = getZoneItems(zoneEl);
+  const known = layout.items.length;
+  if (items.length === known && items.every((el, i) => el === layout.items[i])) return layout;
+  const appended = axis === "y" && known > 0 && items.length > known && layout.items.every((el, i) => el === items[i]);
+  if (!appended) return measureZone(zoneEl);
+  const fresh = measureZone(zoneEl);
+  const old = layout.offsets;
+  let gap = 0;
+  for (let i = known - 1; i > 0; i -= 1) {
+    if (old[i].height > 0 && old[i - 1].height > 0) {
+      gap = Math.max(0, old[i].y - (old[i - 1].y + old[i - 1].height));
+      break;
+    }
+  }
+  const last = old[known - 1];
+  const shift = last.y + last.height + gap - fresh.offsets[known].y;
+  return { items, offsets: [...old, ...fresh.offsets.slice(known).map((o) => ({ ...o, y: o.y + shift }))] };
+}
+
+/**
  * Sibling slots from the layout measured when the drag first entered the zone,
  * so placeholders reflowing the zone can't move the target under a still pointer.
  */
@@ -4531,9 +4560,11 @@ function edgeIndex(slots: Slot[], x: number, y: number, axis: "x" | "y" | "grid"
   if (slots.length === 0) return 0;
   const first = slots[0].rect;
   const last = slots[slots.length - 1].rect;
-  if (y < first.top) return 0;
-  if (y > last.bottom) return slots.length;
-  if (axis === "y" || last.top >= first.bottom) return null;
+  if (axis !== "x") {
+    if (y < first.top) return 0;
+    if (y > last.bottom) return slots.length;
+    if (axis === "y" || last.top >= first.bottom) return null;
+  }
   if (isRtl ? x > first.right : x < first.left) return 0;
   if (isRtl ? x < last.left : x > last.right) return slots.length;
   return null;
@@ -4588,6 +4619,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
   const activeRef = useRef<DragSnapshot | null>(null);
   const hoverRef = useRef<HoverState | null>(null);
   const dropZoneCacheRef = useRef<{ zone: ZoneRegistration; rect: DOMRect } | null>(null);
+  const rehoverRef = useRef<(() => void) | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
   useEffect(() => { hoverRef.current = hover; }, [hover]);
@@ -4649,6 +4681,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
         if (dy !== 0) scrollBy(yTarget, 0, dy);
         if (dx !== 0) scrollBy(xTarget, dx, 0);
       }
+      if (dx !== 0 || dy !== 0) rehoverRef.current?.();
       rafId = requestAnimationFrame(tick);
     };
 
@@ -4703,12 +4736,10 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
 
     let dropped = false;
     const layouts = new Map<HTMLElement, ZoneLayout>();
-    const slotsOf = (zoneEl: HTMLElement): Slot[] => {
-      let layout = layouts.get(zoneEl);
-      if (!layout) {
-        layout = measureZone(zoneEl);
-        layouts.set(zoneEl, layout);
-      }
+    const slotsOf = (zoneEl: HTMLElement, axis: "x" | "y" | "grid"): Slot[] => {
+      const cached = layouts.get(zoneEl);
+      const layout = cached ? refreshLayout(zoneEl, cached, axis) : measureZone(zoneEl);
+      if (layout !== cached) layouts.set(zoneEl, layout);
       return visibleSlots(zoneEl, layout);
     };
 
@@ -4716,11 +4747,17 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const next: DragSnapshot = { ...snap, clientX: event.clientX, clientY: event.clientY };
       activeRef.current = next;
       setOverlay((prev) => (prev ? { ...prev, x: event.clientX, y: event.clientY } : prev));
+      updateHover(next);
+    };
+    rehoverRef.current = () => {
+      if (activeRef.current) updateHover(activeRef.current);
+    };
 
+    function updateHover(next: DragSnapshot) {
       // A handle at the item's edge can leave the pointer outside the zone its centre is over.
       const dragCenter = getDragCenter(next);
       const found =
-        findZoneAt(event.clientX, event.clientY, next) ?? findZoneAt(dragCenter.x, dragCenter.y, next);
+        findZoneAt(next.clientX, next.clientY, next) ?? findZoneAt(dragCenter.x, dragCenter.y, next);
       dropZoneCacheRef.current = found;
 
       if (!found) {
@@ -4735,18 +4772,19 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const axis = (zoneAxis === "x" ? "x" : zoneAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
       const sourceIndex = found.zone.getItemIndex?.(next) ?? undefined;
       const prevHover = hoverRef.current;
-      const slots = slotsOf(found.zone.element);
+      const slots = slotsOf(found.zone.element, axis);
       const index =
-        edgeIndex(slots, event.clientX, event.clientY, axis, isRtlZone(found.zone.element, axis)) ??
+        edgeIndex(slots, next.clientX, next.clientY, axis, isRtlZone(found.zone.element, axis)) ??
         resolveDropIndex(found.zone.element, slots, dragCenter.x, dragCenter.y, axis);
       const nextHover: HoverState = { zoneId: found.zone.id, index, sourceIndex };
       if (!prevHover || prevHover.zoneId !== nextHover.zoneId || prevHover.index !== nextHover.index || prevHover.sourceIndex !== nextHover.sourceIndex) {
         hoverRef.current = nextHover;
         setHover(nextHover);
       }
-    };
+    }
 
     const cleanup = () => {
+      rehoverRef.current = null;
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
       window.removeEventListener("pointercancel", handleCancel);
@@ -4781,7 +4819,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
           const cAxis = cache.zone.axis;
           const axis = (cAxis === "x" ? "x" : cAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
           const center = getDragCenter(finalSnap);
-          index = resolveDropIndex(cache.zone.element, slotsOf(cache.zone.element), center.x, center.y, axis);
+          index = resolveDropIndex(cache.zone.element, slotsOf(cache.zone.element, axis), center.x, center.y, axis);
         }
         try {
           cache.zone.onDrop({

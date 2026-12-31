@@ -14,7 +14,7 @@ export function ScrollAreaChat() {
       code={`const messages = ${JSON.stringify(data, null, 2)};\n\n<ScrollArea>...`}
       fullCode={code}
     >
-      <Card className="w-[350px]">
+      <Card className="w-full max-w-[350px]">
         <CardHeader className="border-b">
           <CardTitle className="text-base flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-green-500" />

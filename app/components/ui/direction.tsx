@@ -53,7 +53,7 @@ const noSubscription = () => () => {};
 function readDir(from: Element | null): Direction | undefined {
   let host = (from ?? document.documentElement).closest("[dir]");
   while (host) {
-    const value = host.getAttribute("dir")?.trim().toLowerCase();
+    const value = host.getAttribute("dir")?.toLowerCase();
     if (value === "rtl" || value === "ltr") return value;
     if (value === "auto") return getComputedStyle(host).direction === "rtl" ? "rtl" : "ltr";
     host = host.parentElement?.closest("[dir]") ?? null;
