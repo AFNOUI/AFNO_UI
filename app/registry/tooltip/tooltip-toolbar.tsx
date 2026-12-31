@@ -39,12 +39,21 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 
 const data = ${dataStr};
 
 export default function TooltipToolbarExample() {
+  return (
+    <TooltipProvider>
+      <TooltipToolbarContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipToolbarContent() {
   return (
     <div className="flex items-center gap-1 p-2 border rounded-lg bg-muted/30">
       <Tooltip>

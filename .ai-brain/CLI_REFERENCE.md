@@ -64,7 +64,7 @@ keep-your-file default.
 | Command | Purpose | Key flags |
 |---|---|---|
 | `init` | Scaffold `afnoui.json`, install Tailwind + base UI primitives + globals.css | `--dnd`, `--force`, `--dry-run` |
-| `add [components...]` | Install one or more base components and/or variant bundles | `--stack`, `--react-hook-form`, `--tanstack`, `--action`, `--static`, `--axios`, `--tanstack-query` |
+| `add [components...]` | Install one or more base components and/or variant bundles | `--stack`, `--react-hook-form`, `--tanstack`, `--action`, `--static`, `--no-static`, `--axios`, `--tanstack-query` |
 | `form init` | Install shared form types + ONE stack (RHF / TanStack / Action) | `--stack`, `--react-hook-form`, `--tanstack`, `--action` |
 | `table init` · `kanban init` · `tree init` · `dnd init` | Install that engine's shared files + deps, no variant (one factory: `commands/system.ts`) | (global only) |
 | `chart init` | Install `chart-primitives` + every `charts-*` type | (global only) |
@@ -203,8 +203,12 @@ Pass either `--stack` or one boolean flag. Both together must agree (`--stack ta
 |---|---|
 | _(none)_ | JSON Config — a `formConfig.ts` field array + generic `<ReactHookForm config={...}/>` that reads it at runtime (default) |
 | `--static` | Static JSX — each field hand-unrolled as literal JSX in the page component; no `formConfig.ts`, no runtime dispatcher |
+| `--no-static` | Back to JSON Config after a `--static` install |
 
 Falls back to the JSON Config version (with a warning) if a variant ships no static bundle for the requested stack.
+
+A form's stack and mode are recorded per variant and kept on a later plain
+`add` (the log says so) — a stack flag or `--static` / `--no-static` changes them.
 
 **Examples:**
 
@@ -421,7 +425,7 @@ npx afnoui diagnose
 
 **Safety:** `package.json` dependencies are NEVER auto-uninstalled. A kept form folder that sits inside a removed one (e.g. `aliases.forms` under `components/ui`) is preserved, and the walk never follows a symlink out of the project.
 
-**`--dry-run`:** prints what would be removed and kept, deletes nothing (including `afnoui.json`).
+**`--dry-run`:** prints what would be removed and kept, deletes nothing (including `afnoui.json`). Needs no confirmation, so it also runs in a non-interactive shell (prompts take their `--yes` answers).
 
 **Unattended:** with `--yes`, steps 1 and 4 run without asking and steps 2–3
 **keep** those folders (their default). Without `--yes` in a non-interactive

@@ -175,7 +175,7 @@ export const treeSnippet = `import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { useDraggable, useDropZone } from "../../components/dnd";
+import { DndProvider, useDraggable, useDropZone } from "../../components/dnd";
 
 interface TreeNode { id: string; label: string; children?: TreeNode[] }
 type NodeDragData = { id: string; parentId: string } & Record<string, unknown>;
@@ -219,6 +219,14 @@ function Branch({ nodes, parentId, onReorder }: {
 }
 
 export default function TreeReorder() {
+  return (
+    <DndProvider>
+      <TreeReorderBoard />
+    </DndProvider>
+  );
+}
+
+function TreeReorderBoard() {
   const [tree, setTree] = useState<TreeNode>({
     id: "root", label: "Root",
     children: [

@@ -99,7 +99,10 @@ export function DateField({ config }: { config: DateFieldConfig }) {
     () => generateYears(fromYear, toYear),
     [fromYear, toYear],
   );
-  const [calMonth, setCalMonth] = useState<Date>(new Date());
+  // Set when the picker first opens, never during render: reading the clock while
+  // rendering breaks prerendering (Next cacheComponents).
+  const [calMonth, setCalMonth] = useState<Date | null>(null);
+  const shiftMonth = (next: (month: Date) => Date) => setCalMonth((prev) => next(prev ?? new Date()));
 
   const minDateFieldName = config.minDateField;
   const maxDateFieldName = config.maxDateField;
@@ -130,6 +133,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
         const is12h = timeFormat === "12h";
         const displayHour = is12h ? hours % 12 || 12 : hours;
         const ampm: "AM" | "PM" = hours >= 12 ? "PM" : "AM";
+        const viewMonth = calMonth ?? cur;
         const setTime = (h: number, m: number, s: number) => {
           const n = new Date(cur ?? new Date());
           n.setHours(h, m, s, 0);
@@ -145,7 +149,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                 {config.label}
               </FieldLabel>
             )}
-            <Popover>
+            <Popover onOpenChange={(open) => open && setCalMonth((m) => m ?? new Date())}>
               <PopoverTrigger asChild>
                 <Button
                   {...a11y.controlProps}
@@ -179,7 +183,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                         type="button"
                         aria-label="Previous month"
                         onClick={() =>
-                          setCalMonth(
+                          shiftMonth(
                             (p) => new Date(p.getFullYear(), p.getMonth() - 1),
                           )
                         }
@@ -189,9 +193,9 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                       <div className="flex items-center gap-1">
                         <Select
                           dir={dir}
-                          value={String(calMonth.getMonth())}
+                          value={viewMonth ? String(viewMonth.getMonth()) : undefined}
                           onValueChange={(v) =>
-                            setCalMonth(
+                            shiftMonth(
                               (p) => new Date(p.getFullYear(), Number(v)),
                             )
                           }
@@ -213,9 +217,9 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                         </Select>
                         <Select
                           dir={dir}
-                          value={String(calMonth.getFullYear())}
+                          value={viewMonth ? String(viewMonth.getFullYear()) : undefined}
                           onValueChange={(v) =>
-                            setCalMonth(
+                            shiftMonth(
                               (p) => new Date(Number(v), p.getMonth()),
                             )
                           }
@@ -245,7 +249,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                         type="button"
                         aria-label="Next month"
                         onClick={() =>
-                          setCalMonth(
+                          shiftMonth(
                             (p) => new Date(p.getFullYear(), p.getMonth() + 1),
                           )
                         }
@@ -256,7 +260,7 @@ export function DateField({ config }: { config: DateFieldConfig }) {
                     <Calendar
                       dir={dir}
                       mode="single"
-                      month={calMonth}
+                      month={viewMonth}
                       onMonthChange={setCalMonth}
                       selected={cur}
                       onSelect={(d) => {

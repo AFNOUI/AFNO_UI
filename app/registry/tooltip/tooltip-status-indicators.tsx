@@ -35,11 +35,20 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  TooltipProvider,
 } from "@/components/ui/tooltip";
 
 const data = ${dataStr};
 
 export default function TooltipStatusIndicatorsExample() {
+  return (
+    <TooltipProvider>
+      <TooltipStatusIndicatorsContent />
+    </TooltipProvider>
+  );
+}
+
+function TooltipStatusIndicatorsContent() {
   return (
     <div className="flex items-center gap-6 p-4">
       <Tooltip>
