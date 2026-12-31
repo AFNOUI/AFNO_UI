@@ -4,13 +4,14 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type RadarVariant = "default" | "filled" | "dots" | "multi" | "rounded" | "glow";
 
 export function RadarChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: RadarVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
@@ -21,10 +22,8 @@ export function RadarChart({
   const n = data.length;
   const angleStep = (Math.PI * 2) / n;
 
-  const getPoint = (i: number, val: number) => ({
-    x: cx + (val / max) * r * Math.cos(angleStep * i - Math.PI / 2),
-    y: cy + (val / max) * r * Math.sin(angleStep * i - Math.PI / 2),
-  });
+  const getPoint = (i: number, val: number) =>
+    polarPoint(cx, cy, (val / max) * r, angleStep * i - Math.PI / 2);
 
   const dataPoints = data.map((d, i) => getPoint(i, d.value));
   const polygon = dataPoints.map(p => `${p.x},${p.y}`).join(" ");

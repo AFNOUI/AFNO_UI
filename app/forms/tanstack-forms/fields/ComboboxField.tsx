@@ -5,6 +5,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ComboboxFieldConfig } from "@/forms/types/types";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 
 import { Button } from "@/components/ui/button";
 import { FieldDescription, FieldError, FieldLabel, normalizeFieldErrors, useFieldA11y } from "@/components/ui/form-primitives";
@@ -15,6 +16,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
   const { form } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   return (
     <form.Field name={config.name}>
@@ -29,7 +31,7 @@ export function ComboboxField({ config }: { config: ComboboxFieldConfig }) {
                 <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-full p-0" align="start">
+            <PopoverContent dir={dir} className="w-full p-0" align="start">
               <Command>
                 <CommandInput placeholder={config.searchPlaceholder || "Search..."} />
                 <CommandList>

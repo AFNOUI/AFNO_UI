@@ -2,6 +2,7 @@ import type { FormConfig } from "@/forms/types/types";
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
 import { formTransportProviderWiring } from "../transportProvider";
+import { formDirectionWiring } from "../directionProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -15,6 +16,7 @@ export function generateStaticAction(config: FormConfig, transport: TransportCho
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
   const provider = formTransportProviderWiring(transport, "    ");
+  const direction = formDirectionWiring(config.dir);
 
   const imports = [
     `import { useState, useCallback } from "react";`,
@@ -26,6 +28,7 @@ export function generateStaticAction(config: FormConfig, transport: TransportCho
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/action-forms/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
     ...provider.imports,
+    ...direction.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -106,7 +109,7 @@ export default function MyFormPage() {
   };
 
   return (
-    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
+    ${direction.open}${provider.open}<div className="container mx-auto py-8 max-w-3xl">
       <ActionFormProvider value={{ values, errors, setValue, setValues, watch }}>
         <form onSubmit={handleSubmit} className="space-y-6">
           {globalError && (
@@ -126,7 +129,7 @@ ${sectionsJSX}
             </Button>
         </form>
       </ActionFormProvider>
-    </div>${provider.close}
+    </div>${provider.close}${direction.close}
   );
 }
 `;

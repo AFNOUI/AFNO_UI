@@ -84,7 +84,6 @@ const sharedBase: Omit<TableBuilderConfig, "title" | "description" | "columns"> 
   sortMode: "client",
   paginationMode: "client",
   apiEndpoint: "",
-  direction: "ltr",
   density: "comfortable",
 };
 

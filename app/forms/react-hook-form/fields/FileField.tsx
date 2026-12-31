@@ -106,7 +106,7 @@ export function FileField({ config }: FileFieldProps) {
 
         return (
           <FormItem className={config.className}>
-            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+            {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
             <FormControl>
               <div className="space-y-4">
                 {/* The real <input> is hidden, so the drop zone is the keyboard

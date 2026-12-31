@@ -1,10 +1,17 @@
+"use client";
+
 import * as React from "react";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+import { useDirection } from "@/components/ui/direction";
+
+function DropdownMenu({ dir, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const pageDir = useDirection();
+  return <DropdownMenuPrimitive.Root dir={dir ?? pageDir} {...props} />;
+}
 const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;

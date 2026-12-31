@@ -22,7 +22,7 @@ const data = ${dataStr};
 
 export default function TooltipShortcutsExample() {
   return (
-    <div className="flex items-center gap-2 p-4 border rounded-lg bg-muted/30">
+    <div className="flex flex-wrap items-center gap-2 p-4 border rounded-lg bg-muted/30">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button size="sm" variant="outline">

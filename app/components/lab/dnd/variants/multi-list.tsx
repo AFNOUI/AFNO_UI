@@ -218,6 +218,19 @@ interface Item { id: string; label: string }
 type TransferDragData = { id: string; fromList: string } & Record<string, unknown>;
 type TransferZoneData = { list: string } & Record<string, unknown>;
 
+function TransferItem({ listId, item }: { listId: string; item: Item }) {
+  const { dragProps, isDragging } = useDraggable<TransferDragData>({
+    id: \`\${listId}:\${item.id}\`,
+    data: { id: item.id, fromList: listId },
+    preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{item.label}</div>,
+  });
+  return (
+    <div {...dragProps} className={cn("rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
+      {item.label}
+    </div>
+  );
+}
+
 function TransferList({ id, title, items, onDrop }: {
   id: string; title: string; items: Item[];
   onDrop: (itemId: string, fromList: string, index: number) => void;
@@ -234,21 +247,9 @@ function TransferList({ id, title, items, onDrop }: {
       <div {...zoneProps}
         className={cn("min-h-[180px] space-y-2 rounded-lg border-2 border-dashed p-3",
           isOver ? "border-primary bg-primary/5" : "border-border bg-muted/20")}>
-        {items.map((item, i) => {
-          const Drag = () => {
-            const { dragProps, isDragging } = useDraggable<TransferDragData>({
-              id: \`\${id}:\${item.id}\`,
-              data: { id: item.id, fromList: id },
-              preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{item.label}</div>,
-            });
-            return (
-              <div {...dragProps} className={cn("rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
-                {item.label}
-              </div>
-            );
-          };
-          return <div key={item.id} style={getItemSlotStyle(i)}><Drag /></div>;
-        })}
+        {items.map((item, i) => (
+          <div key={item.id} style={getItemSlotStyle(i)}><TransferItem listId={id} item={item} /></div>
+        ))}
       </div>
     </div>
   );

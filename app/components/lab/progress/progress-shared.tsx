@@ -187,7 +187,7 @@ export function StepProgress({ currentStep, totalSteps }: { currentStep: number;
           {i < totalSteps - 1 && (
             <div
               className={cn(
-                "w-12 h-1 mx-1 rounded transition-all",
+                "w-8 sm:w-12 h-1 mx-1 rounded transition-all",
                 i < currentStep ? "bg-primary" : "bg-muted"
               )}
             />

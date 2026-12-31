@@ -53,7 +53,7 @@ const VARIANTS: FormVariantEntry[] = [
 
 type SubmissionEntry = { data: Record<string, unknown>; at: Date };
 
-export function FormsVariantsSwitcher() {
+export function FormsVariantsSwitcher({ dir }: { dir?: FormConfig["dir"] }) {
   const [activeKey, setActiveKey] = useState("job");
   const [library, setLibrary] = useState<FormsCodePanelLibrary>("rhf");
   const [transport, setTransport] = useState<TransportChoice>(DEFAULT_TRANSPORT);
@@ -61,10 +61,12 @@ export function FormsVariantsSwitcher() {
   const [submissions, setSubmissions] = useState<Record<string, SubmissionEntry>>({});
 
   const active = VARIANTS.find((v) => v.key === activeKey) ?? VARIANTS[0];
+  // The header's RTL switch applies to the live form and the generated code alike.
+  const formConfig = useMemo<FormConfig>(() => ({ ...active.formConfig, dir }), [active.formConfig, dir]);
 
   const pageSource = useMemo(
-    () => generatePageComponentCode(active.formConfig, "compile-time", [], library, implementationMode),
-    [active.formConfig, library, implementationMode],
+    () => generatePageComponentCode(formConfig, "compile-time", [], library, implementationMode),
+    [formConfig, library, implementationMode],
   );
 
   const currentSubmission = activeKey ? submissions[activeKey] : undefined;
@@ -87,7 +89,7 @@ export function FormsVariantsSwitcher() {
         return (
           <TanstackForm
             key={formMountKey}
-            config={active.formConfig}
+            config={formConfig}
             schema={active.schema}
             onSubmit={handleSubmit}
           />
@@ -96,7 +98,7 @@ export function FormsVariantsSwitcher() {
         return (
           <ActionForm
             key={formMountKey}
-            config={active.formConfig}
+            config={formConfig}
             schema={active.schema}
             onSubmit={handleSubmit}
           />
@@ -106,7 +108,7 @@ export function FormsVariantsSwitcher() {
           <ReactHookForm
             key={formMountKey}
             onSubmit={handleSubmit}
-            config={active.formConfig}
+            config={formConfig}
             schema={active.schema as ReactHookFormZodSchema}
           />
         );
@@ -160,7 +162,7 @@ export function FormsVariantsSwitcher() {
         <FormsCodePanel
           code={pageSource}
           library={library}
-          config={active.formConfig}
+          config={formConfig}
           implementationMode={implementationMode}
           exportedSchemaCode={active.exportedSchemaCode}
           transport={transport}

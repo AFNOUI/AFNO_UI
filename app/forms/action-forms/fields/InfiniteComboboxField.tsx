@@ -6,6 +6,7 @@ import type { InfiniteComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionForSingle } from "@/forms/utils/watchPopulate";
 
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
 
@@ -34,6 +35,7 @@ export function InfiniteComboboxField({
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const v = values[config.name] as string;
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
 
   const {
@@ -86,7 +88,7 @@ export function InfiniteComboboxField({
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-full p-0" align="start">
+        <PopoverContent dir={dir} className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}

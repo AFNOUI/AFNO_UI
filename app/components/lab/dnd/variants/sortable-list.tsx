@@ -131,12 +131,10 @@ export function SortableListDemo() {
           animated={animationsEnabled}
         />
       )}
-      {!active && (
-        <p className="text-xs text-muted-foreground">
-          Drag any row to reorder. Cards shift to make room at the drop
-          position.
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        Drag any row to reorder. Cards shift to make room at the drop
+        position.
+      </p>
     </div>
   );
 }

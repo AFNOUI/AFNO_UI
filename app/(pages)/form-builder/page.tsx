@@ -83,8 +83,10 @@ export default function FormBuilder() {
 
   const workspace = useBuilderWorkspace<FormDraft>({
     id: "form",
-    deps: [formConfig, currentLayout, selectedTemplateKey],
-    snapshot: () => ({ config: formConfig, layout: currentLayout, templateKey: selectedTemplateKey }),
+    value: useMemo(
+      () => ({ config: formConfig, layout: currentLayout, templateKey: selectedTemplateKey }),
+      [formConfig, currentLayout, selectedTemplateKey],
+    ),
     label: workspaceLabel,
     // Picking a different template is starting over, so the saved build you
     // had open is released rather than left open to a stray Update.
@@ -373,7 +375,7 @@ export default function FormBuilder() {
               {/* Form Settings Bar */}
               <Card className="mt-4 border-border">
                 <CardContent className="py-3 px-4">
-                  <div className="grid md:grid-cols-4 gap-3 items-end">
+                  <div className="grid md:grid-cols-5 gap-3 items-end">
                     <div className="space-y-1">
                       <Label className="text-xs">Form Title</Label>
                       <Input value={formConfig.title || ""} onChange={(e) => updateFormConfig({ title: e.target.value })} className="h-8 text-sm" />
@@ -392,6 +394,14 @@ export default function FormBuilder() {
                       <Tooltip>
                         <TooltipTrigger asChild><HelpCircle className="h-3 w-3 text-muted-foreground cursor-help" /></TooltipTrigger>
                         <TooltipContent side="top" className="max-w-[200px]"><p className="text-xs">Adds a &quot;Reset&quot; button next to Submit.</p></TooltipContent>
+                      </Tooltip>
+                    </div>
+                    <div className="flex items-center gap-2 h-8">
+                      <Switch id="formRtl" checked={formConfig.dir === "rtl"} onCheckedChange={(checked) => updateFormConfig({ dir: checked ? "rtl" : undefined })} />
+                      <Label htmlFor="formRtl" className="text-xs">Right-to-left</Label>
+                      <Tooltip>
+                        <TooltipTrigger asChild><HelpCircle className="h-3 w-3 text-muted-foreground cursor-help" /></TooltipTrigger>
+                        <TooltipContent side="top" className="max-w-[220px]"><p className="text-xs">Lays the form out right-to-left (Arabic, Hebrew…). Off inherits the page&apos;s direction.</p></TooltipContent>
                       </Tooltip>
                     </div>
                   </div>

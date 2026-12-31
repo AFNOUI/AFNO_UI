@@ -38,7 +38,13 @@ export function ChartVariantGallery<
   source: ChartVariantSource<V, D>;
   component: ChartComponent<V, D>;
 }) {
-  const [direction, setDirection] = useState<Direction>("ltr");
+  // Unset follows the page's direction; LTR/RTL force one.
+  const [direction, setDirection] = useState<Direction | undefined>(undefined);
+  const options: { label: string; value: Direction | undefined }[] = [
+    { label: "Auto", value: undefined },
+    { label: "LTR", value: "ltr" },
+    { label: "RTL", value: "rtl" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -47,22 +53,17 @@ export function ChartVariantGallery<
           Switch direction for RTL/LTR rendering.
         </p>
         <div className="flex gap-1">
-          <Button
-            size="sm"
-            variant={direction === "ltr" ? "default" : "outline"}
-            onClick={() => setDirection("ltr")}
-            className="h-7 text-xs"
-          >
-            LTR
-          </Button>
-          <Button
-            size="sm"
-            variant={direction === "rtl" ? "default" : "outline"}
-            onClick={() => setDirection("rtl")}
-            className="h-7 text-xs"
-          >
-            RTL
-          </Button>
+          {options.map((option) => (
+            <Button
+              key={option.label}
+              size="sm"
+              variant={direction === option.value ? "default" : "outline"}
+              onClick={() => setDirection(option.value)}
+              className="h-7 text-xs"
+            >
+              {option.label}
+            </Button>
+          ))}
         </div>
       </div>
 

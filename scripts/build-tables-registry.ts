@@ -84,6 +84,7 @@ const TABLE_INSTALL = {
     "collapsible",
     "dialog",
     "use-toast",
+    "direction",
   ],
   /**
    * Kept for registry-shape back-compat. All engine peers are now unconditional and

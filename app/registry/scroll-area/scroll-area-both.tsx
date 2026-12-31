@@ -11,7 +11,7 @@ const data = ${dataStr};
 
 export default function ScrollAreaBothExample() {
   return (
-    <ScrollArea className="h-[200px] w-[350px] rounded-md border">
+    <ScrollArea className="h-[200px] w-full max-w-[350px] rounded-md border">
       <div className="p-4">
         <table className="w-[500px]">
           <thead>

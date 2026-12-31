@@ -122,7 +122,7 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
         willChange: "transform",
       };
     },
-    [active, animationsEnabled, axis, hover, hoverIndex, id, isOver],
+    [active, animationsEnabled, axis, hover, hoverIndex, isOver],
   );
 
   /** Size of the "ghost slot" placeholder rendered at the insertion point. */

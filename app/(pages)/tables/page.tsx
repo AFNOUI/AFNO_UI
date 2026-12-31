@@ -5,7 +5,7 @@ import { useState, useMemo } from "react";
 
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-// import { Switch } from "@/components/ui/switch"; // RTL disabled for now
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -15,6 +15,7 @@ import { VariantPicker } from "@/components/shared/VariantPicker";
 import {
   BuilderFilesPanel,
   BuilderInstallPanel,
+  isFile,
   type ConfigStep,
 } from "@/components/shared/builder-export";
 import {
@@ -105,8 +106,8 @@ function CodePanel({ variantKey }: { variantKey: string }) {
     () => getDependencyReport(effectiveConfig, effectiveTransport),
     [effectiveConfig, effectiveTransport],
   );
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
 
   // Rendered as the panel's first config step (same mechanism as the form
   // gallery's stack/implementation-mode pickers) instead of a standalone card
@@ -205,7 +206,7 @@ function CodePanel({ variantKey }: { variantKey: string }) {
       <BuilderFilesPanel
         subject="table"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
     </div>
@@ -215,10 +216,13 @@ function CodePanel({ variantKey }: { variantKey: string }) {
 export default function DataTableVariants() {
   const variants = useMemo(() => Object.values(tableTemplates), []);
   const [activeKey, setActiveKey] = useState(variants[0].key);
-  // RTL disabled for now — uncomment alongside the toggle below when ready.
-  // const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const [rtl, setRtl] = useState(false);
 
   const active = tableTemplates[activeKey] ?? variants[0];
+  const previewConfig = useMemo(
+    () => (rtl ? { ...active.config, direction: "rtl" as const } : active.config),
+    [active.config, rtl],
+  );
 
   return (
     <TooltipProvider>
@@ -243,18 +247,12 @@ export default function DataTableVariants() {
               </div>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
-              {/* RTL disabled for now — uncomment alongside the state above.
               <div className="flex items-center gap-2">
                 <Label htmlFor="rtl-toggle" className="text-xs">
                   RTL
                 </Label>
-                <Switch
-                  id="rtl-toggle"
-                  checked={direction === "rtl"}
-                  onCheckedChange={(v) => setDirection(v ? "rtl" : "ltr")}
-                />
+                <Switch id="rtl-toggle" checked={rtl} onCheckedChange={setRtl} />
               </div>
-              */}
               <Button variant="outline" size="sm" className="gap-2 h-9" asChild>
                 <a href="/table-builder">
                   <Code2 className="h-3.5 w-3.5" /> Build your own
@@ -286,8 +284,7 @@ export default function DataTableVariants() {
           </Card>
 
           {/* Live preview */}
-          {/* `config={{ ...active.config, direction }}` once the RTL toggle is back. */}
-          <TablePreview data={active.sampleData} config={active.config} />
+          <TablePreview data={active.sampleData} config={previewConfig} />
 
           {/* Source code */}
           <div className="space-y-2">

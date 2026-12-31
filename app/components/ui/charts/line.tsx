@@ -11,7 +11,9 @@ import {
   MULTI_COLORS,
   ChartWrapper,
   BaseChartProps,
+  mirrorX,
   parseChartData,
+  useChartDirection,
   valueScale,
 } from "../chart-primitives";
 
@@ -31,10 +33,10 @@ export function LineChart({
   variant = "default",
   title,
   className,
-  direction = "ltr",
+  direction: directionProp,
 }: { data: DataInput; variant?: LineVariant } & BaseChartProps) {
-  const rawData = parseChartData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const direction = useChartDirection(directionProp);
+  const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
   if (data.length === 0)
@@ -46,9 +48,10 @@ export function LineChart({
     h = 200,
     padX = 35,
     padY = 20;
+  const fx = mirrorX(direction, w);
 
   const points = data.map((d, i) => ({
-    x: padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX),
+    x: fx(padX + (i / Math.max(data.length - 1, 1)) * (w - 2 * padX)),
     y: padY + (1 - scale.ratio(d.value)) * (h - 2 * padY),
   }));
   const zeroY = padY + (1 - scale.ratio(0)) * (h - 2 * padY);
@@ -116,8 +119,8 @@ export function LineChart({
           return (
             <g key={i}>
               <line
-                x1={padX}
-                x2={w - 10}
+                x1={fx(padX)}
+                x2={fx(w - 10)}
                 y1={yy}
                 y2={yy}
                 stroke="hsl(var(--border))"
@@ -125,9 +128,9 @@ export function LineChart({
                 strokeDasharray="4 4"
               />
               <text
-                x={direction === "rtl" ? w - padX + 6 : padX - 6}
+                x={fx(padX - 6)}
                 y={yy + 3}
-                textAnchor={direction === "rtl" ? "start" : "end"}
+                textAnchor="end"
                 className="text-[8px] fill-muted-foreground"
               >
                 {Math.round(scale.min + scale.span * pct)}

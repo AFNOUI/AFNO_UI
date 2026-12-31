@@ -11,7 +11,7 @@ export interface TableRegistryFile {
   description: string;
 }
 
-export const tableRegistryGeneratedAt = "2026-12-28T13:22:28.893Z";
+export const tableRegistryGeneratedAt = "2026-12-31T03:37:04.775Z";
 
 export const tableInstall = {
   "npmDependencies": [
@@ -41,7 +41,8 @@ export const tableInstall = {
     "radio-group",
     "collapsible",
     "dialog",
-    "use-toast"
+    "use-toast",
+    "direction"
   ],
   "optionalPeers": {
     "enableDnD": [],
@@ -119,6 +120,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DirectionBoundary, useDirection } from "@/components/ui/direction";
 
 import {
   renderRowDialogText,
@@ -261,15 +263,17 @@ function pinStyle(
     zIndex: 2,
     background: "hsl(var(--background))",
   };
+  // Inset shadows are physical (+x draws on the left), so RTL flips the sign.
+  const toward = direction === "rtl" ? -1 : 1;
   if (pinned === "start") {
     style[startSide as "left"] = offset;
     if (isLastStart) {
-      style.boxShadow = "inset -1px 0 0 0 hsl(var(--border))";
+      style.boxShadow = \`inset \${-toward}px 0 0 0 hsl(var(--border))\`;
     }
   } else {
     style[endSide as "right"] = offset;
     if (isFirstEnd) {
-      style.boxShadow = "inset 1px 0 0 0 hsl(var(--border))";
+      style.boxShadow = \`inset \${toward}px 0 0 0 hsl(var(--border))\`;
     }
   }
   return style;
@@ -281,11 +285,11 @@ function ExpandIcon({
   style: ExpandableIconStyle;
   expanded: boolean;
 }) {
+  const directional = style === "chevron" || style === "caret" || style === "arrow";
+  // Mirror only when collapsed: scale applies before rotate, so a mirrored rotate-90 points up.
   const cls = cn(
     "h-3.5 w-3.5 transition-transform",
-    expanded &&
-      (style === "chevron" || style === "caret" || style === "arrow") &&
-      "rotate-90",
+    directional && (expanded ? "rotate-90" : "rtl:-scale-x-100"),
   );
   switch (style) {
     case "plus":
@@ -446,6 +450,8 @@ function SortableRow({
     col: TableColumnConfig,
   ) => RowActionButton[];
 }) {
+  const direction = useDirection() ?? "ltr";
+  const dndTable = React.useContext(DndTableCtx);
   const rowRef = useRef<HTMLTableRowElement | null>(null);
   // Drag handle wired to the custom Pointer DnD library. The row itself is
   // still the visual drag source, but only the GripVertical button is the
@@ -593,7 +599,7 @@ function SortableRow({
           config.enableHover && "hover:bg-muted/60 transition-colors",
           !config.enableHover && "hover:bg-transparent",
           isSelected && "bg-primary/5 hover:bg-primary/10",
-          isDragging && "opacity-30",
+          isDragging && (dndTable?.isDragging ? "hidden" : "opacity-30"),
           onRowClick && "cursor-pointer",
           config.enableDnD && "data-[dragging=true]:bg-primary/5",
         )}
@@ -618,7 +624,7 @@ function SortableRow({
             ? pinStyle(
                 col.pinned ?? null,
                 pinOffset,
-                config.direction,
+                direction,
                 col.pinned === "start" && pinIdx === startCols.length - 1,
                 col.pinned === "end" && pinIdx === 0,
               )
@@ -675,7 +681,7 @@ function SortableRow({
         })}
       </TableRow>
       {isExpanded && config.enableExpandableRows && (
-        <TableRow className="bg-muted/30 hover:bg-muted/30">
+        <TableRow className={cn("bg-muted/30 hover:bg-muted/30", isDragging && dndTable?.isDragging && "hidden")}>
           <TableCell
             colSpan={
               visibleCols.length +
@@ -807,7 +813,7 @@ function GroupedSection({
               <ChevronRight
                 className={cn(
                   "h-3.5 w-3.5 transition-transform",
-                  !collapsed && "rotate-90",
+                  collapsed ? "rtl:-scale-x-100" : "rotate-90",
                 )}
               />
               {groupKey}
@@ -885,31 +891,33 @@ const DndTableCtx = React.createContext<{
 function DndGhostRow({ index }: { index: number }) {
   const ctx = React.useContext(DndTableCtx);
   if (!ctx || !ctx.isDragging || ctx.hoverIndex !== index) return null;
-  const height = Math.max(ctx.slotHeight, 28);
   return (
-    <TableRow aria-hidden="true" className="pointer-events-none border-0">
+    <TableRow aria-hidden="true" className="pointer-events-none border-0 hover:bg-transparent">
       <TableCell colSpan={ctx.colSpan} className="p-0 border-0">
         <div
-          className="mx-1 my-0.5 animate-in fade-in zoom-in-95 duration-150 rounded-md border-2 border-dashed border-primary/60 bg-primary/10 ring-1 ring-primary/20"
-          style={{ height: \`\${height}px\` }}
+          className="mx-1 animate-in fade-in duration-150 rounded-md border-2 border-dashed border-primary/60 bg-primary/10"
+          style={{ height: ctx.slotHeight }}
         />
       </TableCell>
     </TableRow>
   );
 }
 
+/** \`slots\`: whether this layout renders ghost rows; without them the source row stays in place. */
 function DndTableBody({
-  enabled,
+  slots,
   rowIds,
   onMove,
+  enabled,
   colSpan,
   children,
 }: {
+  slots: boolean;
+  colSpan: number;
   enabled: boolean;
   rowIds: string[];
-  onMove: (rowId: string, toIndex: number) => void;
-  colSpan: number;
   children: React.ReactNode;
+  onMove: (rowId: string, toIndex: number) => void;
 }) {
   const handleDrop = useCallback(
     (result: DropResult<{ rowId: string }>) => {
@@ -936,7 +944,7 @@ function DndTableBody({
         ? hoverIndex + 1
         : hoverIndex;
   const shouldShowTarget =
-    isOver && targetIndex !== null && targetIndex !== activeIndex;
+    slots && isOver && targetIndex !== null && targetIndex !== activeIndex;
   const ctxValue = useMemo(
     () => ({
       isDragging: !!isDragging && shouldShowTarget,
@@ -963,12 +971,22 @@ function DndTableBody({
   );
 }
 
-export function TablePreview({
+/** An explicit \`config.direction\` wins; unset, the table follows the page's direction. */
+export function TablePreview(props: TablePreviewProps) {
+  return (
+    <DirectionBoundary dir={props.config.direction}>
+      <TablePreviewBody {...props} />
+    </DirectionBoundary>
+  );
+}
+
+function TablePreviewBody({
   data,
   config,
   isLoading,
   onCellInteract,
 }: TablePreviewProps) {
+  const direction = useDirection() ?? "ltr";
   const [dialogRow, setDialogRow] = useState<Record<string, unknown> | null>(
     null,
   );
@@ -1206,7 +1224,7 @@ export function TablePreview({
 
   return (
     <div className="space-y-4">
-      <Card className={cardClasses} dir={config.direction}>
+      <Card className={cardClasses}>
         <CardHeader className="pb-3 px-4 pt-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -1460,7 +1478,7 @@ export function TablePreview({
                           ? pinStyle(
                               col.pinned ?? null,
                               pinOffset,
-                              config.direction,
+                              direction,
                               col.pinned === "start" &&
                                 pinIdx === startCols.length - 1,
                               col.pinned === "end" && pinIdx === 0,
@@ -1550,7 +1568,7 @@ export function TablePreview({
                             ? pinStyle(
                                 col.pinned ?? null,
                                 pinOffset,
-                                config.direction,
+                                direction,
                                 col.pinned === "start" && pinIdx === startCols.length - 1,
                                 col.pinned === "end" && pinIdx === 0,
                               )
@@ -1589,9 +1607,10 @@ export function TablePreview({
                     )}
                   </TableHeader>
                   <DndTableBody
+                    slots={!grouped}
+                    onMove={moveRow}
                     enabled={config.enableDnD}
                     rowIds={paged.map((r) => r.id as string)}
-                    onMove={moveRow}
                     colSpan={
                       visibleCols.length +
                       (config.enableDnD ? 1 : 0) +
@@ -1910,6 +1929,8 @@ const components_tables_useTablePreviewRaw = `"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useDirection } from "@/components/ui/direction";
+
 import type {
   TableRow,
   SortDescriptor,
@@ -2020,6 +2041,7 @@ export function useTablePreview<TRow extends TableRow>({
   data,
   config,
 }: UseTablePreviewArgs<TRow>) {
+  const direction = useDirection();
   // ─── primitive state ────────────────────────────────────────────────────
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
@@ -2183,7 +2205,7 @@ export function useTablePreview<TRow extends TableRow>({
     const onMove = (e: MouseEvent) => {
       if (!resizingColRef.current) return;
       const { id, startX, startWidth } = resizingColRef.current;
-      const delta = (e.clientX - startX) * (config.direction === "rtl" ? -1 : 1);
+      const delta = (e.clientX - startX) * (direction === "rtl" ? -1 : 1);
       setColumnWidths(prev => ({ ...prev, [id]: Math.max(60, startWidth + delta) }));
     };
     const onUp = () => { resizingColRef.current = null; };
@@ -2193,7 +2215,7 @@ export function useTablePreview<TRow extends TableRow>({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [config.direction]);
+  }, [direction]);
 
   return {
     // state
@@ -2515,7 +2537,8 @@ export interface TableBuilderConfig {
     sort?: "client" | "api";
     pagination?: "client" | "api";
   };
-  direction: "ltr" | "rtl";
+  /** Unset follows the page's direction. */
+  direction?: "ltr" | "rtl";
   density: "comfortable" | "compact" | "spacious";
   groupBy?: string;
 
@@ -4418,116 +4441,149 @@ function getZoneItems(zoneEl: HTMLElement): HTMLElement[] {
   });
 }
 
-/**
- * Returns the index of a sibling item (excluding the dragged one) whose
- * bounding rect contains the given point, or null if the point is in a
- * gap / outside any sibling.
- */
-function findSiblingIndexAt(
-  zoneEl: HTMLElement,
-  x: number,
-  y: number,
-): { visibleIndex: number; rect: DOMRect } | null {
+interface Slot {
+  el: HTMLElement;
+  rect: DOMRect;
+}
+
+/** A zone's item boxes, relative to its scrolled content origin. */
+interface ZoneLayout {
+  items: HTMLElement[];
+  offsets: { x: number; y: number; width: number; height: number }[];
+}
+
+/** An item's box without the "make room" translate. */
+function layoutRect(el: HTMLElement): DOMRect {
+  const rect = el.getBoundingClientRect();
+  const transform = window.getComputedStyle(el).transform;
+  if (!transform || transform === "none") return rect;
+  const { m41: dx, m42: dy } = new DOMMatrixReadOnly(transform);
+  return new DOMRect(rect.x - dx, rect.y - dy, rect.width, rect.height);
+}
+
+function measureZone(zoneEl: HTMLElement): ZoneLayout {
+  const zoneRect = zoneEl.getBoundingClientRect();
   const items = getZoneItems(zoneEl);
-  let visibleIndex = 0;
-  for (let i = 0; i < items.length; i += 1) {
-    const el = items[i];
-    if (el.dataset.dragging === "true") continue;
-    const rect = el.getBoundingClientRect();
-    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-      return { visibleIndex, rect };
-    }
-    visibleIndex += 1;
-  }
-  return null;
+  const offsets = items.map((el) => {
+    const r = layoutRect(el);
+    return {
+      x: r.left - zoneRect.left + zoneEl.scrollLeft,
+      y: r.top - zoneRect.top + zoneEl.scrollTop,
+      width: r.width,
+      height: r.height,
+    };
+  });
+  return { items, offsets };
 }
 
 /**
- * Compute the insertion index inside \`zoneEl\` based on pointer position.
- * \`axis === "x"\` → compare X midpoints. Otherwise → Y midpoints.
- * Excludes the currently-dragging item via \`data-dragging="true"\`.
- * For \`axis === "x"\` in RTL containers, the comparison is inverted so the
- * computed index matches the visual order (rightmost item = index 0 in RTL).
+ * The cached layout once items were added mid-drag (e.g. a column loading more).
+ * Appended items in a vertical list are placed after the last known one with the
+ * list's own gap, so a placeholder shown now can't skew them; else re-measure.
  */
+function refreshLayout(zoneEl: HTMLElement, layout: ZoneLayout, axis: "x" | "y" | "grid"): ZoneLayout {
+  const items = getZoneItems(zoneEl);
+  const known = layout.items.length;
+  if (items.length === known && items.every((el, i) => el === layout.items[i])) return layout;
+  const appended = axis === "y" && known > 0 && items.length > known && layout.items.every((el, i) => el === items[i]);
+  if (!appended) return measureZone(zoneEl);
+  const fresh = measureZone(zoneEl);
+  const old = layout.offsets;
+  let gap = 0;
+  for (let i = known - 1; i > 0; i -= 1) {
+    if (old[i].height > 0 && old[i - 1].height > 0) {
+      gap = Math.max(0, old[i].y - (old[i - 1].y + old[i - 1].height));
+      break;
+    }
+  }
+  const last = old[known - 1];
+  const shift = last.y + last.height + gap - fresh.offsets[known].y;
+  return { items, offsets: [...old, ...fresh.offsets.slice(known).map((o) => ({ ...o, y: o.y + shift }))] };
+}
+
+/**
+ * Sibling slots from the layout measured when the drag first entered the zone,
+ * so placeholders reflowing the zone can't move the target under a still pointer.
+ */
+function visibleSlots(zoneEl: HTMLElement, layout: ZoneLayout): Slot[] {
+  const zoneRect = zoneEl.getBoundingClientRect();
+  const originX = zoneRect.left - zoneEl.scrollLeft;
+  const originY = zoneRect.top - zoneEl.scrollTop;
+  const slots: Slot[] = [];
+  layout.items.forEach((el, i) => {
+    if (el.dataset.dragging === "true") return;
+    const o = layout.offsets[i];
+    slots.push({ el, rect: new DOMRect(originX + o.x, originY + o.y, o.width, o.height) });
+  });
+  return slots;
+}
+
+/** Nearest row to the pointer, then the first slot whose midpoint is past it in reading order. */
+function resolveRowIndex(slots: Slot[], clientX: number, clientY: number, isRtl: boolean): number {
+  const rows: { start: number; end: number; top: number; bottom: number }[] = [];
+  slots.forEach(({ rect }, i) => {
+    const row = rows[rows.length - 1];
+    if (row && rect.top < row.bottom && rect.bottom > row.top) {
+      row.end = i;
+      row.top = Math.min(row.top, rect.top);
+      row.bottom = Math.max(row.bottom, rect.bottom);
+    } else {
+      rows.push({ start: i, end: i, top: rect.top, bottom: rect.bottom });
+    }
+  });
+  let row = rows[0];
+  let best = Infinity;
+  for (const r of rows) {
+    const distance = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+    if (distance < best) {
+      best = distance;
+      row = r;
+    }
+  }
+  for (let i = row.start; i <= row.end; i += 1) {
+    const { rect } = slots[i];
+    const mid = rect.left + rect.width / 2;
+    if (isRtl ? clientX > mid : clientX < mid) return i;
+  }
+  return row.end + 1;
+}
+
+function isRtlZone(zoneEl: HTMLElement, axis: "x" | "y" | "grid"): boolean {
+  return axis !== "y" && window.getComputedStyle(zoneEl).direction === "rtl";
+}
+
+/**
+ * The start or end when the pointer is past either end of the list, so an edge
+ * drop doesn't depend on where the item was grabbed; otherwise null.
+ */
+function edgeIndex(slots: Slot[], x: number, y: number, axis: "x" | "y" | "grid", isRtl: boolean): number | null {
+  if (slots.length === 0) return 0;
+  const first = slots[0].rect;
+  const last = slots[slots.length - 1].rect;
+  if (axis !== "x") {
+    if (y < first.top) return 0;
+    if (y > last.bottom) return slots.length;
+    if (axis === "y" || last.top >= first.bottom) return null;
+  }
+  if (isRtl ? x > first.right : x < first.left) return 0;
+  if (isRtl ? x < last.left : x > last.right) return slots.length;
+  return null;
+}
+
+/** Insertion index among \`slots\` (dragged item excluded): Y midpoints, or rows in reading order. */
 function resolveDropIndex(
   zoneEl: HTMLElement,
+  slots: Slot[],
   clientX: number,
   clientY: number,
   axis: "x" | "y" | "grid",
 ): number {
-  const items = getZoneItems(zoneEl);
-  const isRtl = (axis === "x" || axis === "grid") && window.getComputedStyle(zoneEl).direction === "rtl";
-  let count = 0;
-
-  if (axis === "grid") {
-    // Group items into visual rows by Y midpoint, then resolve by X within row.
-    const visible: { el: HTMLElement; rect: DOMRect }[] = [];
-    for (let i = 0; i < items.length; i += 1) {
-      const el = items[i];
-      if (el.dataset.dragging === "true") continue;
-      visible.push({ el, rect: el.getBoundingClientRect() });
-    }
-    if (visible.length === 0) return 0;
-
-    const style = window.getComputedStyle(zoneEl);
-    const columns = style.display.includes("grid")
-      ? style.gridTemplateColumns.split(" ").filter(Boolean).length
-      : 0;
-    if (columns > 1) {
-      const zoneRect = zoneEl.getBoundingClientRect();
-      const columnGap = Number.parseFloat(style.columnGap) || 0;
-      const rowGap = Number.parseFloat(style.rowGap) || 0;
-      const cellWidth = (zoneRect.width - columnGap * (columns - 1)) / columns;
-      const rowHeight = Math.max(...visible.map((item) => item.rect.height));
-      const xInZone = Math.max(0, Math.min(clientX - zoneRect.left, zoneRect.width - 1));
-      const yInZone = Math.max(0, clientY - zoneRect.top);
-      const trackWidth = cellWidth + columnGap;
-      const rowStep = rowHeight + rowGap;
-      const visualCol = Math.max(0, Math.min(columns - 1, Math.floor(xInZone / trackWidth)));
-      const col = isRtl ? columns - 1 - visualCol : visualCol;
-      const row = Math.max(0, Math.floor(yInZone / rowStep));
-      const rawIndex = row * columns + col;
-      if (rawIndex >= visible.length) return visible.length;
-      const cellStart = visualCol * trackWidth;
-      const localX = xInZone - cellStart;
-      const afterCellMidpoint = isRtl ? localX < cellWidth / 2 : localX > cellWidth / 2;
-      return Math.max(0, Math.min(visible.length, rawIndex + (afterCellMidpoint ? 1 : 0)));
-    }
-
-    // Find the row the pointer is in (or before).
-    for (let i = 0; i < visible.length; i += 1) {
-      const { rect } = visible[i];
-      const rowTop = rect.top;
-      const rowBottom = rect.bottom;
-      // Pointer above this item's row → insert here
-      if (clientY < rowTop) return i;
-      if (clientY <= rowBottom) {
-        // Same row — pick by X midpoint
-        const midX = rect.left + rect.width / 2;
-        const before = isRtl ? clientX > midX : clientX < midX;
-        if (before) return i;
-      }
-    }
-    return visible.length;
+  if (slots.length === 0) return 0;
+  if (axis === "y") {
+    const index = slots.findIndex(({ rect }) => clientY < rect.top + rect.height / 2);
+    return index === -1 ? slots.length : index;
   }
-
-  for (let i = 0; i < items.length; i += 1) {
-    const el = items[i];
-    if (el.dataset.dragging === "true") continue;
-    const rect = el.getBoundingClientRect();
-    if (axis === "x") {
-      const mid = rect.left + rect.width / 2;
-      if (isRtl) {
-        if (clientX > mid) return count;
-      } else {
-        if (clientX < mid) return count;
-      }
-    } else {
-      if (clientY < rect.top + rect.height / 2) return count;
-    }
-    count += 1;
-  }
-  return count;
+  return resolveRowIndex(slots, clientX, clientY, isRtlZone(zoneEl, axis));
 }
 
 interface ProviderProps {
@@ -4563,6 +4619,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
   const activeRef = useRef<DragSnapshot | null>(null);
   const hoverRef = useRef<HoverState | null>(null);
   const dropZoneCacheRef = useRef<{ zone: ZoneRegistration; rect: DOMRect } | null>(null);
+  const rehoverRef = useRef<(() => void) | null>(null);
 
   useEffect(() => { activeRef.current = active; }, [active]);
   useEffect(() => { hoverRef.current = hover; }, [hover]);
@@ -4593,41 +4650,38 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     return result;
   }, []);
 
-  // Auto-scroll while dragging near edges of the nearest scrollable ancestor of
-  // the active drop-zone. Axis-aware so horizontal lists scroll horizontally.
+  // Auto-scroll near an edge. Each axis scrolls its own nearest scroller under the
+  // pointer, so a card scrolls its column vertically and the board horizontally.
   useEffect(() => {
     if (!active) return;
     let rafId = 0;
     let lastX = active.clientX;
     let lastY = active.clientY;
 
-    const tick = () => {
-      const cache = dropZoneCacheRef.current;
-      const axis = (cache?.zone.axis ?? "y") as "x" | "y" | "both";
-      const targetEl = cache ? findScrollableAncestor(cache.zone.element, axis) : window;
-      const rect = getScrollRect(targetEl);
+    const edgeSpeed = (pos: number, start: number, end: number) => {
+      const fromStart = pos - start;
+      const fromEnd = end - pos;
+      if (fromStart > 0 && fromStart < AUTOSCROLL_EDGE) return -((AUTOSCROLL_EDGE - fromStart) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
+      if (fromEnd > 0 && fromEnd < AUTOSCROLL_EDGE) return ((AUTOSCROLL_EDGE - fromEnd) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
+      return 0;
+    };
 
-      let dx = 0;
-      let dy = 0;
-      if (axis === "y" || axis === "both") {
-        const distFromTop = lastY - rect.top;
-        const distFromBottom = rect.bottom - lastY;
-        if (distFromTop < AUTOSCROLL_EDGE && distFromTop > 0) {
-          dy = -((AUTOSCROLL_EDGE - distFromTop) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        } else if (distFromBottom < AUTOSCROLL_EDGE && distFromBottom > 0) {
-          dy = ((AUTOSCROLL_EDGE - distFromBottom) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        }
+    const tick = () => {
+      const origin =
+        (document.elementFromPoint(lastX, lastY) as HTMLElement | null) ?? dropZoneCacheRef.current?.zone.element ?? null;
+      const yTarget = findScrollableAncestor(origin, "y");
+      const xTarget = findScrollableAncestor(origin, "x");
+      const yRect = getScrollRect(yTarget);
+      const xRect = getScrollRect(xTarget);
+      const dy = edgeSpeed(lastY, yRect.top, yRect.bottom);
+      const dx = edgeSpeed(lastX, xRect.left, xRect.right);
+      if (xTarget === yTarget) {
+        if (dx !== 0 || dy !== 0) scrollBy(xTarget, dx, dy);
+      } else {
+        if (dy !== 0) scrollBy(yTarget, 0, dy);
+        if (dx !== 0) scrollBy(xTarget, dx, 0);
       }
-      if (axis === "x" || axis === "both") {
-        const distFromLeft = lastX - rect.left;
-        const distFromRight = rect.right - lastX;
-        if (distFromLeft < AUTOSCROLL_EDGE && distFromLeft > 0) {
-          dx = -((AUTOSCROLL_EDGE - distFromLeft) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        } else if (distFromRight < AUTOSCROLL_EDGE && distFromRight > 0) {
-          dx = ((AUTOSCROLL_EDGE - distFromRight) / AUTOSCROLL_EDGE) * AUTOSCROLL_MAX_SPEED;
-        }
-      }
-      if (dx !== 0 || dy !== 0) scrollBy(targetEl, dx, dy);
+      if (dx !== 0 || dy !== 0) rehoverRef.current?.();
       rafId = requestAnimationFrame(tick);
     };
 
@@ -4658,6 +4712,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       sourceTop: payload.sourceTop,
       sourceRight: payload.sourceRight,
       sourceBottom: payload.sourceBottom,
+      dir: payload.dir,
       previewNode: payload.preview ? payload.preview() : null,
     };
     setActive(snap);
@@ -4680,13 +4735,29 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     onDragStart?.(snap);
 
     let dropped = false;
+    const layouts = new Map<HTMLElement, ZoneLayout>();
+    const slotsOf = (zoneEl: HTMLElement, axis: "x" | "y" | "grid"): Slot[] => {
+      const cached = layouts.get(zoneEl);
+      const layout = cached ? refreshLayout(zoneEl, cached, axis) : measureZone(zoneEl);
+      if (layout !== cached) layouts.set(zoneEl, layout);
+      return visibleSlots(zoneEl, layout);
+    };
 
     const handleMove = (event: PointerEvent) => {
       const next: DragSnapshot = { ...snap, clientX: event.clientX, clientY: event.clientY };
       activeRef.current = next;
       setOverlay((prev) => (prev ? { ...prev, x: event.clientX, y: event.clientY } : prev));
+      updateHover(next);
+    };
+    rehoverRef.current = () => {
+      if (activeRef.current) updateHover(activeRef.current);
+    };
 
-      const found = findZoneAt(event.clientX, event.clientY, next);
+    function updateHover(next: DragSnapshot) {
+      // A handle at the item's edge can leave the pointer outside the zone its centre is over.
+      const dragCenter = getDragCenter(next);
+      const found =
+        findZoneAt(next.clientX, next.clientY, next) ?? findZoneAt(dragCenter.x, dragCenter.y, next);
       dropZoneCacheRef.current = found;
 
       if (!found) {
@@ -4700,47 +4771,20 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const zoneAxis = found.zone.axis;
       const axis = (zoneAxis === "x" ? "x" : zoneAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
       const sourceIndex = found.zone.getItemIndex?.(next) ?? undefined;
-      const center = getDragCenter(next);
       const prevHover = hoverRef.current;
-      const sameZoneHover = prevHover && prevHover.zoneId === found.zone.id ? prevHover : null;
-
-      let index: number;
-      if (sourceIndex != null && sourceIndex >= 0) {
-        // Sibling-based hit test: only update index when the cursor center is
-        // actually inside another sibling. When in a gap, KEEP the previous
-        // hover index to eliminate flicker as items reflow around the slot.
-        const sibling = findSiblingIndexAt(found.zone.element, center.x, center.y);
-        if (sibling) {
-          const horizontal = axis === "x" || axis === "grid";
-          const mid = horizontal
-            ? sibling.rect.left + sibling.rect.width / 2
-            : sibling.rect.top + sibling.rect.height / 2;
-          const coord = horizontal ? center.x : center.y;
-          const after = coord > mid;
-          index = sibling.visibleIndex + (after ? 1 : 0);
-        } else {
-          // Not over any sibling — could be a gap OR past the edges. Use
-          // midpoint resolver to compute an edge-correct index, then only
-          // apply gap-stickiness when the resolver returns the same as the
-          // previous hover (i.e., truly a gap, not an edge).
-          const resolved = resolveDropIndex(found.zone.element, center.x, center.y, axis);
-          if (sameZoneHover && resolved === sameZoneHover.index) {
-            index = sameZoneHover.index;
-          } else {
-            index = resolved;
-          }
-        }
-      } else {
-        index = resolveDropIndex(found.zone.element, center.x, center.y, axis);
-      }
+      const slots = slotsOf(found.zone.element, axis);
+      const index =
+        edgeIndex(slots, next.clientX, next.clientY, axis, isRtlZone(found.zone.element, axis)) ??
+        resolveDropIndex(found.zone.element, slots, dragCenter.x, dragCenter.y, axis);
       const nextHover: HoverState = { zoneId: found.zone.id, index, sourceIndex };
       if (!prevHover || prevHover.zoneId !== nextHover.zoneId || prevHover.index !== nextHover.index || prevHover.sourceIndex !== nextHover.sourceIndex) {
         hoverRef.current = nextHover;
         setHover(nextHover);
       }
-    };
+    }
 
     const cleanup = () => {
+      rehoverRef.current = null;
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
       window.removeEventListener("pointercancel", handleCancel);
@@ -4766,8 +4810,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
       const finalSnap = { ...(activeRef.current ?? snap), clientX: event.clientX, clientY: event.clientY };
       if (cache) {
         // Trust the last visible hover index — that is exactly what the user
-        // saw as the drop target. Recomputing here can land back on the source
-        // because items have already shifted to make room for the drop slot.
+        // saw as the drop target.
         const lastHover = hoverRef.current;
         let index: number;
         if (lastHover && lastHover.zoneId === cache.zone.id) {
@@ -4776,7 +4819,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
           const cAxis = cache.zone.axis;
           const axis = (cAxis === "x" ? "x" : cAxis === "grid" ? "grid" : "y") as "x" | "y" | "grid";
           const center = getDragCenter(finalSnap);
-          index = resolveDropIndex(cache.zone.element, center.x, center.y, axis);
+          index = resolveDropIndex(cache.zone.element, slotsOf(cache.zone.element, axis), center.x, center.y, axis);
         }
         try {
           cache.zone.onDrop({
@@ -4825,19 +4868,21 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
           const h = active?.height ?? 0;
           const vw = typeof window !== "undefined" ? window.innerWidth : 0;
           const vh = typeof window !== "undefined" ? window.innerHeight : 0;
-          const rawLeft = overlay.x - offX;
+          // Anchored on the source's start edge (right in RTL).
+          const rtl = active?.dir === "rtl";
+          const rawStart = rtl ? vw - (overlay.x + (w - offX)) : overlay.x - offX;
           const rawTop = overlay.y - offY;
           // Clamp so a small sliver of the preview always stays visible,
           // but never restrict pointer travel — otherwise wide cards can't
-          // be dragged near the viewport's right/bottom edges.
+          // be dragged near the viewport's edges.
           const MIN_VISIBLE = 40;
-          const left = Math.max(MIN_VISIBLE - w, Math.min(rawLeft, vw - MIN_VISIBLE));
+          const start = Math.max(MIN_VISIBLE - w, Math.min(rawStart, vw - MIN_VISIBLE));
           const top = Math.max(MIN_VISIBLE - h, Math.min(rawTop, vh - MIN_VISIBLE));
           return (
             <div
               style={{
                 position: "fixed",
-                left,
+                [rtl ? "right" : "left"]: start,
                 top,
                 pointerEvents: "none",
                 zIndex: 9999,
@@ -4845,6 +4890,7 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
                 opacity: 0.95,
                 filter: "drop-shadow(0 12px 24px rgba(0,0,0,0.18))",
               }}
+              dir={active?.dir}
               aria-hidden="true"
             >
               {overlay.node}
@@ -4947,6 +4993,7 @@ export function useDraggable<T extends DragData = DragData>(options: UseDraggabl
           sourceTop: rect?.top,
           sourceRight: rect?.right,
           sourceBottom: rect?.bottom,
+          dir: sourceEl && window.getComputedStyle(sourceEl).direction === "rtl" ? "rtl" : "ltr",
         },
         e,
       );
@@ -5104,7 +5151,7 @@ export function useDropZone<TZone extends DragData = DragData, TItem extends Dra
         willChange: "transform",
       };
     },
-    [active, animationsEnabled, axis, hover, hoverIndex, id, isOver],
+    [active, animationsEnabled, axis, hover, hoverIndex, isOver],
   );
 
   /** Size of the "ghost slot" placeholder rendered at the insertion point. */
@@ -5207,6 +5254,8 @@ export interface DragSnapshot<T extends DragData = DragData> {
   sourceTop?: number;
   sourceRight?: number;
   sourceBottom?: number;
+  /** The source's direction, applied to the preview portaled to <body>. */
+  dir?: "ltr" | "rtl";
   /** Rendered drag preview, also reusable by consumers as a matching drop shadow. */
   previewNode?: React.ReactNode;
 }
@@ -5277,6 +5326,7 @@ export interface DndContextValue {
       sourceTop?: number;
       sourceRight?: number;
       sourceBottom?: number;
+      dir?: "ltr" | "rtl";
     },
     pointerEvent: PointerEvent,
   ) => void;

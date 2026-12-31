@@ -6,6 +6,7 @@ import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { AsyncMultiselectFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
 import { useAsyncOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
 
@@ -22,6 +23,7 @@ interface AsyncMultiSelectFieldProps {
 }
 
 export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -77,7 +79,7 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Popover open={open} onOpenChange={(next) => setOpen(disabled ? false : next)}>
@@ -116,13 +118,13 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                         </div>
                       ) : selectedValues.length > 0 ? (
                         selectedValues.map((value) => (
-                          <Badge key={value} variant="secondary" className="mr-1">
+                          <Badge key={value} variant="secondary" className="me-1">
                             {getLabel(value)}
                             <button
                               type="button"
                               aria-label={`Remove ${getLabel(value)}`}
                               disabled={disabled}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              className="ms-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
                               onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                               onClick={(e) => {
@@ -140,11 +142,11 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                         <span>{config.placeholder || "Select options"}</span>
                       )}
                     </div>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent id={listId} className="w-full p-0" align="start">
+              <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
                 <div className="p-2 border-b border-border">
                   <Input placeholder="Search..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-8" />
                 </div>
@@ -160,7 +162,7 @@ export function AsyncMultiSelectField({ config }: AsyncMultiSelectFieldProps) {
                         disabled={option.disabled}
                         className={cn("w-full flex items-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground", option.disabled && "opacity-50 cursor-not-allowed")}
                       >
-                        <Check className={cn("mr-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
+                        <Check className={cn("me-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
                         {option.label}
                       </button>
                     ))

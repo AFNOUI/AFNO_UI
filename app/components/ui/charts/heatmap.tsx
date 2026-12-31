@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type HeatmapVariant = "default" | "rounded" | "gradient" | "labeled";
 
 export function HeatmapChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: HeatmapVariant } & BaseChartProps) {
-  const rawData = parseChartData(dataInput);
-  const data = direction === "rtl" ? [...rawData].reverse() : rawData;
+  const direction = useChartDirection(directionProp);
+  const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length === 0) return <div className="text-sm text-muted-foreground p-4">No chart data</div>;
   const max = Math.max(...data.map(d => d.value), 1);
@@ -18,6 +18,7 @@ export function HeatmapChart({
   const rows = Math.ceil(data.length / cols);
   const cellW = 50, cellH = 40, gap = 3;
   const W = cols * (cellW + gap), H = rows * (cellH + gap);
+  const fx = mirrorX(direction, W);
 
   return (
     <ChartWrapper title={title} className={className} direction={direction}>
@@ -25,7 +26,7 @@ export function HeatmapChart({
         <AnimStyle />
         {data.map((d, i) => {
           const col = i % cols, row = Math.floor(i / cols);
-          const x = col * (cellW + gap), y = row * (cellH + gap);
+          const x = fx(col * (cellW + gap), cellW), y = row * (cellH + gap);
           const intensity = d.value / max;
           const isH = hovered === i;
           const rx = variant === "rounded" ? 8 : 3;

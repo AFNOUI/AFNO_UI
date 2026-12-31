@@ -19,7 +19,7 @@
 |---|---|---|
 | **Component Lab** (CSS-variable theme editor) | `app/(pages)/lab/page.tsx`, `app/components/lab/*` | 51 UI primitives. Live-edit CSS variables. Theme export to `globals.css`. |
 | **Form Builder** (3 stacks: RHF / TanStack Form / Action) | `app/form-builder/`, `app/(pages)/form-builder/` | 25+ field types. Conditional logic. Async + infinite. Wizard / multi-tab / single layouts. JSON import/export. |
-| **Form Variants** | `app/(pages)/forms/page.tsx` | Curated examples installable via `npx afnoui add forms/<slug>`. |
+| **Form Variants** | `app/(pages)/forms/page.tsx` | Curated examples installable via `npx afnoui add forms/<slug>`. RTL/LTR across all three stacks (2026-12-28): header RTL toggle, builder "Right-to-left" switch, `FormConfig.dir`; unset follows the page's direction. |
 | **Table Builder** | `app/table-builder/`, `app/(pages)/table-builder/` | Pinned columns (z-index biased per side), virtualization, server / client per-feature data modes, DnD reordering on the project's **custom Pointer DnD** (no `@dnd-kit/*`), grouped headers, row-detail dialog with sandboxed JS. |
 | **Table Variants** | `app/(pages)/tables/page.tsx` | **26** variants (2026-12; 21 at Wave-6) live in `public/registry/variants/tables/*.json` (default-pin, expert-pinned-grouped, pinned-virtualized, sandbox-js-demo, server-crm, …). |
 | **Kanban Builder** | `app/kanban-builder/`, `app/(pages)/kanban-builder/` | Three layouts (board / compact / swimlane), WIP limits, custom card fields, user-templated dialog with sandboxed JS. Uses the same custom Pointer DnD library as tables and the ui-builder. |
@@ -27,10 +27,10 @@
 | **Tree Builder** | `app/tree-builder/`, `app/(pages)/tree-builder/` | Node graph / tree / flow builder: 5 layouts, per-node actions (dialog, drawer, panel, route, table), edge labels, permissions, drop modes, custom node renderers. On the shared builder systems since Wave-10 (header, history, workspace, insights, diff, preview frame, export panels). |
 | **Tree Variants** | `app/(pages)/trees/page.tsx` | **30** variants in `public/registry/variants/tree/*.json`, installable via `npx afnoui add tree/<slug>`; TreeCanvas engine + GraphToolbar pulled in transitively. |
 | **UI Builder** (drag-and-drop page composer) | `app/ui-builder/`, `app/(pages)/ui-builder/` | 50+ components. Responsive breakpoints. Code export. **Unfinished — noindex, out of the sitemap, none of the shared builder systems. Deliberately parked (user, 2026-12).** |
-| **Charts & Data Viz** | `app/components/ui/charts/*`, `app/(pages)/charts/<type>/page.tsx` | Bar / Line / Pie / Area / Radar / Scatter / Sankey / Bump / Funnel / Gauge / Heatmap / PolarArea / RadialBar / Treemap / Donut-Progress / Candlestick / Waterfall. RTL/LTR aware. |
+| **Charts & Data Viz** | `app/components/ui/charts/*`, `app/(pages)/charts/<type>/page.tsx` | Bar / Line / Pie / Area / Radar / Scatter / Sankey / Bump / Funnel / Gauge / Heatmap / PolarArea / RadialBar / Treemap / Donut-Progress / Candlestick / Waterfall. RTL/LTR aware; unset `direction` follows the page (`useChartDirection`, 2026-12-29). |
 | **Schema Engine** | `app/(pages)/schema-engine/` | JSON-schema visualizer with reactflow + dagre. |
 | **Dashboard** (reference) | `app/(pages)/dashboard/page.tsx` | Stats cards + table + activity feed + quick actions. Demonstrates layouts. |
-| **i18n** | `app/lib/i18n.ts` | 7 locales: en, es, fr, de, zh, ja, ar. RTL handling for ar via `RtlLayoutProvide`. |
+| **i18n** | `app/lib/i18n.ts` | 7 locales: en, es, fr, de, zh, ja, ar. RTL handling for ar via `RtlLayoutProvide`. Init renders `en` (matches SSR); the saved/browser language (`preferredLanguage`) is applied once after hydration. |
 | **Theme system** | `app/contexts/ThemeContext.tsx`, `app/data/*` | Light / dark + uploadable presets. Live CSS-variable mutation. |
 | **`afnoui` CLI** | `afnoui-cli/` | 15 commands: `add`, `init`, `form init`, `table · kanban · tree · dnd · chart init`, `update`, `transport`, `list`, `diagnose`, `doctor`, `clean`, `help`; global `--dry-run` `--debug` `--force` `-y/--yes`. **151/151** unit tests (2026-12-25, `fix/cli-bugs`). Sandbox-helper paths (`utils/cellJsRunner.ts`, `utils/rowDialogTemplate.ts`) routed via a dedicated `resolveUtilsHelperPath` to a sibling `<libBase>/utils/` folder so they don't collide with the `utils` alias (which points at `lib/utils.ts`) and don't pollute `components/tables/` for kanban-only installs. |
 | **Registry pipeline** | `scripts/build-*-registry.ts`, `scripts/verify-*-registry-sync.mjs` | Forms / tables / kanban / tree / dnd / primitives / variants (358). `build-variants-registry.ts` emits every variant from in-app template tables (single source of truth). Seven sync verifiers + the CLI playground check gate CI. |
@@ -153,7 +153,7 @@ DECISION 1.17 are the canonical write-up; this is the status board.
    per-stack form overrides in Wave-10).
 2. Optional global error-handling layer — a third *orthogonal* axis wrapping at
    the hook boundary, default OFF. **On hold — the user has no UX answer yet; do
-   not restart unasked** (`TASK_QUEUE.md`).
+   not restart unasked**.
 3. ~~Full R-52 gate incl. `validate:variants` and `cd test && pnpm build`.~~ Done
    in Wave-10 (no dev server needed any more).
 4. ~~CLI command playground in each builder + variant page.~~ Done (Aug 2026).

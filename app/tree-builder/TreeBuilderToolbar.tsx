@@ -73,10 +73,22 @@ export function TreeBuilderToolbar({
 
           <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
             <button
+              onClick={() => setConfigOverride({ dir: undefined })}
+              title="Follow the page's direction"
+              className={cn(
+                "px-2 py-1 rounded text-xs",
+                config.dir === undefined
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              Auto
+            </button>
+            <button
               onClick={() => setConfigOverride({ dir: "ltr" })}
               className={cn(
                 "px-2 py-1 rounded text-xs",
-                (config.dir ?? "ltr") === "ltr"
+                config.dir === "ltr"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted",
               )}

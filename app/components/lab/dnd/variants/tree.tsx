@@ -88,7 +88,7 @@ function TreeBranch({
         <FolderOpen className="h-3.5 w-3.5 text-primary" />
         {node.label}
       </div>
-      <div {...zoneProps} className="space-y-1.5 pl-4">
+      <div {...zoneProps} className="space-y-1.5 ps-4">
         {node.children.map((c, i) => (
           <div
             key={c.id}
@@ -181,6 +181,24 @@ interface TreeNode { id: string; label: string; children?: TreeNode[] }
 type NodeDragData = { id: string; parentId: string } & Record<string, unknown>;
 type BranchZoneData = { parentId: string } & Record<string, unknown>;
 
+function TreeNodeItem({ node, parentId, slotStyle, onReorder }: {
+  node: TreeNode; parentId: string; slotStyle: React.CSSProperties;
+  onReorder: (parentId: string, fromId: string, toIndex: number) => void;
+}) {
+  const { dragProps, isDragging } = useDraggable<NodeDragData>({
+    id: node.id, data: { id: node.id, parentId },
+    preview: () => <div className="rounded border bg-card px-2 py-1 text-sm shadow">{node.label}</div>,
+  });
+  return (
+    <li {...dragProps} style={{ ...dragProps.style, ...slotStyle }} className={cn("rounded", isDragging && "opacity-30")}>
+      <div className="flex items-center gap-1 px-2 py-1 text-sm">
+        <ChevronRight className="h-3 w-3 rtl:rotate-180" />{node.label}
+      </div>
+      {node.children && <Branch nodes={node.children} parentId={node.id} onReorder={onReorder} />}
+    </li>
+  );
+}
+
 function Branch({ nodes, parentId, onReorder }: {
   nodes: TreeNode[]; parentId: string;
   onReorder: (parentId: string, fromId: string, toIndex: number) => void;
@@ -192,24 +210,10 @@ function Branch({ nodes, parentId, onReorder }: {
     onDrop: ({ item, index }) => onReorder(parentId, item.data.id, index),
   });
   return (
-    <ul {...zoneProps} className={cn("space-y-1 pl-4", isOver && "rounded bg-primary/5")}>
-      {nodes.map((node, i) => {
-        const D = () => {
-          const { dragProps, isDragging } = useDraggable<NodeDragData>({
-            id: node.id, data: { id: node.id, parentId },
-            preview: () => <div className="rounded border bg-card px-2 py-1 text-sm shadow">{node.label}</div>,
-          });
-          return (
-            <li {...dragProps} style={getItemSlotStyle(i)} className={cn("rounded", isDragging && "opacity-30")}>
-              <div className="flex items-center gap-1 px-2 py-1 text-sm">
-                <ChevronRight className="h-3 w-3" />{node.label}
-              </div>
-              {node.children && <Branch nodes={node.children} parentId={node.id} onReorder={onReorder} />}
-            </li>
-          );
-        };
-        return <D key={node.id} />;
-      })}
+    <ul {...zoneProps} className={cn("space-y-1 ps-4", isOver && "rounded bg-primary/5")}>
+      {nodes.map((node, i) => (
+        <TreeNodeItem key={node.id} node={node} parentId={parentId} slotStyle={getItemSlotStyle(i)} onReorder={onReorder} />
+      ))}
     </ul>
   );
 }

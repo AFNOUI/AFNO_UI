@@ -26,8 +26,7 @@ function setup(initial: Draft) {
         const [draft, setDraft] = React.useState(initial);
         const workspace = useBuilderWorkspace<Draft>({
             id: "form",
-            deps: [draft],
-            snapshot: () => draft,
+            value: draft,
             label: draft.templateKey,
             identity: draft.templateKey,
             onRestore: (value, source) => {

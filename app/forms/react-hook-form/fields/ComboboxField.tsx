@@ -27,12 +27,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { ComboboxFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 
 interface ComboboxFieldProps {
   config: ComboboxFieldConfig;
 }
 
 export function ComboboxField({ config }: ComboboxFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
 
@@ -42,7 +44,7 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={cn("flex flex-col", config.className)}>
-          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
               <FormControl>
@@ -62,11 +64,11 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
                   {field.value
                     ? config.options.find((option) => option.value === field.value)?.label
                     : config.placeholder || "Select an option"}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </FormControl>
             </PopoverTrigger>
-            <PopoverContent className="w-full p-0" align="start">
+            <PopoverContent dir={dir} className="w-full p-0" align="start">
               <Command>
                 <CommandInput placeholder={config.searchPlaceholder || "Search..."} />
                 <CommandList>
@@ -85,7 +87,7 @@ export function ComboboxField({ config }: ComboboxFieldProps) {
                       >
                         <Check
                           className={cn(
-                            "mr-2 h-4 w-4",
+                            "me-2 h-4 w-4",
                             field.value === option.value ? "opacity-100" : "opacity-0"
                           )}
                         />

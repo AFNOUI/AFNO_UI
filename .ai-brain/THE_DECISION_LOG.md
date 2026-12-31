@@ -523,7 +523,7 @@ per combo, the override payload silently triples — treat that as a regression.
 **Known gap (deliberate)**: `ComponentInstall` / `CodePreview` still take a
 single `fullCode` string, so the gallery shows the bundle as one concatenated
 block via `buildFieldVariantPreview`. Real per-file tabs belong to the
-export-tab consistency pass — `.ai-brain/TASK_QUEUE.md` item 3.
+export-tab consistency pass (shipped in the variant-gallery work).
 
 **Caught while verifying this**: `forms.json`'s `stackInstall.{rhf,tanstack,
 action}.npmDependencies` still listed `axios` and `@tanstack/react-query`,
@@ -1143,3 +1143,31 @@ Verified clean in the same audit: all 174 tables/kanban/tree/dnd/charts variant 
 **Fix landed**: click and drag are separate — root/locked nodes record the pointer (a click fires `onNodeClick`) but are never drag-eligible. Tree registry rebuilt. Browser-verified (root and locked node both open their properties).
 
 **Lesson encoded**: a permission flag should gate the one capability it names; "not draggable" must not be implemented as "not interactive".
+
+### 3.25 Infinite multi-value fields looped on any re-render while the first page was pending
+**Symptom**: the generated `--tanstack-query` adapter returned `query.data?.pages ?? []` — a new `[]` every render while pending. `useInfiniteOptions` memoised `options` on `pages`, so `options` changed every render, and the Action `InfiniteMulti*` fields (which re-seed state during render when `options` changes) looped to React's limit on the first parent re-render (53 adapter calls for one re-render). The field error boundary swallowed "Too many re-renders", so nothing surfaced. Found by CodeRabbit on the RTL review (2026-12-28).
+
+**Fix landed**: both layers — the generated adapter returns a module-level `NO_PAGES`; the engine normalises an empty `pages` to its own `NO_PAGES` before memoising (the adapter port is public, so a consumer adapter can make the same mistake). The field-snippet bundle memoises its flattened options. `tests/components/infiniteOptionsStability.test.tsx` counts adapter calls across a re-render (fails at 53 without the fix).
+
+**Lesson encoded**: anything that state-syncs during render on a reference must get a referentially stable value — never `?? []` / `?? {}` inline in a hook's return. A test for a loop must count renders, not wait for a throw an error boundary can eat.
+
+### 3.26 A direction test that passed without the fix
+**Symptom**: the first RTL arrow-key test for multi-tab forms used two tabs. With roving-focus wrap-around, "previous" from tab 1 lands on tab 2 — the same as "next" — so the test passed with the Tabs `dir` fix reverted.
+
+**Fix landed**: three tabs; the test was re-run against the reverted code and fails there (3 RTL cases).
+
+**Lesson encoded**: run every new regression test once against the code without the fix. A test that can't fail proves nothing.
+
+### 3.27 "Unset direction" forced LTR in every engine (2026-12-29)
+**Symptom**: kanban (`config.direction ?? "ltr"`), charts (`direction = "ltr"` default), carousel (no Embla `direction`) and the table/kanban templates (`direction: "ltr"`) all stayed LTR on an Arabic page; Radix menus/tabs/sliders defaulted to LTR keyboard order. Kanban/tables RTL toggles had been hidden because RTL "didn't work properly".
+
+**Fix landed**: one shared primitive, `app/components/ui/direction.tsx` (`DirectionBoundary` + `useDirection`; forms' `FormDirection` now wraps it). Explicit dir wins, unset follows the nearest ancestor `dir` live, and Radix's `DirectionProvider` is fed the resolved value. Templates no longer hardcode `"ltr"`; builders gained "Auto (follow page)". Every engine registry lists the `direction` ui component.
+
+**Lesson encoded**: a default of `"ltr"` is not neutral — "unset" must mean "inherit", or explicit LTR overrides an RTL page.
+
+### 3.28 DnD drops landed in the wrong slot (2026-12-29)
+**Symptom**: RTL horizontal reorder off by one (the sibling branch compared `coord > mid` with no RTL flip); dropping before the first item failed (hit-testing the "make room"-translated rects); wrapped chip rows and placeholder variants drifted (live reflow under the pointer); kanban's same-column shadow sat one card above the drop (indicator placed in the full list with an index that excludes the source); end-of-column drops depended on the grab point; long scrolled columns lost the drop when the footer slid under the pointer.
+
+**Fix landed**: per-drag slot snapshots + `edgeIndex` + one row resolver in `DndContext`; the zone falls back to the drag centre; kanban's whole column body is the zone and its indicator maps the index; table/variant shadows are exactly the item's size (no `Math.max`, no margins, `sourceRef` for handle-driven rows); the preview carries the source `dir`. Verified with a browser harness: every ordered move per zone, LTR/RTL, phone touch / tablet / desktop, zero layout shift.
+
+**Lesson encoded**: a drop test's oracle is "lands where the shadow shows", not a fixed target — and it must also run from a non-centre grab point, in a scrolled container, and across zones.

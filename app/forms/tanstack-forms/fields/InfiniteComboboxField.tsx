@@ -4,6 +4,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValues } from "../../utils/fieldExtraKeys";
 import { mergeGhostOptionForSingle } from "../../utils/watchPopulate";
 import { useInfiniteOptions } from "@/forms/hooks/useInfiniteOptions";
@@ -37,6 +38,7 @@ export function InfiniteComboboxField({
   // from `options` doesn't fall back to the raw value.
   const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const currentValue = useStore(form.store, (s) => s.values[config.name]) as
     | string
@@ -95,7 +97,7 @@ export function InfiniteComboboxField({
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-full p-0" align="start">
+              <PopoverContent dir={dir} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}

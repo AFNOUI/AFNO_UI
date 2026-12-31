@@ -4,13 +4,14 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type GaugeVariant = "default" | "gradient" | "segmented" | "mini" | "multi-ring" | "speedometer";
 
 export function GaugeChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: GaugeVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
@@ -23,10 +24,8 @@ export function GaugeChart({
   const firstVal = valueEntries[0]?.value || 0;
   const pct = Math.min(Math.max(firstVal / maxVal, 0), 1);
 
-  const polarToCart = (cx: number, cy: number, angle: number, radius: number) => ({
-    x: cx + radius * Math.cos((angle * Math.PI) / 180),
-    y: cy + radius * Math.sin((angle * Math.PI) / 180),
-  });
+  const polarToCart = (cx: number, cy: number, angle: number, radius: number) =>
+    polarPoint(cx, cy, radius, (angle * Math.PI) / 180);
 
   const describeArc = (cx: number, cy: number, startA: number, endA: number, radius: number) => {
     const start = polarToCart(cx, cy, endA, radius);
@@ -51,6 +50,7 @@ export function GaugeChart({
   if (variant === "multi-ring") {
     const ringCx = 150, ringCy = 120, baseRadius = 85, ringGap = 18;
     const startA = -210, endA = 30, totalA = endA - startA;
+    const fx = mirrorX(direction, 300);
     return (
       <ChartWrapper title={title} className={className} direction={direction}>
         <svg viewBox="0 0 300 180" className="w-full max-w-[360px] mx-auto" preserveAspectRatio="xMidYMid meet">
@@ -73,8 +73,8 @@ export function GaugeChart({
           })}
           {valueEntries.slice(0, 4).map((d, i) => (
             <g key={`leg-${i}`} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} className="cursor-pointer">
-              <rect x={220} y={20 + i * 24} width={12} height={12} rx={3} fill={MULTI_COLORS[i % MULTI_COLORS.length]} />
-              <text x={238} y={30 + i * 24}
+              <rect x={fx(214, 12)} y={20 + i * 24} width={12} height={12} rx={3} fill={MULTI_COLORS[i % MULTI_COLORS.length]} />
+              <text x={fx(232)} y={30 + i * 24} textAnchor="start"
                 className={cn("text-[10px]", hovered === i ? "fill-foreground font-bold" : "fill-muted-foreground")}>
                 {d.label}: {d.value}
               </text>
@@ -168,8 +168,8 @@ export function GaugeChart({
         })()}
         <text x={svgCx} y={svgCy + 10} textAnchor="middle" className="text-[24px] fill-foreground font-bold">{firstVal}</text>
         <text x={svgCx} y={svgCy + 28} textAnchor="middle" className="text-[10px] fill-muted-foreground">of {maxVal} — {valueEntries[0]?.label}</text>
-        <text x={svgCx - gaugeR + 10} y={svgCy + 40} textAnchor="start" className="text-[8px] fill-muted-foreground">0</text>
-        <text x={svgCx + gaugeR - 10} y={svgCy + 40} textAnchor="end" className="text-[8px] fill-muted-foreground">{maxVal}</text>
+        <text x={svgCx - gaugeR} y={svgCy + 40} textAnchor="middle" className="text-[8px] fill-muted-foreground">0</text>
+        <text x={svgCx + gaugeR} y={svgCy + 40} textAnchor="middle" className="text-[8px] fill-muted-foreground">{maxVal}</text>
       </svg>
     </ChartWrapper>
   );

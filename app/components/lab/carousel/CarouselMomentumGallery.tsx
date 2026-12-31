@@ -30,7 +30,7 @@ export default function MomentumGalleryCarousel() {
     >
       <CarouselContent className="-ms-2">
         {items.map((item) => (
-          <CarouselItem key={item.id} className="pl-2" style={{ flexBasis: \`\${item.width}%\` }}>
+          <CarouselItem key={item.id} className="ps-2" style={{ flexBasis: \`\${item.width}%\` }}>
             <div className="aspect-video rounded-xl bg-muted/50 border border-border p-4 flex flex-col justify-between">
               <span className="text-xs text-muted-foreground font-mono">
                 ASSET_ID: 00{item.id}
@@ -56,7 +56,7 @@ export default function MomentumGalleryCarousel() {
             {data.map((item) => (
               <CarouselItem
                 key={item.id}
-                className="pl-2"
+                className="ps-2"
                 style={{ flexBasis: `${item.width}%` }}
               >
                 <div className="aspect-video rounded-xl bg-muted/50 border border-border p-2 sm:p-4 flex flex-col justify-between">

@@ -3,6 +3,7 @@ import { Check, ChevronsUpDown, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { MultiComboboxFieldConfig } from "@/forms/types/types";
 
 import {
@@ -30,6 +31,7 @@ export function MultiComboboxField({
   const { values, errors, setValue } = useActionFormContext();
   const [open, setOpen] = useState(false);
   const selected: string[] = (values[config.name] as string[]) || [];
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   const listId = `${a11y.controlId}-list`;
   const toggle = (v: string) => {
@@ -114,7 +116,7 @@ export function MultiComboboxField({
             <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
           </div>
         </PopoverTrigger>
-        <PopoverContent id={listId} className="w-full p-0" align="start">
+        <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
           <Command>
             <CommandInput
               placeholder={config.searchPlaceholder || "Search..."}

@@ -25,7 +25,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
       control={form.control}
       name={config.name}
       render={({ field }) => (
-        <FormItem className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
+        <FormItem className={cn("flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <FormControl>
             <Checkbox
               ref={field.ref}
@@ -39,7 +39,7 @@ export function CheckboxField({ config }: CheckboxFieldProps) {
             {(config.checkboxLabel || config.label) && (
               <FormLabel className="cursor-pointer">
                 {config.checkboxLabel || config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             {config.description && <FormDescription>{config.description}</FormDescription>}

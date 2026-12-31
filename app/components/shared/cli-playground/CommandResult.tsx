@@ -80,7 +80,7 @@ export function CommandResult({
     return (
         <div className="space-y-3">
             <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
-                <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
                     {showPackageManagers ? (
                         <div className="inline-flex rounded-full border border-border bg-card p-0.5">
                             {PACKAGE_MANAGERS.map((pm) => (

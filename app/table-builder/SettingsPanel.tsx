@@ -201,15 +201,18 @@ export function SettingsPanel({ config, onChange }: SettingsPanelProps) {
               Direction
             </Label>
             <Select
-              value={config.direction}
+              value={config.direction ?? "auto"}
               onValueChange={(v) =>
-                onChange({ ...config, direction: v as "ltr" | "rtl" })
+                onChange({ ...config, direction: v === "auto" ? undefined : (v as "ltr" | "rtl") })
               }
             >
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="auto" className="text-xs">
+                  Auto (follow page)
+                </SelectItem>
                 <SelectItem value="ltr" className="text-xs">
                   LTR
                 </SelectItem>

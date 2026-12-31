@@ -16,21 +16,13 @@ export interface UseBuilderInsightsResult extends BuilderInsights {
 }
 
 /**
- * Runs a builder's rules and derives display order + counts.
+ * Derives display order + counts from a builder's insights.
  *
- * `compute` is called on every render of the owning component, so each
- * builder's `get*Insights()` must stay pure and cheap — they walk the config,
- * not the data (the table rules sample rows rather than scanning 1,000 of them).
- * Memoized on `deps` so a 1k-row table does not re-run the rules on each
- * unrelated keystroke.
+ * Pass the result of `useMemo(() => get*Insights(...), [...])` so a 1k-row
+ * table does not re-run the rules on each unrelated keystroke; the rules walk
+ * the config, not the data (the table rules sample rows).
  */
-export function useBuilderInsights(
-  compute: () => BuilderInsights,
-  deps: readonly unknown[],
-): UseBuilderInsightsResult {
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are supplied by the caller by design
-  const insights = useMemo(compute, deps);
-
+export function useBuilderInsights(insights: BuilderInsights): UseBuilderInsightsResult {
   return useMemo(
     () => ({
       ...insights,

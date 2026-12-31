@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useDirection } from "@/components/ui/direction";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -43,6 +44,7 @@ interface DatePickerInputProps {
 export function DatePickerInput({ value, onChange, label, placeholder }: DatePickerInputProps) {
   const currentDate = value ? new Date(value) : undefined;
   const [calMonth, setCalMonth] = useState<Date>(currentDate || new Date());
+  const dir = useDirection();
   const years = useMemo(() => generateYears(1920, 2100), []);
 
   return (
@@ -61,7 +63,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
             {currentDate ? format(currentDate, "dd/MM/yyyy") : <span>{placeholder || "Pick a date"}</span>}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent dir={dir} className="w-auto p-0" align="start">
           <div className="flex flex-col">
             {/* Month/Year navigation */}
             <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
@@ -76,6 +78,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
               </Button>
               <div className="flex items-center gap-1">
                 <Select
+                  dir={dir}
                   value={String(calMonth.getMonth())}
                   onValueChange={(v) => setCalMonth(prev => new Date(prev.getFullYear(), Number(v)))}
                 >
@@ -89,6 +92,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
                   </SelectContent>
                 </Select>
                 <Select
+                  dir={dir}
                   value={String(calMonth.getFullYear())}
                   onValueChange={(v) => setCalMonth(prev => new Date(Number(v), prev.getMonth()))}
                 >
@@ -116,6 +120,7 @@ export function DatePickerInput({ value, onChange, label, placeholder }: DatePic
             </div>
 
             <Calendar
+              dir={dir}
               mode="single"
               month={calMonth}
               onMonthChange={setCalMonth}

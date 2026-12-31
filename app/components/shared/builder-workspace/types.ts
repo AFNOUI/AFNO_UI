@@ -71,13 +71,11 @@ export interface UseBuilderWorkspaceOptions<T> {
     /** Storage namespace. One per builder. */
     id: BuilderWorkspaceId;
     /**
-     * Builds the snapshot to persist. Must be JSON-serializable. Called only
-     * when `deps` change — the table builder's snapshot can hold 1,000 rows,
-     * and rebuilding those per keystroke is the lag this seam prevents.
+     * The snapshot to persist. Must be JSON-serializable. Pass it memoized
+     * (`useMemo`) — the table builder's snapshot can hold 1,000 rows, and a new
+     * object per keystroke would re-run the dirty check each time.
      */
-    snapshot: () => T;
-    /** What the snapshot is derived from. Same seam as `useBuilderInsights()`. */
-    deps: readonly unknown[];
+    value: T;
     /**
      * Default name for a newly-created document — usually the active template's
      * title, so a workspace reads "Sprint Board", not "Untitled 3".

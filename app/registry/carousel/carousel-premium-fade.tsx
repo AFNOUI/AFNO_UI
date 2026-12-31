@@ -1,6 +1,6 @@
 export const data = [1, 2, 3];
 
-export const code = `import React, { useRef } from "react";
+export const code = `import React, { useState } from "react";
 import Fade from "embla-carousel-fade";
 import Autoplay from "embla-carousel-autoplay";
 import {
@@ -13,13 +13,12 @@ import {
 const data = ${JSON.stringify(data, null, 2)};
 
 export default function PremiumFadeCarouselExample() {
-  const autoplay = useRef(Autoplay({ delay: 3000, stopOnInteraction: false }));
-  const fade = useRef(Fade());
+  const [plugins] = useState(() => [Autoplay({ delay: 3000, stopOnInteraction: false }), Fade()]);
 
   return (
     <Carousel
       opts={{ loop: true }}
-      plugins={[autoplay.current, fade.current]}
+      plugins={plugins}
       className="w-full"
     >
       <CarouselContent>

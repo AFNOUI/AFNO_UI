@@ -61,8 +61,8 @@ function FileGroupList({
             <TabsList className="h-auto flex-wrap justify-start gap-1 bg-muted/50 p-1.5">
                 {files.map((file) => (
                     <TabsTrigger
-                        key={file.name}
-                        value={file.name}
+                        key={file.path}
+                        value={file.path}
                         className="gap-1.5 text-xs data-[state=active]:bg-background"
                     >
                         <Icon className="h-3 w-3" />
@@ -74,6 +74,11 @@ function FileGroupList({
     );
 }
 
+/** Tabs are keyed by path (two files can share a name, e.g. `types.ts`); a name still selects. */
+export function isFile(file: ExportFile, id: string): boolean {
+    return file.path === id || file.name === id;
+}
+
 export function BuilderFilesPanel({
     files,
     activeFile,
@@ -82,7 +87,7 @@ export function BuilderFilesPanel({
     title = "Generated files",
     children,
 }: BuilderFilesPanelProps) {
-    const current = files.find((file) => file.name === activeFile) ?? files[0];
+    const current = files.find((file) => isFile(file, activeFile)) ?? files[0];
     if (!current) return null;
 
     const generatedFiles = files.filter((file) => !file.isFixed);
@@ -103,7 +108,7 @@ export function BuilderFilesPanel({
             <CardContent>
                 {children}
 
-                <Tabs value={current.name} onValueChange={onActiveFileChange} className="space-y-3">
+                <Tabs value={current.path} onValueChange={onActiveFileChange} className="space-y-3">
                     <FileGroupList
                         label={`Generated per ${subject}`}
                         icon={FileCode}
@@ -112,7 +117,7 @@ export function BuilderFilesPanel({
                     <FileGroupList label="Shared engine — copy once" icon={Package} files={sharedFiles} />
 
                     {files.map((file) => (
-                        <TabsContent key={file.name} value={file.name} className="mt-4">
+                        <TabsContent key={file.path} value={file.path} className="mt-4">
                             <div className="space-y-3">
                                 <div className="flex flex-wrap items-start gap-2">
                                     {file.isFixed ? (

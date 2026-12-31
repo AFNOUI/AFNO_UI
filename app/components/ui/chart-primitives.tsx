@@ -2,6 +2,8 @@
 
 import { cn } from "@/lib/utils";
 
+import { useDirection } from "@/components/ui/direction";
+
 export interface ChartDataPoint {
   label: string;
   value: number;
@@ -134,4 +136,27 @@ export interface BaseChartProps {
   title?: string;
   className?: string;
   direction?: "ltr" | "rtl";
+}
+
+/** The explicit direction, else the page's, else LTR. */
+export function useChartDirection(direction?: "ltr" | "rtl"): "ltr" | "rtl" {
+  const pageDirection = useDirection();
+  return direction ?? pageDirection ?? "ltr";
+}
+
+/**
+ * Point on a circle, rounded to 0.01: server and browser trig can differ in the
+ * last digit, which would make SSR'd SVG attributes fail hydration.
+ */
+export function polarPoint(cx: number, cy: number, radius: number, radians: number) {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return { x: round(cx + radius * Math.cos(radians)), y: round(cy + radius * Math.sin(radians)) };
+}
+
+/**
+ * Maps an x laid out for LTR onto the chart's direction (`span` = drawn width, for rects).
+ * Data order, colours and text anchors stay as written: SVG resolves start/end against `dir`.
+ */
+export function mirrorX(direction: "ltr" | "rtl", width: number) {
+  return (x: number, span = 0) => (direction === "rtl" ? width - x - span : x);
 }

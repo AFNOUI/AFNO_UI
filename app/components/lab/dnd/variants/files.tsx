@@ -137,6 +137,19 @@ import { useDraggable, useDropZone } from "../../components/dnd";
 
 interface FileItem { id: string; label: string; folderId: string | null }
 type FileDragData = { id: string } & Record<string, unknown>;
+
+function FileChip({ file }: { file: FileItem }) {
+  const { dragProps, isDragging } = useDraggable<FileDragData>({
+    id: file.id, data: { id: file.id },
+    preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{file.label}</div>,
+  });
+  return (
+    <div {...dragProps} className={cn("flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
+      <FileText className="h-4 w-4 text-muted-foreground" />
+      <span>{file.label}</span>
+    </div>
+  );
+}
 type FolderZoneData = { folderId: string } & Record<string, unknown>;
 
 function FolderDrop({ id, name, count, onDrop }: { id: string; name: string; count: number; onDrop: (fileId: string) => void }) {
@@ -172,21 +185,9 @@ export default function FileDrop() {
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        {files.filter((f) => f.folderId === null).map((file) => {
-          const D = () => {
-            const { dragProps, isDragging } = useDraggable<FileDragData>({
-              id: file.id, data: { id: file.id },
-              preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{file.label}</div>,
-            });
-            return (
-              <div {...dragProps} className={cn("flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>
-                <FileText className="h-4 w-4 text-muted-foreground" />
-                <span>{file.label}</span>
-              </div>
-            );
-          };
-          return <D key={file.id} />;
-        })}
+        {files.filter((f) => f.folderId === null).map((file) => (
+          <FileChip key={file.id} file={file} />
+        ))}
       </div>
     </div>
   );

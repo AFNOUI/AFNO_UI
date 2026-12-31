@@ -11,7 +11,7 @@ import {
   BookOpen,
   TextCursorInput,
 } from "lucide-react";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 
 import { toast } from "@/hooks/use-toast";
 
@@ -76,7 +76,7 @@ export default function KanbanBuilder() {
     import("@/kanban/types").KanbanRendererSources | undefined
   >(defaultKanbanRendererSources);
 
-  const insights = useBuilderInsights(() => getKanbanInsights(config, cards), [config, cards]);
+  const insights = useBuilderInsights(useMemo(() => getKanbanInsights(config, cards), [config, cards]));
 
   const activeTemplate = selectedTemplateKey ? kanbanTemplates[selectedTemplateKey] : undefined;
   const diff = useBuilderDiff({
@@ -105,8 +105,10 @@ export default function KanbanBuilder() {
 
   const workspace = useBuilderWorkspace<KanbanDraft>({
     id: "kanban",
-    deps: [config, cards, rendererSources, selectedTemplateKey],
-    snapshot: () => ({ config, cards, rendererSources, templateKey: selectedTemplateKey }),
+    value: useMemo(
+      () => ({ config, cards, rendererSources, templateKey: selectedTemplateKey }),
+      [config, cards, rendererSources, selectedTemplateKey],
+    ),
     label: workspaceLabel,
     // Picking a different template is starting over, so the saved build you
     // had open is released rather than left open to a stray Update.

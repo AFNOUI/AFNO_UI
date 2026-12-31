@@ -98,6 +98,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
   tanstack: {
@@ -122,6 +123,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
   action: {
@@ -146,6 +148,7 @@ const STACK_INSTALL: Record<FormStackKind, StackInstallSpec> = {
       'command',
       'calendar',
       'scroll-area',
+      'direction',
     ],
   },
 };
@@ -193,6 +196,12 @@ function buildShared(): FixedBucket {
         '/app/forms/FormFieldErrorBoundary.tsx',
         'FormFieldErrorBoundary.tsx',
         'Per-field error boundary wrapper used by all form stacks.',
+        'tsx'
+      ),
+      makeEntry(
+        '/app/forms/FormDirection.tsx',
+        'FormDirection.tsx',
+        'FormDirectionProvider / useFormDirection — the form\'s ltr / rtl, passed to portaled popovers and menus.',
         'tsx'
       ),
       makeEntry(

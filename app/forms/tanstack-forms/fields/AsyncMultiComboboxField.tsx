@@ -9,6 +9,7 @@ import {
   type InfiniteOption,
 } from "../../hooks/useInfiniteOptions";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { AsyncMultiComboboxFieldConfig } from "@/forms/types/types";
 import { mergeGhostOptionsForMultiValues } from "../../utils/watchPopulate";
 
@@ -38,6 +39,7 @@ export function AsyncMultiComboboxField({
   const { form, values } = useTanstackFormContext();
   const [open, setOpen] = useState(false);
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
   const [searchTerm, setSearchTerm] = useState("");
   const selectedValues = useStore(form.store, (s) => (s.values[config.name] as string[]) || []);
@@ -166,7 +168,7 @@ export function AsyncMultiComboboxField({
                   <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                 </div>
               </PopoverTrigger>
-              <PopoverContent id={`${a11y.controlId}-popup`} className="w-full p-0" align="start">
+              <PopoverContent id={`${a11y.controlId}-popup`} dir={dir} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={config.searchPlaceholder || "Search..."}

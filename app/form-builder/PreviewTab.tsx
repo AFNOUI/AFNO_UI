@@ -35,7 +35,7 @@ interface PreviewTabProps {
 export function PreviewTab({ formConfig, onSubmit, submittedData, onClearSubmittedData }: PreviewTabProps) {
   const [library, setLibrary] = useState<FormLibrary>("rhf");
   const hasFields = formConfig.sections.some(s => s.fields.length > 0);
-  const insights = useBuilderInsights(() => getFormInsights(formConfig), [formConfig]);
+  const insights = useBuilderInsights(useMemo(() => getFormInsights(formConfig), [formConfig]));
 
   const schema = useMemo(() => buildZodSchema(extractFields(formConfig)), [formConfig]);
   const formKey = `${JSON.stringify(formConfig)}-${library}`;

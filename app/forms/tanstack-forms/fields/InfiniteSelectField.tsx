@@ -9,6 +9,7 @@ import {
   optionValuesEqual,
 } from "../../utils/watchPopulate";
 import { useTanstackFormContext } from "../TanstackFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { InfiniteSelectFieldConfig } from "../../types/types";
 import { useInfiniteOptions } from "../../hooks/useInfiniteOptions";
 
@@ -29,6 +30,7 @@ export function InfiniteSelectField({
 }) {
   const { form } = useTanstackFormContext();
   const fieldErrors = useStore(form.store, (s) => s.fieldMeta[config.name]?.errors);
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: normalizeFieldErrors(fieldErrors).length > 0, required: config.required });
 
   const {
@@ -62,6 +64,7 @@ export function InfiniteSelectField({
               </FieldLabel>
             )}
             <Select
+              dir={dir}
               onValueChange={(v) => {
                 field.handleChange(v);
                 const o = options.find((x) => optionValuesEqual(x.value, v));

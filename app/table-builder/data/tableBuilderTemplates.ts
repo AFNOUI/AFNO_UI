@@ -39,7 +39,6 @@ export interface TableTemplate {
 const defaultBase: Omit<TableBuilderConfig, "title" | "description" | "columns"> = {
   pageSize: 8,
   apiEndpoint: "",
-  direction: "ltr",
   enableDnD: false,
   enableHover: true,
   sortMode: "client",
@@ -775,7 +774,7 @@ export const tableTemplates: Record<string, TableTemplate> = {
     config: {
       ...defaultBase,
       title: "Financial Performance",
-      description: "Pinned ID column, sticky actions on the right, grouped numeric headers.",
+      description: "Pinned ID column, sticky actions at the end, grouped numeric headers.",
       enableRowSelection: true,
       enableExport: true,
       enableColumnFilters: true,

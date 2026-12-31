@@ -23,7 +23,6 @@ export default function ComponentsLayout({
         <ScrollArea className="h-full min-h-0 custom-scrollbar w-full min-w-0">
           {children}
           <ScrollBar orientation="vertical" />
-          <ScrollBar orientation="horizontal" />
         </ScrollArea>
       </LayoutHeader>
     </div>

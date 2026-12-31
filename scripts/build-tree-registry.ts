@@ -75,10 +75,11 @@ const TREE_INSTALL = {
     "tailwind-merge",
   ],
   npmDevDependencies: [] as string[],
-  // TreeCanvas itself needs no AfnoUI primitive; `badge` is included because the
+  // `direction` resolves the canvas's RTL/LTR; `badge` is included because the
   // built-in / template node renderers use it.
   uiComponents: [
     "badge",
+    "direction",
   ],
 } as const;
 

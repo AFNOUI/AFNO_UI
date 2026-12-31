@@ -6,6 +6,7 @@ import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { InfiniteMultiComboboxFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { getExtraKeyValuesFromOptions } from "../../utils/fieldExtraKeys";
 import { mergeGhostOptionsForMultiValues } from "../../utils/watchPopulate";
 import { useInfiniteOptions, type InfiniteOption } from "../../hooks/useInfiniteOptions";
@@ -25,6 +26,7 @@ interface InfiniteMultiComboboxFieldProps {
 }
 
 export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -117,7 +119,7 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Popover open={open} onOpenChange={(next) => setOpen(config.disabled ? false : next)}>
@@ -151,13 +153,13 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                     <div className="flex flex-wrap gap-1 flex-1">
                       {selectedValues.length > 0 ? (
                         selectedValues.map((value) => (
-                          <Badge key={value} variant="secondary" className="mr-1">
+                          <Badge key={value} variant="secondary" className="me-1">
                             {getLabel(value)}
                             <button
                               type="button"
                               aria-label={`Remove ${getLabel(value)}`}
                               disabled={config.disabled}
-                              className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
+                              className="ms-1 rounded-full outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
                               onPointerDown={(e) => e.stopPropagation()}
                               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                               onClick={(e) => {
@@ -175,11 +177,11 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                         <span>{config.placeholder || "Select options"}</span>
                       )}
                     </div>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </div>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent id={listId} className="w-full p-0" align="start">
+              <PopoverContent id={listId} dir={dir} className="w-full p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput placeholder={config.searchPlaceholder || "Search..."} value={searchTerm} onValueChange={setSearchTerm} />
                   <CommandList className="max-h-[300px] overflow-y-auto">
@@ -198,7 +200,7 @@ export function InfiniteMultiComboboxField({ config }: InfiniteMultiComboboxFiel
                           onSelect={() => toggleOption(option)}
                           disabled={option.disabled}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
+                          <Check className={cn("me-2 h-4 w-4", selectedValues.includes(option.value) ? "opacity-100" : "opacity-0")} />
                           {option.label}
                         </CommandItem>
                       ))}

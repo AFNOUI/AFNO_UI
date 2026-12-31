@@ -42,7 +42,7 @@ function Calendar({ className, classNames, showOutsideDays = true, components, .
       }}
       classNames={{
         // ─── Layout (v9/v10 element names) ──────────────────────────────
-        months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+        months: "flex flex-col sm:flex-row space-y-4 sm:gap-x-4 sm:space-y-0",
         month: "space-y-4",
         month_caption:
           "flex flex-row flex-nowrap items-center justify-between gap-2 pt-1 relative w-full",

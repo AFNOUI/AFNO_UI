@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useActionFormContext } from "../ActionFormContext";
+import { useFormDirection } from "../../FormDirection";
 import type { SelectFieldConfig } from "@/forms/types/types";
 
 import {
@@ -13,6 +14,7 @@ import { FieldDescription, FieldError, FieldLabel, useFieldA11y } from "@/compon
 
 export function SelectField({ config }: { config: SelectFieldConfig }) {
   const { values, errors, setValue } = useActionFormContext();
+  const dir = useFormDirection();
   const a11y = useFieldA11y({ invalid: !!errors[config.name]?.length, required: config.required });
   return (
     <div className={cn("space-y-2", config.className)}>
@@ -22,6 +24,7 @@ export function SelectField({ config }: { config: SelectFieldConfig }) {
         </FieldLabel>
       )}
       <Select
+        dir={dir}
         onValueChange={(v) => setValue(config.name, v)}
         value={values[config.name] as string}
         disabled={config.disabled}

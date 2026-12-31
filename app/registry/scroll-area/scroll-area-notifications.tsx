@@ -20,7 +20,7 @@ const notifications = ${dataStr};
 
 export default function ScrollAreaNotificationsExample() {
   return (
-    <Card className="w-[350px]">
+    <Card className="w-full max-w-[350px]">
       <CardHeader>
         <CardTitle className="text-base">Notifications</CardTitle>
       </CardHeader>

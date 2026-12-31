@@ -404,7 +404,7 @@ function infiniteHooks(choice: TransportChoice): string {
 
 // TODO(cli-gated): emitted by \`afnoui add ... --tanstack-query\`. The default
 // build uses plain React state and has no transport dependency.
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { GC_TIME_MS, PAGE_SIZE, STALE_TIME_MS } from "./constants";
@@ -431,8 +431,10 @@ export function useInfiniteOptions(baseUrl: string, labelKey: string, valueKey: 
     void query.fetchNextPage();
   }, [query]);
 
+  const options = useMemo(() => query.data?.pages.flatMap((p) => p.options) ?? [], [query.data]);
+
   return {
-    options: query.data?.pages.flatMap((p) => p.options) ?? [],
+    options,
     isLoading: query.isLoading,
     fetchNextPage,
     hasNextPage: query.hasNextPage,

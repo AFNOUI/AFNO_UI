@@ -70,11 +70,14 @@ export function generateFormHooksCode(
     // cover option-loading too, not just submit (R-56).
     return `import { useMutation, useQuery, useInfiniteQuery } from "@tanstack/react-query";
 
-import type { OptionsQueryAdapter } from "@/components/forms/transport/types";
+import type { OptionsPage, OptionsQueryAdapter } from "@/components/forms/transport/types";
 
 import { formService } from "./services";
 import { STALE_TIME_MS, GC_TIME_MS } from "./constants";
 ${reexport}
+/** One empty result for every pending render — a fresh \`[]\` would read as new data each time. */
+const NO_PAGES: OptionsPage[] = [];
+
 ${doc}
 export function useFormSubmit() {
   const mutation = useMutation({
@@ -120,7 +123,7 @@ export const optionsQueryAdapter: OptionsQueryAdapter = {
       gcTime: GC_TIME_MS,
     });
     return {
-      pages: query.data?.pages ?? [],
+      pages: query.data?.pages ?? NO_PAGES,
       isLoading: enabled ? query.isPending : false,
       isFetchingNextPage: query.isFetchingNextPage,
       hasNextPage: !!query.hasNextPage,

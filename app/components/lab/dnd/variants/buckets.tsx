@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { Flag } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { useDraggable, useDropZone } from "@/components/ui/dnd";
@@ -10,6 +10,29 @@ interface Task {
   id: string;
   title: string;
   priority: "low" | "med" | "high";
+}
+
+function BucketTask({ task }: { task: Task }) {
+  const { dragProps, isDragging } = useDraggable({
+    id: task.id,
+    data: { id: task.id },
+    preview: () => (
+      <div className="rounded-md border bg-card px-2 py-1 text-xs shadow-lg">
+        {task.title}
+      </div>
+    ),
+  });
+  return (
+    <div
+      {...dragProps}
+      className={cn(
+        "rounded-md bg-card/80 px-2 py-1 text-xs shadow-sm backdrop-blur truncate",
+        isDragging && "opacity-30",
+      )}
+    >
+      {task.title}
+    </div>
+  );
 }
 
 function Bucket({
@@ -53,31 +76,9 @@ function Bucket({
         <Flag className="h-3 w-3" />
       </div>
       <div className="space-y-1.5">
-        {tasks.map((t) => {
-          const D = () => {
-            const { dragProps, isDragging: dragging } = useDraggable({
-              id: t.id,
-              data: { id: t.id },
-              preview: () => (
-                <div className="rounded-md border bg-card px-2 py-1 text-xs shadow-lg">
-                  {t.title}
-                </div>
-              ),
-            });
-            return (
-              <div
-                {...dragProps}
-                className={cn(
-                  "rounded-md bg-card/80 px-2 py-1 text-xs shadow-sm backdrop-blur truncate",
-                  dragging && "opacity-30",
-                )}
-              >
-                {t.title}
-              </div>
-            );
-          };
-          return <D key={t.id} />;
-        })}
+        {tasks.map((t) => (
+          <BucketTask key={t.id} task={t} />
+        ))}
         {tasks.length === 0 && <p className="text-[10px] opacity-60">Empty</p>}
       </div>
     </div>
@@ -150,6 +151,14 @@ const TONES: Record<Priority, string> = {
   high: "border-rose-500/40 bg-rose-500/10",
 };
 
+function BucketTask({ task }: { task: Task }) {
+  const { dragProps, isDragging } = useDraggable<TaskDragData>({
+    id: task.id, data: { id: task.id },
+    preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{task.label}</div>,
+  });
+  return <div {...dragProps} className={cn("rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>{task.label}</div>;
+}
+
 function Bucket({ priority, tasks, onDrop }: { priority: Priority; tasks: Task[]; onDrop: (id: string) => void }) {
   const { zoneProps, isOver } = useDropZone<BucketZoneData, TaskDragData>({
     id: \`bucket-\${priority}\`, data: { priority },
@@ -159,16 +168,9 @@ function Bucket({ priority, tasks, onDrop }: { priority: Priority; tasks: Task[]
     <div {...zoneProps}
       className={cn("flex-1 min-h-[180px] space-y-2 rounded-lg border-2 p-3", TONES[priority], isOver && "ring-2 ring-primary")}>
       <p className="text-xs font-semibold uppercase">{priority}</p>
-      {tasks.map((task) => {
-        const D = () => {
-          const { dragProps, isDragging } = useDraggable<TaskDragData>({
-            id: task.id, data: { id: task.id },
-            preview: () => <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">{task.label}</div>,
-          });
-          return <div {...dragProps} className={cn("rounded-md border bg-card px-3 py-2 text-sm", isDragging && "opacity-30")}>{task.label}</div>;
-        };
-        return <D key={task.id} />;
-      })}
+      {tasks.map((task) => (
+        <BucketTask key={task.id} task={task} />
+      ))}
     </div>
   );
 }

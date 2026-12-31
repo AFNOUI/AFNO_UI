@@ -10,7 +10,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 2996,
+    "codeBytes": 2974,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -36,7 +36,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 2996,
+    "codeBytes": 2974,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -62,7 +62,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 4098,
+    "codeBytes": 4076,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -81,7 +81,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 4098,
+    "codeBytes": 4076,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -114,7 +114,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/services.ts",
   },
   {
-    "codeBytes": 5127,
+    "codeBytes": 5105,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -147,7 +147,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 5127,
+    "codeBytes": 5105,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -173,7 +173,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 1977,
+    "codeBytes": 1955,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",
@@ -192,7 +192,7 @@ exports[`tableCodeGenerator / generateAllFiles (per template × per dataMode) > 
     "path": "src/components/tables/DataTable.tsx",
   },
   {
-    "codeBytes": 1977,
+    "codeBytes": 1955,
     "isFixed": false,
     "language": "ts",
     "name": "tableConfig.ts",

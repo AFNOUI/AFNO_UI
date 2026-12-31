@@ -18,7 +18,7 @@ export interface TreeOptionalGroup {
   files: TreeRegistryFile[];
 }
 
-export const treeRegistryGeneratedAt = "2026-12-28T13:22:31.151Z";
+export const treeRegistryGeneratedAt = "2026-12-31T03:37:05.461Z";
 
 export const treeInstall = {
   "npmDependencies": [
@@ -30,7 +30,8 @@ export const treeInstall = {
   ],
   "npmDevDependencies": [],
   "uiComponents": [
-    "badge"
+    "badge",
+    "direction"
   ]
 } as const;
 
@@ -57,9 +58,10 @@ const components_tree_TreeCanvasRaw = `"use client";
  *   />
  */
 import {
-  useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore,
+  useCallback, useMemo, useRef, useState, useEffect,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from "react";
+import { DirectionBoundary, useDirection } from "@/components/ui/direction";
 import { Plus, Pencil, Trash2, Check, X, Lock, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
@@ -164,7 +166,16 @@ function uid(): string {
 
 /* ---------- main component ---------- */
 
-export function TreeCanvas({
+/** Explicit \`config.dir\` wins; unset, the tree follows the page's direction. */
+export function TreeCanvas(props: Props) {
+  return (
+    <DirectionBoundary dir={props.config.dir}>
+      <TreeCanvasBody {...props} />
+    </DirectionBoundary>
+  );
+}
+
+function TreeCanvasBody({
   config, tree, onTreeChange,
   onNodeAdd, onNodeUpdate, onNodeRemove, onNodeMove, onNodeClick,
   highlightIds, className,
@@ -177,11 +188,7 @@ export function TreeCanvas({
     [tree, config.layout, config.siblingGap, config.levelGap],
   );
 
-  // Resolve direction (explicit config wins, otherwise the document direction).
-  // The document direction is read as an external store: the server snapshot
-  // is "ltr", so an RTL page hydrates without a mismatch and then re-renders.
-  const documentDir = useSyncExternalStore(subscribeDocumentDir, readDocumentDir, () => "ltr" as const);
-  const dir: "ltr" | "rtl" = config.dir ?? documentDir;
+  const dir: "ltr" | "rtl" = useDirection() ?? "ltr";
   const horizontalAxisLayout = config.layout === "horizontal" || config.layout === "mindmap";
 
   /**
@@ -852,17 +859,6 @@ export function TreeCanvas({
 }
 
 /* ---------- helpers ---------- */
-
-function readDocumentDir(): "ltr" | "rtl" {
-  return document.documentElement.dir === "rtl" || document.dir === "rtl" ? "rtl" : "ltr";
-}
-
-/** Re-render when something flips \`dir\` on <html> (e.g. a locale switch). */
-function subscribeDocumentDir(onChange: () => void): () => void {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
-  return () => observer.disconnect();
-}
 
 function ConnectorPath({
   a, b, style, axis,
@@ -1904,12 +1900,12 @@ export function GraphToolbar({
       <div className="flex flex-wrap items-center gap-2">
         {showSearch && (
         <div className="relative flex-1 min-w-[180px]" title="Hides or dims nodes whose label doesn't contain this text.">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute start-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={filter.search}
             onChange={(e) => update("search", e.target.value)}
             placeholder="Search nodes…"
-            className="h-8 pl-7 text-xs"
+            className="h-8 ps-7 text-xs"
           />
         </div>
         )}
@@ -1920,7 +1916,7 @@ export function GraphToolbar({
           onValueChange={(v) => update("sort", { ...filter.sort, field: v as GraphFilterState["sort"]["field"] })}
         >
           <SelectTrigger className="h-8 w-[140px] text-xs" title="Re-orders the children of every parent by this metric.">
-            <ArrowUpDown className="h-3 w-3 mr-1" />
+            <ArrowUpDown className="h-3 w-3 me-1" />
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>
@@ -1992,7 +1988,7 @@ export function GraphToolbar({
 
       {showFilter && allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] uppercase tracking-widest text-muted-foreground mr-1">Tags</span>
+          <span className="text-[10px] uppercase tracking-widest text-muted-foreground me-1">Tags</span>
           {allTags.map((tag) => (
             <button
               type="button"

@@ -5,6 +5,7 @@ import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { DateFieldConfig } from "../../types/types";
+import { useFormDirection } from "../../FormDirection";
 import { HeaderlessMonth } from "../../utils/dateSerialize";
 import {
   AMPM_VALUES,
@@ -122,6 +123,7 @@ function AmPmSelector({ value, onChange }: { value: "AM" | "PM"; onChange: (v: "
 }
 
 export function DateField({ config }: DateFieldProps) {
+  const dir = useFormDirection();
   const form = useFormContext();
 
   const showTime = config.showTime ?? false;
@@ -199,7 +201,7 @@ export function DateField({ config }: DateFieldProps) {
             {config.label && (
               <FormLabel>
                 {config.label}
-                {config.required && <span className="text-destructive ml-1">*</span>}
+                {config.required && <span className="text-destructive ms-1">*</span>}
               </FormLabel>
             )}
             <Popover>
@@ -211,12 +213,12 @@ export function DateField({ config }: DateFieldProps) {
                     variant="outline"
                     aria-required={config.required || undefined}
                     className={cn(
-                      "w-full pl-3 text-left font-normal",
+                      "w-full ps-3 text-start font-normal",
                       !field.value && "text-muted-foreground"
                     )}
                     disabled={config.disabled}
                   >
-                    <CalendarIcon className="mr-2 h-4 w-4 opacity-50" />
+                    <CalendarIcon className="me-2 h-4 w-4 opacity-50" />
                     {currentDate ? (
                       format(currentDate, formatStr)
                     ) : (
@@ -225,7 +227,7 @@ export function DateField({ config }: DateFieldProps) {
                   </Button>
                 </FormControl>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent dir={dir} className="w-auto p-0" align="start">
                 <div className="flex">
                   <div className="flex flex-col">
                     {/* Month/Year dropdown navigation */}
@@ -238,10 +240,11 @@ export function DateField({ config }: DateFieldProps) {
                         aria-label="Previous month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1))}
                       >
-                        <ChevronLeft className="h-4 w-4" />
+                        <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                       </Button>
                       <div className="flex items-center gap-1">
                         <Select
+                          dir={dir}
                           value={String(calMonth.getMonth())}
                           onValueChange={(v) => setCalMonth(prev => new Date(prev.getFullYear(), Number(v)))}
                         >
@@ -255,6 +258,7 @@ export function DateField({ config }: DateFieldProps) {
                           </SelectContent>
                         </Select>
                         <Select
+                          dir={dir}
                           value={String(calMonth.getFullYear())}
                           onValueChange={(v) => setCalMonth(prev => new Date(Number(v), prev.getMonth()))}
                         >
@@ -278,11 +282,12 @@ export function DateField({ config }: DateFieldProps) {
                         aria-label="Next month"
                         onClick={() => setCalMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1))}
                       >
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                       </Button>
                     </div>
 
                     <Calendar
+                      dir={dir}
                       mode="single"
                       month={calMonth}
                       onMonthChange={setCalMonth}
@@ -299,7 +304,7 @@ export function DateField({ config }: DateFieldProps) {
 
                   {/* Time Picker — height aligned with calendar */}
                   {showTime && (
-                    <div className="border-l border-border flex items-stretch">
+                    <div className="border-s border-border flex items-stretch">
                       <div className="flex items-start gap-0 px-2 pt-3 pb-3">
                         <TimeScroller
                           value={is12h ? displayHour : hours}

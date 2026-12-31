@@ -14,7 +14,7 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   return (
     <form.Field name={config.name}>
       {(field: AnyFieldApi) => (
-        <div className={cn("flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4", config.className)}>
+        <div className={cn("flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4", config.className)}>
           <Checkbox {...a11y.controlProps} checked={field.state.value} onCheckedChange={(v) => field.handleChange(v)} disabled={config.disabled} />
           <div className="space-y-1 leading-none">
             {(config.checkboxLabel || config.label) && <Label htmlFor={a11y.controlId} className="cursor-pointer">{config.checkboxLabel || config.label}{config.required && <span className="text-destructive ms-1">*</span>}</Label>}

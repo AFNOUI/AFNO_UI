@@ -2,6 +2,7 @@ import type { FormConfig } from "@/forms/types/types";
 import { DEFAULT_TRANSPORT, type TransportChoice } from "@/lib/codegen/transport";
 
 import { formTransportProviderWiring } from "../transportProvider";
+import { formDirectionWiring } from "../directionProvider";
 import {
   buildDefaultValues,
   buildSubmitExcludedSetLiteral,
@@ -15,6 +16,7 @@ export function generateStaticTanStack(config: FormConfig, transport: TransportC
   const defaults = buildDefaultValues(config);
   const submitExcluded = buildSubmitExcludedSetLiteral(config);
   const provider = formTransportProviderWiring(transport, "    ");
+  const direction = formDirectionWiring(config.dir);
 
   const imports = [
     `import { useState } from "react";`,
@@ -28,6 +30,7 @@ export function generateStaticTanStack(config: FormConfig, transport: TransportC
     ...fieldImports.map(f => `import { ${f.component} } from "@/components/forms/tanstack-forms/fields/${f.file.replace('.tsx', '')}";`),
     `import { useFormSubmit } from "./hooks";`,
     ...provider.imports,
+    ...direction.imports,
     `import { formSchema } from "./formSchema";`,
   ];
 
@@ -94,7 +97,7 @@ export default function MyFormPage() {
   const values = useStore(form.store, (s) => s.values) as Record<string, unknown>;
 
   return (
-    ${provider.open}<div className="container mx-auto py-8 max-w-3xl">
+    ${direction.open}${provider.open}<div className="container mx-auto py-8 max-w-3xl">
       <TanstackFormProvider value={{ form, values }}>
         <form
           onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }}
@@ -121,7 +124,7 @@ ${sectionsJSX}
           </form.Subscribe>
         </form>
       </TanstackFormProvider>
-    </div>${provider.close}
+    </div>${provider.close}${direction.close}
   );
 }
 `;

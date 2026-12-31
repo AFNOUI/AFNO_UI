@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useDirection } from "@/components/ui/direction";
+
 import type {
   TableRow,
   SortDescriptor,
@@ -112,6 +114,7 @@ export function useTablePreview<TRow extends TableRow>({
   data,
   config,
 }: UseTablePreviewArgs<TRow>) {
+  const direction = useDirection();
   // ─── primitive state ────────────────────────────────────────────────────
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
@@ -275,7 +278,7 @@ export function useTablePreview<TRow extends TableRow>({
     const onMove = (e: MouseEvent) => {
       if (!resizingColRef.current) return;
       const { id, startX, startWidth } = resizingColRef.current;
-      const delta = (e.clientX - startX) * (config.direction === "rtl" ? -1 : 1);
+      const delta = (e.clientX - startX) * (direction === "rtl" ? -1 : 1);
       setColumnWidths(prev => ({ ...prev, [id]: Math.max(60, startWidth + delta) }));
     };
     const onUp = () => { resizingColRef.current = null; };
@@ -285,7 +288,7 @@ export function useTablePreview<TRow extends TableRow>({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [config.direction]);
+  }, [direction]);
 
   return {
     // state

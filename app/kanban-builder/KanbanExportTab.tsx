@@ -9,7 +9,7 @@ import { Code2 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 
-import { BuilderFilesPanel, BuilderInstallPanel } from "@/components/shared/builder-export";
+import { BuilderFilesPanel, BuilderInstallPanel, isFile } from "@/components/shared/builder-export";
 import { DEFAULT_TRANSPORT, transportNpmDependencies, type TransportChoice } from "@/lib/codegen/transport";
 
 import { generateKanbanFiles } from "@/kanban-builder/utils/kanbanCodeGenerator"; 
@@ -33,7 +33,7 @@ export function KanbanExportTab({ config, cards, rendererSources }: Props) {
     [],
   );
   const allFiles = useMemo(() => [...generated, ...sharedNeeded], [generated, sharedNeeded]);
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
 
   if (config.columns.length === 0) {
     return (
@@ -47,7 +47,7 @@ export function KanbanExportTab({ config, cards, rendererSources }: Props) {
     );
   }
 
-  const current = allFiles.find(f => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find(f => isFile(f, activeFile)) ?? allFiles[0];
   // transport opt-ins are additive on top of the engine deps (R-56)
   const npmInstall = `npm install ${[...KANBAN_DEPENDENCIES.runtime, ...transportNpmDependencies(transport)].join(" ")}`;
   // Kanban declares dev dependencies but never rendered them — one of the
@@ -78,7 +78,7 @@ export function KanbanExportTab({ config, cards, rendererSources }: Props) {
       <BuilderFilesPanel
         subject="board"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
 

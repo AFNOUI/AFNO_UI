@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, parseChartData, MULTI_COLORS } from "../chart-primitives";
+import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, mirrorX, parseChartData, MULTI_COLORS, useChartDirection } from "../chart-primitives";
 
 export type BumpVariant = "default" | "smooth" | "dots" | "thick";
 
 export function BumpChart({
-  data: dataInput, variant = "default", title, className, direction = "ltr",
+  data: dataInput, variant = "default", title, className, direction: directionProp,
 }: { data: DataInput; variant?: BumpVariant } & BaseChartProps) {
+  const direction = useChartDirection(directionProp);
   const data = parseChartData(dataInput);
   const [hovered, setHovered] = useState<number | null>(null);
   if (data.length < 2) return <div className="text-sm text-muted-foreground p-4">Need at least 2 data points</div>;
@@ -25,12 +26,8 @@ export function BumpChart({
 
   const cols = 3;
   const colW = (w - 2 * padX) / (cols - 1);
-
-  // For RTL, reverse column positions
-  const getColX = (col: number) => {
-    const x = padX + col * colW;
-    return direction === "rtl" ? w - x : x;
-  };
+  const fx = mirrorX(direction, w);
+  const getColX = (col: number) => fx(padX + col * colW);
 
   return (
     <ChartWrapper title={title} className={className} direction={direction}>
@@ -51,11 +48,6 @@ export function BumpChart({
             ? `M ${x0},${yStart} C ${(x0 + x1) / 2},${yStart} ${(x0 + x1) / 2},${yMid} ${x1},${yMid} C ${(x1 + x2) / 2},${yMid} ${(x1 + x2) / 2},${yEnd} ${x2},${yEnd}`
             : `M ${x0},${yStart} L ${x1},${yMid} L ${x2},${yEnd}`;
 
-          const labelStartX = direction === "rtl" ? x0 + 8 : x0 - 8;
-          const labelEndX = direction === "rtl" ? x2 - 8 : x2 + 8;
-          const labelStartAnchor = direction === "rtl" ? "start" : "end";
-          const labelEndAnchor = direction === "rtl" ? "end" : "start";
-
           return (
             <g key={i} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} className="cursor-pointer">
               <path d={path} fill="none" stroke={color}
@@ -69,9 +61,9 @@ export function BumpChart({
                   opacity={hovered !== null && !isH ? 0.2 : 1}
                   className="transition-all duration-200" />
               ))}
-              <text x={labelStartX} y={yStart + 4} textAnchor={labelStartAnchor}
+              <text x={fx(padX - 8)} y={yStart + 4} textAnchor="end"
                 className={cn("text-[9px]", isH ? "fill-foreground font-bold" : "fill-muted-foreground")}>{d.label}</text>
-              <text x={labelEndX} y={yEnd + 4} textAnchor={labelEndAnchor}
+              <text x={fx(w - padX + 8)} y={yEnd + 4} textAnchor="start"
                 className={cn("text-[9px]", isH ? "fill-foreground font-bold" : "fill-muted-foreground")}>{d.value}</text>
             </g>
           );

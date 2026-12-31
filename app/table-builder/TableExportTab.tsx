@@ -14,6 +14,7 @@ import {
 import {
   BuilderFilesPanel,
   BuilderInstallPanel,
+  isFile,
 } from "@/components/shared/builder-export";
 import {
   DEFAULT_TRANSPORT,
@@ -82,7 +83,7 @@ export function TableExportTab({
     () => [...generated, ...sharedNeeded],
     [generated, sharedNeeded],
   );
-  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.name ?? "");
+  const [activeFile, setActiveFile] = useState<string>(allFiles[0]?.path ?? "");
   // A client-side table emits no services.ts, so the transport opt-ins would be
   // dependencies nothing imports. Report what the generated code actually needs.
   const hasDataLayer = generatesDataLayer(effectiveConfig, dataMode);
@@ -108,7 +109,7 @@ export function TableExportTab({
     );
   }
 
-  const current = allFiles.find((f) => f.name === activeFile) ?? allFiles[0];
+  const current = allFiles.find((f) => isFile(f, activeFile)) ?? allFiles[0];
 
   return (
     <div className="space-y-6">
@@ -195,7 +196,7 @@ export function TableExportTab({
       <BuilderFilesPanel
         subject="table"
         files={allFiles}
-        activeFile={current.name}
+        activeFile={current.path}
         onActiveFileChange={setActiveFile}
       />
     </div>

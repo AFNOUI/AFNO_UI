@@ -80,6 +80,7 @@ export function useDraggable<T extends DragData = DragData>(options: UseDraggabl
           sourceTop: rect?.top,
           sourceRight: rect?.right,
           sourceBottom: rect?.bottom,
+          dir: sourceEl && window.getComputedStyle(sourceEl).direction === "rtl" ? "rtl" : "ltr",
         },
         e,
       );

@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { ActionFormField } from "./ActionFormField";
 import { ActionFormProvider } from "./ActionFormContext";
+import { FormDirectionProvider, useFormDirection } from "../FormDirection";
 
 interface ActionFormProps {
   config: FormConfig;
@@ -24,7 +25,16 @@ interface ActionFormProps {
   schema: z.ZodType<Record<string, unknown>, Record<string, unknown>>;
 }
 
-export function ActionForm({ config, onSubmit, className, schema, initialValues }: ActionFormProps) {
+export function ActionForm(props: ActionFormProps) {
+  return (
+    <FormDirectionProvider dir={props.config.dir}>
+      <ActionFormBody {...props} />
+    </FormDirectionProvider>
+  );
+}
+
+function ActionFormBody({ config, onSubmit, className, schema, initialValues }: ActionFormProps) {
+  const dir = useFormDirection();
   const {
     values, errors, isPending, setValue, setValues, watch, handleSubmit, reset,
     globalError, setGlobalError, currentStep, setCurrentStep,
@@ -122,7 +132,7 @@ export function ActionForm({ config, onSubmit, className, schema, initialValues 
       <ActionFormProvider value={ctxValue}>
         <form onSubmit={handleSubmit} className={cn("space-y-0", className)}>
           {renderGlobalError()}
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs dir={dir} value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="bg-muted/30 border border-border rounded-t-lg px-2 pt-2">
               <TabsList className="h-auto bg-transparent p-0 gap-0 w-full justify-start flex-wrap">
                 {config.sections.map((section, idx) => {
@@ -156,13 +166,13 @@ export function ActionForm({ config, onSubmit, className, schema, initialValues 
                 <Button type="button" variant="secondary" onClick={reset}>Cancel</Button>
                 <div className="flex items-center gap-2">
                   <Button type="button" variant="ghost" disabled={isFirst} onClick={() => { if (currentIndex > 0) setActiveTab(config.sections[currentIndex - 1].id); }}>
-                    <ChevronLeft className="h-4 w-4 me-1" />Previous
+                    <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
                   </Button>
                   {isLast ? submitBtn() : (
                     <Button type="button" onClick={async () => {
                       const valid = await validateSection(currentIndex);
                       if (valid && currentIndex < config.sections.length - 1) setActiveTab(config.sections[currentIndex + 1].id);
-                    }}>Next<ChevronRight className="h-4 w-4 ms-1" /></Button>
+                    }}>Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" /></Button>
                   )}
                 </div>
               </div>
@@ -221,13 +231,13 @@ export function ActionForm({ config, onSubmit, className, schema, initialValues 
           </Card>
           <div className="flex items-center justify-between">
             <Button type="button" variant="outline" disabled={currentStep === 0} onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}>
-              <ChevronLeft className="h-4 w-4 me-1" />Previous
+              <ChevronLeft className="h-4 w-4 me-1 rtl:rotate-180" />Previous
             </Button>
             {currentStep < totalSteps - 1 ? (
               <Button type="button" onClick={async () => {
                 const valid = await validateSection(currentStep);
                 if (valid) setCurrentStep(Math.min(totalSteps - 1, currentStep + 1));
-              }}>Next<ChevronRight className="h-4 w-4 ms-1" /></Button>
+              }}>Next<ChevronRight className="h-4 w-4 ms-1 rtl:rotate-180" /></Button>
             ) : submitBtn()}
           </div>
         </form>

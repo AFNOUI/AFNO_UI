@@ -202,7 +202,6 @@ const productRoadmap: KanbanTemplate = {
     enableWipLimits: false,
     showColumnTotals: true,
     compactCards: false,
-    direction: "ltr",
   },
   cards: [
     { id: "r1", columnId: "q1", title: "Realtime collaboration v1", priority: "high", tags: ["realtime"], assignee: "JD", progress: 80, estimate: "M" },
@@ -271,7 +270,6 @@ const denseBacklog: KanbanTemplate = {
     enableWipLimits: true,
     showColumnTotals: true,
     compactCards: true,
-    direction: "ltr",
   },
   cards: makeBacklogCards(),
 };
@@ -371,7 +369,6 @@ const infiniteScrollDemo: KanbanTemplate = {
     enableWipLimits: false,
     showColumnTotals: true,
     compactCards: true,
-    direction: "ltr",
     infiniteScroll: {
       enabled: true,
       thresholdPx: 80,
@@ -428,7 +425,6 @@ const longColumns: KanbanTemplate = {
     enableWipLimits: false,
     showColumnTotals: true,
     compactCards: true,
-    direction: "ltr",
     scrollableColumns: true,
     columnMaxHeightPx: 480,
   },
@@ -459,7 +455,6 @@ const hiringPipeline: KanbanTemplate = {
     enableWipLimits: false,
     showColumnTotals: true,
     compactCards: true,
-    direction: "ltr",
   },
   cards: [
     { id: "h1", columnId: "sourced", title: "Maya Chen", swimlane: "Frontend Eng", tags: ["react"], assignee: "JD", progress: 10 },
@@ -499,7 +494,6 @@ const crmPipeline: KanbanTemplate = {
     enableWipLimits: true,
     showColumnTotals: true,
     compactCards: true,
-    direction: "ltr",
     scrollableColumns: true,
     columnMaxHeightPx: 460,
   },

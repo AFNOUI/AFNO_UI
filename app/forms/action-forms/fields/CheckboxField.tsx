@@ -12,7 +12,7 @@ export function CheckboxField({ config }: { config: CheckboxFieldConfig }) {
   return (
     <div
       className={cn(
-        "flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4",
+        "flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4",
         config.className,
       )}
     >

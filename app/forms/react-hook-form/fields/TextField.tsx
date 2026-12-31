@@ -33,7 +33,7 @@ export function TextField({ config }: TextFieldProps) {
       name={config.name}
       render={({ field }) => (
         <FormItem className={config.className}>
-          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ml-1">*</span>}</FormLabel>}
+          {config.label && <FormLabel>{config.label}{config.required && <span className="text-destructive ms-1">*</span>}</FormLabel>}
           <FormControl>
             <Input
               type={inputType}
