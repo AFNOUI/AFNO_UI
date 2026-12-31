@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type TreemapVariant = "default" | "rounded" | "gradient" | "bordered" | "labeled";
 

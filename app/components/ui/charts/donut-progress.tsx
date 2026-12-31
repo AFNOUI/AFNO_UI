@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, parseChartData, MULTI_COLORS, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, parseChartData, MULTI_COLORS, useChartDirection } from "../chart-primitives";
 
 export type DonutProgressVariant = "default" | "gradient" | "thick" | "thin";
 

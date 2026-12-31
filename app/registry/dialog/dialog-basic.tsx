@@ -7,8 +7,7 @@ export const data = {
 };
 
 const dataStr = JSON.stringify(data, null, 2);
-export const code = `import React from "react";
-import {
+export const code = `import {
   Dialog,
   DialogContent,
   DialogDescription,

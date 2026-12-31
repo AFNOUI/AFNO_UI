@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { AnimStyle, BaseChartProps, DataInput, MULTI_COLORS, ChartWrapper, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, type DataInput, MULTI_COLORS, ChartWrapper, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type PieVariant = "default" | "donut" | "half" | "labeled" | "nested" | "exploded" | "rose";
 

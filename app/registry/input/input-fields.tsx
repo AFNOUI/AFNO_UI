@@ -9,7 +9,6 @@ export const data = {
 
 const dataStr = JSON.stringify(data, null, 2);
 export const code =
-  'import React from "react";\n' +
   'import { Input } from "@/components/ui/input";\n' +
   'import { Label } from "@/components/ui/label";\n' +
   'import { Textarea } from "@/components/ui/textarea";\n\n' +

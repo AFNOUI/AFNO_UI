@@ -12,8 +12,7 @@ export const data = {
   avatarInitials: ["JD", "SM", "AB"],
 };
 
-export const code = `import React from "react";
-import { Calendar } from "lucide-react";
+export const code = `import { Calendar } from "lucide-react";
 import {
   Card,
   CardTitle,

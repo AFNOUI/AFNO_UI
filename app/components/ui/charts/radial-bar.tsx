@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, MULTI_COLORS, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type RadialBarVariant = "default" | "gradient" | "rounded" | "thin";
 

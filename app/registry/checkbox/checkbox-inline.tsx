@@ -5,8 +5,7 @@ export const data = [
   { text: "Haptic Feedback", defaultChecked: false },
 ];
 
-export const code = `import React from "react";
-import { Label } from "@/components/ui/label";
+export const code = `import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const data = ${JSON.stringify(data, null, 2)};

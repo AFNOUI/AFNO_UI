@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartTooltip, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartTooltip, ChartWrapper, type DataInput, MULTI_COLORS, mirrorX, parseChartData, useChartDirection } from "../chart-primitives";
 
 export type ScatterVariant = "default" | "bubble" | "colored" | "line-connected" | "clustered" | "glow";
 

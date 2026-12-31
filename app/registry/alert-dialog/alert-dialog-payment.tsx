@@ -15,8 +15,7 @@ export const data = {
   actionText: "Confirm & Pay",
 };
 
-export const code = `import React from "react";
-import { CreditCard } from "lucide-react";
+export const code = `import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,

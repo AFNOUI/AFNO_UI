@@ -6,8 +6,7 @@ export const data = [
   { value: "home", label: "Home & Garden" },
 ];
 
-export const code = `import React from "react";
-import { Search } from "lucide-react";
+export const code = `import { Search } from "lucide-react";
 import {
   Select,
   SelectItem,

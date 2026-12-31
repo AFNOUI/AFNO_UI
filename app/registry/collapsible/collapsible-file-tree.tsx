@@ -4,7 +4,7 @@ export const data = {
   rootFiles: ["App.tsx", "main.tsx"],
 };
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { ChevronDown, ChevronRight, Folder, File } from "lucide-react";
 import {
   Collapsible,

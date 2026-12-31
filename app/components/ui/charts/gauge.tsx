@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnimStyle, BaseChartProps, ChartWrapper, DataInput, MULTI_COLORS, mirrorX, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
+import { AnimStyle, type BaseChartProps, ChartWrapper, type DataInput, MULTI_COLORS, mirrorX, parseChartData, polarPoint, useChartDirection } from "../chart-primitives";
 
 export type GaugeVariant = "default" | "gradient" | "segmented" | "mini" | "multi-ring" | "speedometer";
 

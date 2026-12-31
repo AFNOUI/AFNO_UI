@@ -3,8 +3,7 @@ export const data = [
   { value: "globex", label: "Globex Corp." },
 ];
 
-export const code = `import React from "react";
-import { Building2, Plus } from "lucide-react";
+export const code = `import { Building2, Plus } from "lucide-react";
 import {
   Combobox,
   ComboboxList,

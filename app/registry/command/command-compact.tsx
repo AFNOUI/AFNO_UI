@@ -7,8 +7,7 @@ export const data = {
   menu2: ["Name (A-Z)", "Name (Z-A)", "Date Created", "Date Modified"],
 };
 
-export const code = `import React from "react";
-import { User, Settings, LogOut } from "lucide-react";
+export const code = `import { User, Settings, LogOut } from "lucide-react";
 import {
   Command,
   CommandItem,

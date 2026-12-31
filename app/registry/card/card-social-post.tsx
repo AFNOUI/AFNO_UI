@@ -11,8 +11,7 @@ export const data = {
   comments: "24",
 };
 
-export const code = `import React from "react";
-import { Sparkles, MoreHorizontal, Heart, MessageCircle, Share2, Bookmark, ExternalLink } from "lucide-react";
+export const code = `import { Sparkles, MoreHorizontal, Heart, MessageCircle, Share2, Bookmark, ExternalLink } from "lucide-react";
 import {
   Card,
   CardFooter,

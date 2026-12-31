@@ -5,8 +5,7 @@ export const data = [
   { text: "Info", c: "bg-blue-500" },
 ];
 
-export const code = `import React from "react";
-import Autoplay from "embla-carousel-autoplay";
+export const code = `import Autoplay from "embla-carousel-autoplay";
 import {
   Carousel,
   CarouselContent,

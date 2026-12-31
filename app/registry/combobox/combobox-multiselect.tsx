@@ -6,7 +6,7 @@ export const data = [
   { value: "question", label: "Question", color: "bg-purple-500" },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Tag, X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {

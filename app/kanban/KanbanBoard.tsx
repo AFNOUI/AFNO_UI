@@ -8,7 +8,7 @@
  * per-card flicker on pointermove.
  */
 import { Plus, AlertTriangle, GripVertical } from "lucide-react";
-import { JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DndProvider,
@@ -303,6 +303,13 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
     for (const group of cardsByColumn.values()) for (const card of group) map.set(card.id, card);
     return map;
   }, [cardsByColumn]);
+  // WIP "block" mode: a full column takes no cards from other columns (reordering inside it still works).
+  const wipRejects = (column: KanbanColumnConfig) => {
+    if (!config.enableWipLimits || config.wipMode !== "block" || column.wipLimit === undefined) return undefined;
+    const cards = cardsByColumn.get(column.id) ?? [];
+    if (cards.length < column.wipLimit) return undefined;
+    return (cardId: string) => !cards.some((card) => card.id === cardId);
+  };
   if (config.layout === "timeline") {
     // Horizontal time-bucket timeline. Each "column" is a time slice (week,
     // sprint, quarter, …). Cards are dropped into a slice by drag-and-drop.
@@ -414,6 +421,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
               columnId={column.id}
               cards={cols}
               compact
+              rejectsCard={wipRejects(column)}
               visibleFields={config.visibleFields}
               enableDnd={config.enableDnd}
               onDrop={onDrop}
@@ -487,6 +495,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
                     columnId={column.id}
                     lane={lane}
                     cards={zoneCards}
+                    rejectsCard={wipRejects(column)}
                     compact={config.compactCards}
                     visibleFields={config.visibleFields}
                     enableDnd={config.enableDnd}
@@ -557,6 +566,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
               <Zone
                 columnId={column.id}
                 cards={cols}
+                rejectsCard={wipRejects(column)}
                 compact={config.compactCards}
                 visibleFields={config.visibleFields}
                 enableDnd={config.enableDnd}
@@ -611,6 +621,8 @@ interface ZoneProps {
   maxHeightPx?: number;
   /** Board-wide reusable card renderer, threaded from config.renderCard. */
   renderCard?: CardRenderer;
+  /** Refuses a card from another column (WIP "block" mode on a full column). */
+  rejectsCard?: (cardId: string) => boolean;
 }
 
 function Zone({
@@ -632,6 +644,7 @@ function Zone({
   onLoadMore,
   renderCard,
   onCardClick,
+  rejectsCard,
 }: ZoneProps) {
   const zoneId = getZoneId(columnId, lane);
   const zoneData = useMemo<ZoneData>(() => ({ columnId, lane }), [columnId, lane]);
@@ -642,7 +655,8 @@ function Zone({
   const { zoneProps, hoverIndex, isOver, slotSize, animationsEnabled } = useDropZone<ZoneData, CardDragData>({
     id: zoneId,
     data: zoneData,
-    accepts: (drag) => !isColumnDragData(drag.data) && typeof drag.data.cardId === "string",
+    accepts: (drag) =>
+      !isColumnDragData(drag.data) && typeof drag.data.cardId === "string" && !rejectsCard?.(drag.data.cardId),
     onDrop,
     disabled: !enableDnd,
     axis,

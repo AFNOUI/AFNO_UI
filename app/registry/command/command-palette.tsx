@@ -11,8 +11,7 @@ export const data = {
   ],
 };
 
-export const code = `import React from "react";
-import { Plus, Search, GitBranch, FileText } from "lucide-react";
+export const code = `import { Plus, Search, GitBranch, FileText } from "lucide-react";
 import {
   Command,
   CommandItem,

@@ -1,6 +1,6 @@
 export const data = [1, 2, 3];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import Fade from "embla-carousel-fade";
 import Autoplay from "embla-carousel-autoplay";
 import {

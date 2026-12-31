@@ -10,7 +10,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { CheckboxFieldConfig } from "../../types/types";
+import type { CheckboxFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface CheckboxFieldProps {

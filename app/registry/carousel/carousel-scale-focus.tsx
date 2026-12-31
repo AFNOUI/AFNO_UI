@@ -6,8 +6,7 @@ export const data = [
   "from-indigo-500 to-blue-800",
 ];
 
-export const code = `import React from "react";
-import { cn } from "@/lib/utils";
+export const code = `import { cn } from "@/lib/utils";
 import {
   Carousel,
   CarouselContent,

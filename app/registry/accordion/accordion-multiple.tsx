@@ -12,9 +12,7 @@ export const data = [
   },
 ];
 
-export const code = `import React from "react";
-    
-import {
+export const code = `import {
   Accordion,
   AccordionItem,
   AccordionContent,

@@ -5,8 +5,7 @@ export const data = [
   { title: "Active Now", value: "+573", change: "+201", trend: "up", icon: "Activity" },
 ];
 
-export const code = `import React from "react";
-import { DollarSign, Users, ShoppingCart, Activity, TrendingUp, TrendingDown } from "lucide-react";
+export const code = `import { DollarSign, Users, ShoppingCart, Activity, TrendingUp, TrendingDown } from "lucide-react";
 import {
   Card,
   CardTitle,

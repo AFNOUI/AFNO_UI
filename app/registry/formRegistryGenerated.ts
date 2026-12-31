@@ -13,7 +13,7 @@ export interface RegistryFile {
   category: 'core' | 'hook' | 'util' | 'field';
 }
 
-export const formRegistryGeneratedAt = '2026-12-31T07:01:12.399Z';
+export const formRegistryGeneratedAt = '2026-12-31T09:58:51.453Z';
 
 /**
  * Single source of truth for per-stack install metadata.
@@ -232,7 +232,7 @@ export { FieldItem, FieldLabel, FieldDescription, FieldError, normalizeFieldErro
 export const app_components_ui_formRaw = `import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import * as LabelPrimitive from "@radix-ui/react-label";
-import { Controller, ControllerProps, FieldPath, FieldValues, FormProvider, useFormContext } from "react-hook-form";
+import { Controller, type ControllerProps, type FieldPath, type FieldValues, FormProvider, useFormContext } from "react-hook-form";
 
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
@@ -5037,7 +5037,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { CheckboxFieldConfig } from "../../types/types";
+import type { CheckboxFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface CheckboxFieldProps {
@@ -5091,7 +5091,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { CheckboxGroupFieldConfig } from "../../types/types";
+import type { CheckboxGroupFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface CheckboxGroupFieldProps {
@@ -5193,7 +5193,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ComboboxFieldConfig } from "../../types/types";
+import type { ComboboxFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface ComboboxFieldProps {
@@ -6669,7 +6669,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { MultiComboboxFieldConfig } from "../../types/types";
+import type { MultiComboboxFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface MultiComboboxFieldProps {
@@ -6836,7 +6836,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { MultiselectFieldConfig } from "../../types/types";
+import type { MultiselectFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 import { useId, useState } from "react";
 
@@ -7174,7 +7174,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { RadioFieldConfig } from "../../types/types";
+import type { RadioFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 import { cn } from "@/lib/utils";
 
@@ -7260,7 +7260,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { SelectFieldConfig } from "../../types/types";
+import type { SelectFieldConfig } from "../../types/types";
 import { useFormDirection } from "../../FormDirection";
 
 interface SelectFieldProps {
@@ -7322,7 +7322,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { SwitchFieldConfig } from "../../types/types";
+import type { SwitchFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface SwitchFieldProps {
@@ -7384,7 +7384,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { SwitchGroupFieldConfig } from "../../types/types";
+import type { SwitchGroupFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface SwitchGroupFieldProps {
@@ -7464,7 +7464,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { TextareaFieldConfig } from "../../types/types";
+import type { TextareaFieldConfig } from "../../types/types";
 
 interface TextareaFieldProps {
   config: TextareaFieldConfig;
@@ -8202,7 +8202,7 @@ function isConditionMet(
 }
 `;
 export const react_hook_form_useReactHookFormRaw = `import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch, UseFormReturn } from "react-hook-form";
+import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { useState, useEffect, useCallback } from "react";
 
 import { applyBackendErrors } from "./applyBackendErrors";
@@ -11471,8 +11471,7 @@ export type { FormHydration, FormHydrationValue } from "../types/hydration";
 export type { BackendFieldError, BackendErrorResponse } from "../hooks/useBackendErrors";
 `;
 export const tanstack_forms_TanstackFormRaw = `import { z } from "zod";
-import { useStore } from "@tanstack/react-store";
-import type { AnyFormState } from "@tanstack/react-form";
+import { useStore, type AnyFormState } from "@tanstack/react-form";
 import { ChevronLeft, ChevronRight, AlertCircle, Check, AlertTriangle, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";

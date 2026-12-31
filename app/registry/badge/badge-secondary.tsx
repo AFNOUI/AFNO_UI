@@ -3,8 +3,7 @@ export const data = [
   { text: "Secondary" },
 ];
 
-export const code = `import React from "react";
-import { Badge } from "@/components/ui/badge";
+export const code = `import { Badge } from "@/components/ui/badge";
 
 const data = ${JSON.stringify(data, null, 2)};
 

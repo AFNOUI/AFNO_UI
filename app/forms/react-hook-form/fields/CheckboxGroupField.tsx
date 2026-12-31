@@ -11,7 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { CheckboxGroupFieldConfig } from "../../types/types";
+import type { CheckboxGroupFieldConfig } from "../../types/types";
 import { cn } from "@/lib/utils";
 
 interface CheckboxGroupFieldProps {

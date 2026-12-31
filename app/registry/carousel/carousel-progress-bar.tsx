@@ -5,7 +5,7 @@ export const data = [
   { color: "bg-sky-500" },
 ];
 
-export const code = `import React, { useState, useEffect } from "react";
+export const code = `import { useState, useEffect } from "react";
 import Autoplay from "embla-carousel-autoplay";
 import {
   Carousel,

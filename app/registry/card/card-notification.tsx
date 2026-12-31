@@ -5,8 +5,7 @@ export const data = [
   { avatar: "TC", name: "Tom Chen", action: "mentioned you in a comment", time: "5h ago", unread: false },
 ];
 
-export const code = `import React from "react";
-import { Bell } from "lucide-react";
+export const code = `import { Bell } from "lucide-react";
 import {
   Card,
   CardTitle,

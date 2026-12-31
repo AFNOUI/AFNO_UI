@@ -7,7 +7,7 @@ export const data = {
   ],
 };
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Sun, Moon, Laptop } from "lucide-react";
 import {
   DropdownMenu,

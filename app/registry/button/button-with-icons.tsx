@@ -4,8 +4,7 @@ export const data = [
   { variant: "outline" as const, icon: "Settings", text: "Settings" },
 ] as const;
 
-export const code = `import React from "react";
-import { Mail, Settings } from "lucide-react";
+export const code = `import { Mail, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const data = ${JSON.stringify(data, null, 2)} as const;

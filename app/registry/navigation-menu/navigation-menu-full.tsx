@@ -30,13 +30,10 @@ export const data = {
 
 const dataStr = JSON.stringify(data, null, 2);
 export const code =
-  'import React from "react";\n' +
-  'import { Blocks, Layers, Code, Palette, Shield, BarChart, Zap, Settings } from "lucide-react";\n' +
   'import { ListItem, NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuContent, NavigationMenuTrigger, navigationMenuTriggerStyle } from "@/components/ui/navigation-menu";\n\n' +
   "const data = " +
   dataStr +
   ";\n\n" +
-  "const iconMap = { Blocks, Layers, Code, Palette, Shield, BarChart, Zap, Settings };\n\n" +
   "export default function NavigationMenuFullExample() {\n" +
   "  return (\n" +
   "    <NavigationMenu>\n" +

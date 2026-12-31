@@ -30,24 +30,15 @@ export const data = [
   },
 ];
 
-export const code = `import React, { useState } from "react";
+export const code = `import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const data = ${JSON.stringify(data, null, 2)} as const;
 
-interface Plan {
-  name: string;
-  price: string;
-  features: string[];
-  buttonText: string;
-  selected?: boolean;
-  buttonVariant: "default" | "outline";
-}
-
 export default function CheckboxCardStyleExample() {
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [selectedPlan] = useState<string | null>(null);
 
   return (
     <div className="grid gap-4 md:grid-cols-3 max-w-2xl">

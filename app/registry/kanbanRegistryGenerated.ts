@@ -11,7 +11,7 @@ export interface KanbanRegistryFile {
   description: string;
 }
 
-export const kanbanRegistryGeneratedAt = "2026-12-31T07:01:14.874Z";
+export const kanbanRegistryGeneratedAt = "2026-12-31T09:58:53.057Z";
 
 export const kanbanInstall = {
   "npmDependencies": [
@@ -49,7 +49,7 @@ const components_kanban_KanbanBoardRaw = `/**
  * per-card flicker on pointermove.
  */
 import { Plus, AlertTriangle, GripVertical } from "lucide-react";
-import { JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DndProvider,
@@ -344,6 +344,13 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
     for (const group of cardsByColumn.values()) for (const card of group) map.set(card.id, card);
     return map;
   }, [cardsByColumn]);
+  // WIP "block" mode: a full column takes no cards from other columns (reordering inside it still works).
+  const wipRejects = (column: KanbanColumnConfig) => {
+    if (!config.enableWipLimits || config.wipMode !== "block" || column.wipLimit === undefined) return undefined;
+    const cards = cardsByColumn.get(column.id) ?? [];
+    if (cards.length < column.wipLimit) return undefined;
+    return (cardId: string) => !cards.some((card) => card.id === cardId);
+  };
   if (config.layout === "timeline") {
     // Horizontal time-bucket timeline. Each "column" is a time slice (week,
     // sprint, quarter, …). Cards are dropped into a slice by drag-and-drop.
@@ -455,6 +462,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
               columnId={column.id}
               cards={cols}
               compact
+              rejectsCard={wipRejects(column)}
               visibleFields={config.visibleFields}
               enableDnd={config.enableDnd}
               onDrop={onDrop}
@@ -528,6 +536,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
                     columnId={column.id}
                     lane={lane}
                     cards={zoneCards}
+                    rejectsCard={wipRejects(column)}
                     compact={config.compactCards}
                     visibleFields={config.visibleFields}
                     enableDnd={config.enableDnd}
@@ -598,6 +607,7 @@ function BoardInner({ config, cardsByColumn, cardsByZone, lanes, onDrop, onCardC
               <Zone
                 columnId={column.id}
                 cards={cols}
+                rejectsCard={wipRejects(column)}
                 compact={config.compactCards}
                 visibleFields={config.visibleFields}
                 enableDnd={config.enableDnd}
@@ -652,6 +662,8 @@ interface ZoneProps {
   maxHeightPx?: number;
   /** Board-wide reusable card renderer, threaded from config.renderCard. */
   renderCard?: CardRenderer;
+  /** Refuses a card from another column (WIP "block" mode on a full column). */
+  rejectsCard?: (cardId: string) => boolean;
 }
 
 function Zone({
@@ -673,6 +685,7 @@ function Zone({
   onLoadMore,
   renderCard,
   onCardClick,
+  rejectsCard,
 }: ZoneProps) {
   const zoneId = getZoneId(columnId, lane);
   const zoneData = useMemo<ZoneData>(() => ({ columnId, lane }), [columnId, lane]);
@@ -683,7 +696,8 @@ function Zone({
   const { zoneProps, hoverIndex, isOver, slotSize, animationsEnabled } = useDropZone<ZoneData, CardDragData>({
     id: zoneId,
     data: zoneData,
-    accepts: (drag) => !isColumnDragData(drag.data) && typeof drag.data.cardId === "string",
+    accepts: (drag) =>
+      !isColumnDragData(drag.data) && typeof drag.data.cardId === "string" && !rejectsCard?.(drag.data.cardId),
     onDrop,
     disabled: !enableDnd,
     axis,
@@ -1575,7 +1589,7 @@ const components_kanban_typesRaw = `/**
  * cards (e.g. only \`priority === "urgent"\`).
  */
 
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type KanbanComplexity = "basic" | "intermediate" | "advanced" | "expert";
 
@@ -1593,7 +1607,7 @@ export type KanbanCardField =
   export interface KanbanColumnConfig {
     id: string;
     title: string;
-    /** Optional WIP limit. Visual warning when exceeded. */
+    /** Optional WIP limit. Exceeding it is flagged, or refused when \`wipMode\` is "block". */
     wipLimit?: number;
     /** Tailwind/semantic color token for the column accent. */
     color?: string;
@@ -1657,6 +1671,8 @@ export interface KanbanBuilderConfig {
   enableAddCard: boolean;
   /** Show column WIP limits + warnings. */
   enableWipLimits: boolean;
+  /** "warn" (default) flags a column over its limit; "block" stops cards being dropped into a full column. */
+  wipMode?: "warn" | "block";
   /** When layout=swimlane, group cards by this key. */
   swimlaneKey?: "assignee" | "priority" | "swimlane";
   /** Show a header strip with column-level totals. */
@@ -2641,7 +2657,15 @@ export function DndProvider({ children, onDragStart, onDragEnd, reduceMotion = f
     const handleUp = (event: PointerEvent) => {
       const cache = dropZoneCacheRef.current;
       const finalSnap = { ...(activeRef.current ?? snap), clientX: event.clientX, clientY: event.clientY };
-      if (cache) {
+      // Ask again on release: what the zone accepts can change mid-drag (e.g. a column
+      // filling up to its WIP limit while a card is held over it).
+      let acceptsNow = false;
+      try {
+        acceptsNow = !!cache && (!cache.zone.accepts || cache.zone.accepts(finalSnap));
+      } catch (err) {
+        console.error("[dnd] accepts handler threw:", err);
+      }
+      if (cache && acceptsNow) {
         // Trust the last visible hover index — that is exactly what the user
         // saw as the drop target.
         const lastHover = hoverRef.current;

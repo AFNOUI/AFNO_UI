@@ -26,8 +26,7 @@ export const data = {
 };
 
 const dataStr = JSON.stringify(data, null, 2);
-export const code = `import React from "react";
-import { Trash2, AlertTriangle } from "lucide-react";
+export const code = `import { Trash2, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
